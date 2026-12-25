@@ -15,6 +15,7 @@
 //!
 //! C: shk.c
 
+use crate::dungeon::level::Level;
 use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
@@ -104,7 +105,8 @@ impl Game {
     pub(crate) fn owner_of(&mut self, object: ObjectId, x: i16, y: i16) -> Option<MonsterId> {
         if self.objects.get(object).location == OBJ_ONBILL {
             return self
-                .shopkeepers(true)
+                .monsters
+                .shopkeepers(&self.level, true)
                 .into_iter()
                 .find(|&shopkeeper| self.monsters.bill_index(object, shopkeeper).is_some());
         }
@@ -547,7 +549,7 @@ impl Game {
     /// any (`None`).
     /// C: shk.c:gem_learned()
     pub(crate) fn reprice_gems(&mut self, kind: Option<ObjectTypeId>) {
-        for shopkeeper in self.shopkeepers(true) {
+        for shopkeeper in self.monsters.shopkeepers(&self.level, true) {
             // Bug-compatible with C (UB-032): an object that is not found
             // makes C look at the same entry again, for each entry left.
             let count = self.monsters.shop_of(shopkeeper).bill_count;
@@ -937,30 +939,6 @@ impl Game {
             quantity,
         };
         shop.bill_count += 1;
-    }
-
-    /// Whether unpaid `one` and `other` cost the same on the same bill.
-    /// C: shk.c:same_price()
-    pub(crate) fn has_same_price(&self, one: ObjectId, other: ObjectId) -> bool {
-        // Look up the first object by finding shk whose bill it's on.
-        let find = |object: ObjectId| {
-            self.monsters
-                .monster_chain(self.level.monsters)
-                .into_iter()
-                .filter(|&m| {
-                    let m = self.monsters.get(m);
-                    m.is_shopkeeper && !m.is_dead()
-                })
-                .find_map(|shopkeeper| {
-                    let index = self.monsters.bill_index(object, shopkeeper)?;
-                    Some((
-                        shopkeeper,
-                        self.monsters.shop_of(shopkeeper).bill[index].price,
-                    ))
-                })
-        };
-        // C reports an object on no bill with impossible().
-        find(one).is_some_and(|first| Some(first) == find(other))
     }
 
     /// Takes `object`, but not its contents, off `shopkeeper`'s bill.
@@ -1553,7 +1531,8 @@ impl Game {
         if kept_unpaid {
             // Look for a shopkeeper who owns the absorber.
             shopkeeper = self
-                .shopkeepers(true)
+                .monsters
+                .shopkeepers(&self.level, true)
                 .into_iter()
                 .find(|&shopkeeper| self.monsters.bill_index(kept, shopkeeper).is_some());
         } else if absorbed_unpaid && absorbed_free && on_floor && self.is_costly_spot(x, y) {
@@ -1655,7 +1634,8 @@ impl Game {
         if self.objects.get(object).unpaid {
             // Look for a shopkeeper who owns this object.
             shopkeeper = self
-                .shopkeepers(true)
+                .monsters
+                .shopkeepers(&self.level, true)
                 .into_iter()
                 .find(|&shopkeeper| self.monsters.bill_index(object, shopkeeper).is_some());
         }
@@ -1691,6 +1671,28 @@ impl Game {
         self.monsters.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.monsters.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl MonsterStore {
+    /// Whether unpaid `one` and `other` cost the same on the same bill.
+    /// C: shk.c:same_price()
+    pub(crate) fn has_same_price(&self, level: &Level, one: ObjectId, other: ObjectId) -> bool {
+        // Look up the first object by finding shk whose bill it's on.
+        let find = |object: ObjectId| {
+            self.monster_chain(level.monsters)
+                .into_iter()
+                .filter(|&m| {
+                    let m = self.get(m);
+                    m.is_shopkeeper && !m.is_dead()
+                })
+                .find_map(|shopkeeper| {
+                    let index = self.bill_index(object, shopkeeper)?;
+                    Some((shopkeeper, self.shop_of(shopkeeper).bill[index].price))
+                })
+        };
+        // C reports an object on no bill with impossible().
+        find(one).is_some_and(|first| Some(first) == find(other))
     }
 }
 

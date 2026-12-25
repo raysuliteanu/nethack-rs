@@ -400,7 +400,7 @@ impl Game {
                 && !self.is_pool(hero.x, hero.y))
         });
         let Some(mut spot) = spot else {
-            self.place_monster(monster, x, y); // Put back.
+            self.monsters.place_monster(&mut self.level, monster, x, y); // Put back.
             self.update_location(hero.x, hero.y); // The hero is no longer hiding.
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} draws back as you drop!"));
@@ -408,7 +408,8 @@ impl Game {
         };
         // Put monster at hero's spot and move hero.
         self.update_location(x, y); // Finish removal.
-        self.place_monster(monster, hero.x, hero.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, hero.x, hero.y);
         if self.monsters.get(monster).worm_number != 0 {
             self.worm_moves(monster);
             // Tail hasn't grown, so if it is now there then one of its original

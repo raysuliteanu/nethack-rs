@@ -348,7 +348,7 @@ impl Game {
                             // another's segments.
                             || (self.level.monster_at_position(x, next_y).is_some()
                                 && self.level.monster_at_position(next_x, y).is_some()
-                                && self.worm_crosses(x, y, next_x, next_y)
+                                && self.level.worm_crosses(&self.monsters, x, y, next_x, next_y)
                                 && self.level.monster_at_position(next_x, next_y).is_none()
                                 && !self.hero.hero_at(next_x, next_y)))
                     {
@@ -600,7 +600,7 @@ impl Game {
             && !(a.position.x != d.position.x && a.position.y != d.position.y && Self::cannot_move_diagonally(d.species))
             // No displacing trapped monsters or multi-location longworms.
             && !d.trapped
-            && (d.worm_number == 0 || self.count_worm_segments(defender) == 0)
+            && (d.worm_number == 0 || self.monsters.count_worm_segments(&self.level, defender) == 0)
             // Riders can move anything; others, same size or smaller only.
             && (at.is_rider() || at.size >= terrain.size);
         if displaces {
@@ -628,23 +628,28 @@ impl Game {
             _ => false,
         }
     }
+}
 
+impl MonsterStore {
     /// Puts monster `monster` at (`x`, `y`) on the map.
     ///
     /// C reports a bad position or an occupied one with impossible().
     /// C: steed.c:place_monster()
-    pub(crate) fn place_monster(&mut self, monster: crate::game::MonsterId, x: i16, y: i16) {
-        let m = self.monster_mut(monster);
+    pub(crate) fn place_monster(
+        &mut self,
+        level: &mut Level,
+        monster: crate::game::MonsterId,
+        x: i16,
+        y: i16,
+    ) {
+        let m = self.get_mut(monster);
         m.position.x = x;
         m.position.y = y;
         // Only the states that keep it off the map; the others stay.
         m.state &= !crate::monster::MON_OFF_MAP_BITS;
-        self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
-            Some(monster);
+        level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] = Some(monster);
     }
-}
 
-impl MonsterStore {
     /// Whether monster `monster` is close enough to `at` to attack it.
     /// C: mon.c:monnear()
     pub(crate) fn is_near_monster(&self, monster: MonsterId, at: Coord) -> bool {

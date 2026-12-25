@@ -23,6 +23,7 @@ use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::pick_position::{glyph_is_object, glyph_is_warning};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{FOOT, HEAD, NOSE, TOE};
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::names::{Article, SUPPRESS_SADDLE};
@@ -132,18 +133,6 @@ impl Game {
         }
     }
 
-    /// The living monsters of the level, without a guard who is away.
-    fn detectable_monsters(&self) -> Vec<MonsterId> {
-        self.monsters
-            .monster_chain(self.level.monsters)
-            .into_iter()
-            .filter(|&monster| {
-                let m = self.monsters.get(monster);
-                !m.is_dead() && !(m.is_guard && m.position.x == 0)
-            })
-            .collect()
-    }
-
     /// The first of what is `sought` that `monster` carries.
     fn monster_carries_sought(&self, monster: MonsterId, sought: Sought) -> Option<ObjectId> {
         self.objects
@@ -250,7 +239,7 @@ impl Game {
         // Look for gold carried by monsters (might be in a container).
         let mut steed_has_gold = false;
         let mut away = false;
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             if has_gold(self, monster) {
                 if Some(monster) == self.hero.steed {
                     steed_has_gold = true;
@@ -334,7 +323,7 @@ impl Game {
                 under_hero |= self.hero.hero_at(x, y);
             }
         }
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             let loose = self.objects.gold_in(m.inventory).is_some();
@@ -409,7 +398,7 @@ impl Game {
                 }
             }
         }
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             if self
                 .monster_carries_sought(monster, Sought::Class(class))
                 .is_some()
@@ -471,7 +460,7 @@ impl Game {
                 self.map_found_object(food, x, y);
             }
         }
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             if let Some(food) = self.monster_carries_sought(monster, Sought::Class(class)) {
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
@@ -571,7 +560,7 @@ impl Game {
                     || class == g.catalog.object_types.types[m.appearance as usize].class)
         };
         let gold_too = class == 0 || class == COIN_CLASS;
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             for object in self
                 .objects
                 .object_chain(self.monsters.get(monster).inventory)
@@ -627,7 +616,7 @@ impl Game {
             }
         }
         // Objects in the monster's inventory override floor objects.
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             let found = self
@@ -711,7 +700,7 @@ impl Game {
         // versions since 3.3.0 fmon can test TRUE due to the presence of dmons,
         // so we have to find at least one with positive hit-points to know for
         // sure.
-        let monsters = self.detectable_monsters();
+        let monsters = self.monsters.detectable_monsters(&self.level);
         if monsters.is_empty() {
             if let Some(detector) = detector {
                 let text = if self.hero.hallucination() {
@@ -854,7 +843,7 @@ impl Game {
         for list in [self.level.buried_objects, self.level.floor_objects] {
             self.find_object_traps(list, true, as_gold);
         }
-        for monster in self.detectable_monsters() {
+        for monster in self.monsters.detectable_monsters(&self.level) {
             let inventory = self.monsters.get(monster).inventory;
             self.find_object_traps(inventory, true, as_gold);
         }
@@ -904,7 +893,8 @@ impl Game {
         // Chest traps (might be buried or carried).
         let mut lists = vec![self.level.floor_objects, self.level.buried_objects];
         lists.extend(
-            self.detectable_monsters()
+            self.monsters
+                .detectable_monsters(&self.level)
                 .into_iter()
                 .map(|monster| self.monsters.get(monster).inventory),
         );
@@ -1758,6 +1748,19 @@ impl Game {
             self.hero.properties[CONFUSION].intrinsic = 0; // Restore.
             self.print_message("Unfortunately, you can't grasp the details.");
         }
+    }
+}
+
+impl MonsterStore {
+    /// The living monsters of the level, without a guard who is away.
+    fn detectable_monsters(&self, level: &Level) -> Vec<MonsterId> {
+        self.monster_chain(level.monsters)
+            .into_iter()
+            .filter(|&monster| {
+                let m = self.get(monster);
+                !m.is_dead() && !(m.is_guard && m.position.x == 0)
+            })
+            .collect()
     }
 }
 

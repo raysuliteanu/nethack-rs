@@ -228,7 +228,7 @@ impl Game {
         };
         self.monsters.get_mut(monster).worm_number = number;
         if number != 0 {
-            self.init_worm(monster, segments);
+            self.level.init_worm(&self.monsters, monster, segments);
         }
         let hero = self.hero.position;
         let m = self.monsters.get_mut(monster);
@@ -637,9 +637,9 @@ impl Game {
                     "place of a monster",
                 ));
             }
-            self.place_monster(monster, x, y);
+            self.monsters.place_monster(&mut self.level, monster, x, y);
             if self.monsters.get(monster).worm_number != 0 {
-                self.place_worm_segments(monster);
+                self.level.place_worm_segments(&self.monsters, monster);
             }
             if undetected && self.monster_type_of(monster).hides_under() {
                 self.hide_under(monster);

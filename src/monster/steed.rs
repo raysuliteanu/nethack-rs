@@ -821,7 +821,8 @@ impl Game {
                 .unwrap_or(hero);
         }
         self.context.loop_state.dismounting = true;
-        self.place_monster(steed, at.x, at.y);
+        self.monsters
+            .place_monster(&mut self.level, steed, at.x, at.y);
         self.context.loop_state.dismounting = false;
         if reason == DismountReason::Bones {
             // Move the steed to an adjacent square, or elsewhere.

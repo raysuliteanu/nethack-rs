@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from wizcmds.c, dungeon.c, timeout.c,
-// light.c, region.c, rumors.c, insight.c, glyphs.c, worm.c and engrave.c. The
+// light.c, region.c, rumors.c, insight.c, glyphs.c, engrave.c and worm.c. The
 // Git history records each change and its date.
 //
 // Copyright (c) Robert Patrick Rankin, 2024.
@@ -29,6 +29,7 @@ use crate::display::symbols::GraphicsSet;
 use crate::display::vision::{COULD_SEE, IN_SIGHT, TEMP_LIT};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
@@ -36,6 +37,7 @@ use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, NO_COLOR, PICK_NONE, PICK_ONE,
 };
+use crate::monster::MonsterStore;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::plural_suffix;
 use crate::timer::{TIMER_GLOBAL, TIMER_LEVEL, TIMER_MONSTER, TIMER_OBJECT, TimerArg};
@@ -1010,7 +1012,11 @@ impl Game {
         ] {
             let mut tally = Tally::default();
             for monster in monsters(self, head) {
-                tally.add(self.monster_bytes(self.monsters.get(monster), here.then_some(monster)));
+                tally.add(self.monsters.monster_bytes(
+                    &self.level,
+                    self.monsters.get(monster),
+                    here.then_some(monster),
+                ));
             }
             if tally.count != 0 || here {
                 total += tally;
@@ -1072,33 +1078,9 @@ impl Game {
                 let monster = x.monster.as_deref();
                 c_size::OBJECT_EXTENSIONS
                     + text(&x.name)
-                    + monster.map_or(0, |m| self.monster_bytes(m, None))
+                    + monster.map_or(0, |m| self.monsters.monster_bytes(&self.level, m, None))
                     + text(&x.mail_command)
             })
-    }
-
-    /// The bytes C uses for monster `m`, with the segments of worm `worm`.
-    /// C: wizcmds.c:size_monst()
-    /// C: worm.c:size_wseg()
-    fn monster_bytes(&self, m: &crate::monster::Monster, worm: Option<MonsterId>) -> i64 {
-        let worm = worm.filter(|_| m.worm_number != 0);
-        let segments = worm.map_or(0, |w| self.count_worm_segments(w));
-        let mut size = c_size::MONSTER + i64::from(segments) * c_size::WORM_SEGMENT;
-        if let Some(x) = m.extensions.as_ref() {
-            size += c_size::MONSTER_EXTENSIONS
-                + x.given_name.as_ref().map_or(0, |s| s.len() as i64 + 1);
-            for (has, bytes) in [
-                (x.guard.is_some(), c_size::GUARD),
-                (x.priest.is_some(), c_size::PRIEST),
-                (x.shopkeeper.is_some(), c_size::SHOPKEEPER),
-                (x.minion.is_some(), c_size::MINION),
-                (x.pet.is_some(), c_size::PET),
-                (x.remnant.is_some(), c_size::REMNANT),
-            ] {
-                size += if has { bytes } else { 0 };
-            }
-        }
-        size
     }
 
     /// Adds the objects of the chain from `head`, without contents.
@@ -1227,6 +1209,37 @@ impl Game {
         }
         list("object type names, text".to_owned(), names, false);
         total
+    }
+}
+
+impl MonsterStore {
+    /// The bytes C uses for monster `m`, with the segments of worm `worm`.
+    /// C: wizcmds.c:size_monst()
+    /// C: worm.c:size_wseg()
+    fn monster_bytes(
+        &self,
+        level: &Level,
+        m: &crate::monster::Monster,
+        worm: Option<MonsterId>,
+    ) -> i64 {
+        let worm = worm.filter(|_| m.worm_number != 0);
+        let segments = worm.map_or(0, |w| self.count_worm_segments(level, w));
+        let mut size = c_size::MONSTER + i64::from(segments) * c_size::WORM_SEGMENT;
+        if let Some(x) = m.extensions.as_ref() {
+            size += c_size::MONSTER_EXTENSIONS
+                + x.given_name.as_ref().map_or(0, |s| s.len() as i64 + 1);
+            for (has, bytes) in [
+                (x.guard.is_some(), c_size::GUARD),
+                (x.priest.is_some(), c_size::PRIEST),
+                (x.shopkeeper.is_some(), c_size::SHOPKEEPER),
+                (x.minion.is_some(), c_size::MINION),
+                (x.pet.is_some(), c_size::PET),
+                (x.remnant.is_some(), c_size::REMNANT),
+            ] {
+                size += if has { bytes } else { 0 };
+            }
+        }
+        size
     }
 }
 

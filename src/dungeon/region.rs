@@ -12,6 +12,7 @@ use crate::dungeon::level::Level;
 use crate::game::Game;
 use crate::game::Hero;
 use crate::level_generation::rooms::Rect;
+use crate::monster::MonsterStore;
 use nethack_data::tables::ids::{POISON_RES, TOWEL};
 
 /// C: PLNMSG_ENVELOPED_IN_GAS
@@ -154,63 +155,6 @@ impl Default for Region {
 }
 
 impl Game {
-    /// Lets monster `monster` go from region to region on its way to (`x`,
-    /// `y`); false if a region keeps it from doing so.
-    /// C: region.c:m_in_out_region()
-    /// C: region.c:remove_mon_from_reg()
-    pub(crate) fn monster_crosses_regions(
-        &mut self,
-        monster: crate::game::MonsterId,
-        x: i16,
-        y: i16,
-    ) -> bool {
-        let id = self.monsters.get(monster).id;
-        for region in &mut self.level.regions {
-            if region.attached_to_monster == id {
-                continue;
-            }
-            // Only force fields have these callbacks, and nothing makes one.
-            assert!(
-                [
-                    region.can_enter_callback,
-                    region.can_leave_callback,
-                    region.enter_callback,
-                    region.leave_callback,
-                ]
-                .iter()
-                .all(|&c| c == NO_CALLBACK),
-                "regions that react to monsters entering"
-            );
-            let was_inside = region.monsters.iter().position(|&m| m == id);
-            match (was_inside, region.contains(x, y)) {
-                (Some(i), false) => {
-                    // C fills the gap with the last one.
-                    region.monsters.swap_remove(i);
-                }
-                (None, true) => region.list_monster(id),
-                _ => {}
-            }
-        }
-        true
-    }
-
-    /// Notes which regions `monster` is in now, wherever it came from.
-    /// C: region.c:update_monster_region()
-    /// C: region.c:remove_mon_from_reg()
-    pub(crate) fn update_monster_regions(&mut self, monster: crate::game::MonsterId) {
-        let m = self.monsters.get(monster);
-        let (id, x, y) = (m.id, m.position.x, m.position.y);
-        for region in &mut self.level.regions {
-            if region.contains(x, y) {
-                if !region.monsters.contains(&id) {
-                    region.list_monster(id);
-                }
-            } else if let Some(i) = region.monsters.iter().position(|&m| m == id) {
-                region.monsters.swap_remove(i);
-            }
-        }
-    }
-
     /// Adds `region` to the level, with the monsters inside it.
     ///
     /// A visible one blocks sight.
@@ -428,6 +372,68 @@ impl Game {
 }
 
 impl Level {
+    /// Lets monster `monster` go from region to region on its way to (`x`,
+    /// `y`); false if a region keeps it from doing so.
+    /// C: region.c:m_in_out_region()
+    /// C: region.c:remove_mon_from_reg()
+    pub(crate) fn monster_crosses_regions(
+        &mut self,
+        monsters: &MonsterStore,
+        monster: crate::game::MonsterId,
+        x: i16,
+        y: i16,
+    ) -> bool {
+        let id = monsters.get(monster).id;
+        for region in &mut self.regions {
+            if region.attached_to_monster == id {
+                continue;
+            }
+            // Only force fields have these callbacks, and nothing makes one.
+            assert!(
+                [
+                    region.can_enter_callback,
+                    region.can_leave_callback,
+                    region.enter_callback,
+                    region.leave_callback,
+                ]
+                .iter()
+                .all(|&c| c == NO_CALLBACK),
+                "regions that react to monsters entering"
+            );
+            let was_inside = region.monsters.iter().position(|&m| m == id);
+            match (was_inside, region.contains(x, y)) {
+                (Some(i), false) => {
+                    // C fills the gap with the last one.
+                    region.monsters.swap_remove(i);
+                }
+                (None, true) => region.list_monster(id),
+                _ => {}
+            }
+        }
+        true
+    }
+
+    /// Notes which regions `monster` is in now, wherever it came from.
+    /// C: region.c:update_monster_region()
+    /// C: region.c:remove_mon_from_reg()
+    pub(crate) fn update_monster_regions(
+        &mut self,
+        monsters: &MonsterStore,
+        monster: crate::game::MonsterId,
+    ) {
+        let m = monsters.get(monster);
+        let (id, x, y) = (m.id, m.position.x, m.position.y);
+        for region in &mut self.regions {
+            if region.contains(x, y) {
+                if !region.monsters.contains(&id) {
+                    region.list_monster(id);
+                }
+            } else if let Some(i) = region.monsters.iter().position(|&m| m == id) {
+                region.monsters.swap_remove(i);
+            }
+        }
+    }
+
     /// Finds which regions the hero is in, after they moved some other
     /// way than walking.
     /// C: region.c:update_player_regions()

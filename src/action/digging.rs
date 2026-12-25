@@ -486,7 +486,7 @@ impl Game {
             DigCheck::Throne
         } else if cell.terrain == Terrain::Altar
             && (digger == Digger::Hero
-                || self.altar_mask_at(x, y) & crate::display::AM_SANCTUM != 0)
+                || self.level.altar_mask_at(&self.monsters, x, y) & crate::display::AM_SANCTUM != 0)
         {
             DigCheck::Altar
         } else if self.topology.is_named(here, "air") {
@@ -1637,7 +1637,7 @@ impl Game {
             };
             if terrain == Terrain::Altar {
                 altar = crate::monster::priest::altar_alignment(
-                    self.altar_mask_at(x, y) & !crate::display::AM_SANCTUM,
+                    self.level.altar_mask_at(&self.monsters, x, y) & !crate::display::AM_SANCTUM,
                 );
                 format!("{} {what}", crate::hero::role::alignment_text(altar))
             } else {
@@ -1923,7 +1923,7 @@ impl Game {
         let t = self.monster_type_of(monster);
         if !t.grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
-                && self.count_worm_segments(monster) > 5)
+                && self.monsters.count_worm_segments(&self.level, monster) > 5)
             || t.size >= MZ_HUGE
             || self.hero.stuck_to == Some(monster)
             || !self.teleport_frees_pet(monster)

@@ -244,7 +244,7 @@ impl Game {
             let m = self.monsters.get_mut(guard);
             m.state &= !crate::monster::TERRAIN_FALLOUT_MASK;
             m.state |= crate::monster::MON_PARKED;
-            self.place_monster(guard, 0, 0);
+            self.monsters.place_monster(&mut self.level, guard, 0, 0);
         }
         self.monsters.guard_info_mut(guard).last_position = Coord { x: 0, y: 0 };
     }
@@ -810,7 +810,8 @@ impl Game {
         let (x, y) = (m.position.x, m.position.y);
         self.level.take_monster_off_map(x, y);
         self.update_location(x, y);
-        self.place_monster(guard, to.x, to.y);
+        self.monsters
+            .place_monster(&mut self.level, guard, to.x, to.y);
     }
 
     /// `guard` picks gold off the floor at `at`, perhaps moving there before
@@ -1237,7 +1238,8 @@ impl Game {
         self.guard_clears_way(guard, to);
         self.monsters.guard_info_mut(guard).last_position = from;
         self.level.take_monster_off_map(x, y);
-        self.place_monster(guard, to.x, to.y);
+        self.monsters
+            .place_monster(&mut self.level, guard, to.x, to.y);
         if self.level.gold_at(&self.objects, to.x, to.y).is_some() {
             // Pick gold that is already here up now, so that the guard doesn't
             // later think that the hero dropped it.

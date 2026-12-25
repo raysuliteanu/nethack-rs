@@ -326,7 +326,8 @@ impl Game {
         let (from_x, from_y) = (m.position.x, m.position.y);
         self.level.take_monster_off_map(from_x, from_y);
         self.monsters.get_mut(monster).trapped = false; // No longer on old trap.
-        self.place_monster(monster, hero.x, hero.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, hero.x, hero.y);
         self.set_hero_stuck_to(Some(monster));
         self.update_location(hero.x, hero.y);
         let t = self.monster_type_of(monster);
@@ -375,7 +376,8 @@ impl Game {
             // Put the attacker back where it started; the resulting statue
             // will end up there.
             self.level.take_monster_off_map(hero.x, hero.y); // u.ux,u.uy
-            self.place_monster(monster, from_x, from_y);
+            self.monsters
+                .place_monster(&mut self.level, monster, from_x, from_y);
             self.petrify_monster(monster, true);
             // Normally unstuck() would do this, but we're not fully swallowed
             // yet so that won't work here.

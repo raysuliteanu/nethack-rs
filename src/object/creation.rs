@@ -1648,7 +1648,7 @@ impl Game {
         if b.kind == POT_OIL && b.lit {
             return false;
         }
-        if b.unpaid && !self.has_same_price(object, item) {
+        if b.unpaid && !self.monsters.has_same_price(&self.level, object, item) {
             return false;
         }
         fn extra(o: &Object) -> Option<&ObjectExtensions> {

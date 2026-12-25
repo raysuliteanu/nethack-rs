@@ -84,28 +84,6 @@ impl Game {
             .filter(|&shopkeeper| self.in_own_shop(shopkeeper))
     }
 
-    /// The level's shopkeepers, or those with a bill.
-    /// C: shk.c:next_shkp()
-    pub(super) fn shopkeepers(&mut self, with_bill: bool) -> Vec<MonsterId> {
-        let found: Vec<MonsterId> = self
-            .monsters
-            .monster_chain(self.level.monsters)
-            .into_iter()
-            .filter(|&id| {
-                let m = self.monsters.get(id);
-                !m.is_dead()
-                    && m.is_shopkeeper
-                    && (!with_bill || self.monsters.shop_of(id).bill_count != 0)
-            })
-            .collect();
-        for &shopkeeper in &found {
-            if self.monsters.is_angry(shopkeeper) && !self.monsters.shop_of(shopkeeper).surcharge {
-                self.monsters.rile_shopkeeper(shopkeeper);
-            }
-        }
-        found
-    }
-
     /// Whether the hero hears `shopkeeper` speak.
     /// C macro: shk.c:muteshk()
     pub(crate) fn hears_shopkeeper(&self, shopkeeper: MonsterId) -> bool {
@@ -267,13 +245,6 @@ impl Game {
         self.after_shopkeeper_move(shopkeeper);
     }
 
-    /// C: shk.c:angry_shk_exists()
-    fn angry_shopkeeper_exists(&mut self) -> bool {
-        self.shopkeepers(false)
-            .into_iter()
-            .any(|shopkeeper| self.monsters.is_angry(shopkeeper))
-    }
-
     /// `shopkeeper` is satisfied: calm again and back in their shop.
     /// C: shk.c:make_happy_shk()
     /// C: shk.c:make_happy_shoppers()
@@ -319,7 +290,7 @@ impl Game {
             let who = self.shopkeeper_name_upper(shopkeeper);
             self.print_message(&format!("{who} calms down."));
         }
-        if !self.angry_shopkeeper_exists() {
+        if !self.monsters.angry_shopkeeper_exists(&self.level) {
             self.dismiss_kops(silent_kops);
             self.pacify_guards();
         }
@@ -1368,7 +1339,7 @@ impl Game {
         if self.level.damage.is_empty() {
             return;
         }
-        for shopkeeper in self.shopkeepers(false) {
+        for shopkeeper in self.monsters.shopkeepers(&self.level, false) {
             if self.shopkeeper_is_impaired(shopkeeper) {
                 continue;
             }
@@ -1860,6 +1831,34 @@ impl Game {
     pub(crate) fn in_own_shop(&self, shopkeeper: MonsterId) -> bool {
         self.level
             .monster_in_own_shop(&self.hero, self.monsters.get(shopkeeper))
+    }
+}
+
+impl MonsterStore {
+    /// The level's shopkeepers, or those with a bill.
+    /// C: shk.c:next_shkp()
+    pub(super) fn shopkeepers(&mut self, level: &Level, with_bill: bool) -> Vec<MonsterId> {
+        let found: Vec<MonsterId> = self
+            .monster_chain(level.monsters)
+            .into_iter()
+            .filter(|&id| {
+                let m = self.get(id);
+                !m.is_dead() && m.is_shopkeeper && (!with_bill || self.shop_of(id).bill_count != 0)
+            })
+            .collect();
+        for &shopkeeper in &found {
+            if self.is_angry(shopkeeper) && !self.shop_of(shopkeeper).surcharge {
+                self.rile_shopkeeper(shopkeeper);
+            }
+        }
+        found
+    }
+
+    /// C: shk.c:angry_shk_exists()
+    fn angry_shopkeeper_exists(&mut self, level: &Level) -> bool {
+        self.shopkeepers(level, false)
+            .into_iter()
+            .any(|shopkeeper| self.is_angry(shopkeeper))
     }
 }
 

@@ -741,7 +741,7 @@ impl Game {
             .monster_type_of(monster)
             .grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
-                && self.count_worm_segments(monster) > 5)
+                && self.monsters.count_worm_segments(&self.level, monster) > 5)
     }
 
     /// C: trap.c:trapeffect_hole()
@@ -1008,7 +1008,7 @@ impl Game {
             tears = t.symbol == S_GIANT
                 || (t.symbol == S_DRAGON && t.extra_nasty())
                 || (self.monsters.get(monster).worm_number != 0
-                    && self.count_worm_segments(monster) > 5);
+                    && self.monsters.count_worm_segments(&self.level, monster) > 5);
             if !tears && in_sight {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(

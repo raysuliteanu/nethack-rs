@@ -635,12 +635,15 @@ impl Game {
         }
         let name = self.monster_name_upper(monster);
         self.print_message(&format!("{name} reels from the blow."));
-        if !self.monster_crosses_regions(monster, x, y) {
+        if !self
+            .level
+            .monster_crosses_regions(&self.monsters, monster, x, y)
+        {
             return false;
         }
         self.level.take_monster_off_map(m.position.x, m.position.y);
         self.update_location(m.position.x, m.position.y);
-        self.place_monster(monster, x, y);
+        self.monsters.place_monster(&mut self.level, monster, x, y);
         self.update_location(x, y);
         self.set_believed_hero_position(monster);
         self.trigger_monster_trap(monster, 0) == crate::monster::movement::TrapResult::Killed

@@ -729,7 +729,7 @@ impl Game {
             self.monster_mut(monster).wand_experienced = true;
         }
 
-        self.place_monster(monster, x, y);
+        self.monsters.place_monster(&mut self.level, monster, x, y);
         let making_level = self.level_generation.making_level;
         let m = self.monster_mut(monster);
         m.can_see = true;
@@ -880,8 +880,8 @@ impl Game {
                 } else {
                     0
                 };
-                self.init_worm(monster, segs);
-                if self.count_worm_segments(monster) != 0 {
+                self.level.init_worm(&self.monsters, monster, segs);
+                if self.monsters.count_worm_segments(&self.level, monster) != 0 {
                     self.place_worm_tail_randomly(monster, Coord { x, y });
                 }
             }

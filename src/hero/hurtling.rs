@@ -328,7 +328,11 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             return false;
         }
-        if self.monster_can_hurtle(monster, x, y) && self.monster_crosses_regions(monster, x, y) {
+        if self.monster_can_hurtle(monster, x, y)
+            && self
+                .level
+                .monster_crosses_regions(&self.monsters, monster, x, y)
+        {
             if self.hero.steed == Some(monster) {
                 // Steed is hurtling, move hero which will also move steed.
                 let hero = self.hero.position;
@@ -342,7 +346,7 @@ impl Game {
                 let (from_x, from_y) = (m.position.x, m.position.y);
                 self.level.take_monster_off_map(from_x, from_y);
                 self.update_location(from_x, from_y);
-                self.place_monster(monster, x, y);
+                self.monsters.place_monster(&mut self.level, monster, x, y);
                 self.update_location(x, y);
             }
             self.flush_screen(true);

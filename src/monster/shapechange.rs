@@ -557,7 +557,7 @@ impl Game {
             let (x, y) = (m.position.x, m.position.y);
             self.worm_gone(monster); // Takes head off the map, too.
             // Put the head back; it will morph into the new form.
-            self.place_monster(monster, x, y);
+            self.monsters.place_monster(&mut self.level, monster, x, y);
         }
         let new = self.catalog.monster_types[new_species.index()];
         if self.monsters.get(monster).appearance_kind() != 0 && new.symbol != S_MIMIC {
@@ -606,7 +606,7 @@ impl Game {
             self.monsters.get_mut(monster).worm_number = worm_number;
             if worm_number != 0 {
                 let segments = self.rng.below(5);
-                self.init_worm(monster, segments);
+                self.level.init_worm(&self.monsters, monster, segments);
                 let m = self.monsters.get(monster);
                 let (x, y) = (m.position.x, m.position.y);
                 self.place_worm_tail_randomly(monster, Coord { x, y });

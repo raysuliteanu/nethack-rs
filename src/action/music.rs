@@ -13,6 +13,7 @@
 use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::D_NODOOR;
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
@@ -47,14 +48,10 @@ const PLAYS_CONFUSED: u8 = 2;
 const PLAYS_HALLUCINATING: u8 = 4;
 
 impl Game {
-    fn living_monsters(&self) -> Vec<MonsterId> {
-        self.monsters.monster_chain(self.level.monsters)
-    }
-
     /// Noise wakes monsters within `distance`, and scares the nearest.
     /// C: music.c:awaken_monsters()
     fn noise_wakes_monsters(&mut self, distance: i32) {
-        for monster in self.living_monsters() {
+        for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster) {
                 let d = self.monster_distance_to_hero(monster);
                 if d < distance {
@@ -67,7 +64,7 @@ impl Game {
     /// Music puts monsters within `distance` to sleep.
     /// C: music.c:put_monsters_to_sleep()
     fn music_puts_monsters_to_sleep(&mut self, distance: i32) {
-        for monster in self.living_monsters() {
+        for monster in self.monsters.living_monsters(&self.level) {
             if !self.monsters.is_alive(monster)
                 || self.monster_distance_to_hero(monster) >= distance
             {
@@ -85,7 +82,7 @@ impl Game {
     /// Music charms snakes within `distance`.
     /// C: music.c:charm_snakes()
     fn charm_snakes(&mut self, distance: i32) {
-        for monster in self.living_monsters() {
+        for monster in self.monsters.living_monsters(&self.level) {
             if !self.monsters.is_alive(monster)
                 || self.monster_type_of(monster).symbol != S_SNAKE
                 || !self.monsters.get(monster).can_move
@@ -123,7 +120,7 @@ impl Game {
     /// Music calms nymphs within `distance`.
     /// C: music.c:calm_nymphs()
     fn calm_nymphs(&mut self, distance: i32) {
-        for monster in self.living_monsters() {
+        for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster)
                 && self.monster_type_of(monster).symbol == S_NYMPH
                 && self.monsters.get(monster).can_move
@@ -146,7 +143,7 @@ impl Game {
     fn charm_monsters(&mut self, distance: i32) {
         // Only the engulfer, at distance 0, can hear.
         let distance = if self.hero.swallowed { 0 } else { distance };
-        for monster in self.living_monsters() {
+        for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster)
                 && self.monster_distance_to_hero(monster) <= distance
                 && (!self.monster_resists(monster, TOOL_CLASS, 0, false)
@@ -359,7 +356,7 @@ impl Game {
             Terrain::Grave => Some("headstone topples".to_owned()),
             Terrain::Throne => Some("throne falls".to_owned()),
             Terrain::Altar => {
-                let mask = self.altar_mask_at(x, y);
+                let mask = self.level.altar_mask_at(&self.monsters, x, y);
                 // Always preserve the high altars.
                 if mask & crate::display::AM_SANCTUM != 0 {
                     return;
@@ -375,7 +372,7 @@ impl Game {
                 self.print_message_the(&format!("{what} into a chasm."));
             }
             if terrain == Terrain::Altar {
-                let mask = self.altar_mask_at(x, y);
+                let mask = self.level.altar_mask_at(&self.monsters, x, y);
                 self.desecrate_altar(false, crate::monster::priest::altar_alignment(mask));
             }
             self.open_chasm(x, y, hero_in_pit);
@@ -809,6 +806,12 @@ impl Game {
                 self.record_achievement(ACH_TUNE);
             }
         }
+    }
+}
+
+impl MonsterStore {
+    fn living_monsters(&self, level: &Level) -> Vec<MonsterId> {
+        self.monster_chain(level.monsters)
     }
 }
 

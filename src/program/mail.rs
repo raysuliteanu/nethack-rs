@@ -16,6 +16,8 @@
 //! `SIMPLE_MAIL`, `SERVER_ADMIN_MSG`) are not ported.
 //! C: mail.c
 
+use crate::dungeon::level::Level;
+use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -188,22 +190,10 @@ impl Game {
 
     /// Shows the mail daemon at (`x`, `y`) for a moment.
     fn flash_mail_daemon(&mut self, daemon: MonsterId, x: i16, y: i16) {
-        self.place_monster(daemon, x, y);
+        self.monsters.place_monster(&mut self.level, daemon, x, y);
         self.update_location(x, y);
         self.flush_screen(false);
         self.window.delay_output();
-    }
-
-    /// Puts `monster` back at (`x`, `y`) after the daemon ran over it: a worm's
-    /// tail goes back as a segment.
-    fn put_back(&mut self, monster: MonsterId, x: i16, y: i16) {
-        let m = self.monsters.get(monster);
-        if m.position.x != x || m.position.y != y {
-            self.level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
-                Some(monster);
-        } else {
-            self.place_monster(monster, x, y);
-        }
     }
 
     /// Runs the mail daemon to (`x`, `y`), over any monsters on the way;
@@ -262,13 +252,13 @@ impl Game {
             self.flash_mail_daemon(daemon, x, y);
             self.level.take_monster_off_map(x, y);
             if let Some(monster) = monster {
-                self.put_back(monster, x, y);
+                self.monsters.put_back(&mut self.level, monster, x, y);
             }
             self.update_location(x, y);
         }
         if let Some(monster) = self.level.monster_at_position(x, y) {
             self.level.take_monster_off_map(x, y);
-            self.place_monster(daemon, x, y);
+            self.monsters.place_monster(&mut self.level, daemon, x, y);
             self.update_location(x, y);
             if !self.hero.deaf() {
                 self.verbalize("This place's too crowded.  I'm outta here.");
@@ -276,7 +266,7 @@ impl Game {
                 self.print_message("Never mind.");
             }
             self.level.take_monster_off_map(x, y);
-            self.put_back(monster, x, y);
+            self.monsters.put_back(&mut self.level, monster, x, y);
             self.update_location(x, y);
             return false;
         }
@@ -338,6 +328,20 @@ impl Game {
         let reader = std::env::var_os("MAILREADER").unwrap_or_else(|| DEFAULT_MAIL_READER.into());
         self.run_child(std::process::Command::new(reader), true, "");
         self.program.get_mail_status();
+    }
+}
+
+impl MonsterStore {
+    /// Puts `monster` back at (`x`, `y`) after the daemon ran over it: a worm's
+    /// tail goes back as a segment.
+    fn put_back(&mut self, level: &mut Level, monster: MonsterId, x: i16, y: i16) {
+        let m = self.get(monster);
+        if m.position.x != x || m.position.y != y {
+            level.monster_at[x as usize * crate::dungeon::level::ROWNO + y as usize] =
+                Some(monster);
+        } else {
+            self.place_monster(level, monster, x, y);
+        }
     }
 }
 

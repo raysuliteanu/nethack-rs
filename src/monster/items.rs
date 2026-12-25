@@ -1145,7 +1145,8 @@ impl Game {
         let (x, y, worm) = (m.position.x, m.position.y, m.worm_number != 0);
         self.level.take_monster_off_map(x, y);
         self.update_location(x, y);
-        self.place_monster(monster, spot.x, spot.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, spot.x, spot.y);
         if worm {
             self.worm_moves(monster);
         }
@@ -1373,41 +1374,6 @@ impl Game {
         }
     }
 
-    /// Whether a friend stands behind the hero's way out: the hero is in a
-    /// doorway or corridor as seen from monster `monster`.
-    /// C: muse.c:hero_behind_chokepoint()
-    fn hero_behind_chokepoint(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        let dx = sign_of(i32::from(m.position.x - m.believed_hero_position.x)) as i16;
-        let dy = sign_of(i32::from(m.position.y - m.believed_hero_position.y)) as i16;
-        let (x, y) = (
-            m.believed_hero_position.x + dx,
-            m.believed_hero_position.y + dy,
-        );
-        // To the left and right, a quarter turn from the direction.
-        [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
-            !is_on_map(x + step_x, y + step_y) || !self.level.accessible(x + step_x, y + step_y)
-        })
-    }
-
-    /// Whether hostile monster `monster` has another next to it.
-    /// C: muse.c:mon_has_friends()
-    fn has_hostile_neighbor(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        if m.tameness != 0 || m.peaceful {
-            return false;
-        }
-        (m.position.x - 1..=m.position.x + 1).any(|x| {
-            (m.position.y - 1..=m.position.y + 1).any(|y| {
-                is_on_map(x, y)
-                    && self.level.monster_at_position(x, y).is_some_and(|other| {
-                        let o = self.monsters.get(other);
-                        other != monster && o.tameness == 0 && !o.peaceful
-                    })
-            })
-        })
-    }
-
     /// Whether monster `monster` wants what lies at `at`.
     /// C: muse.c:mon_likes_objpile_at()
     fn likes_objects_at(&self, monster: MonsterId, at: Coord) -> bool {
@@ -1544,8 +1510,8 @@ impl Game {
                     // Do try to move hero to a more vulnerable spot.
                     && (!self.no_teleport_level(monster) || !m.monster_knows_traps(TELEP_TRAP))
                     && (self.is_scary_square(hero.x, hero.y, monster)
-                        || (self.hero_behind_chokepoint(monster)
-                            && self.has_hostile_neighbor(monster))
+                        || (self.monsters.hero_behind_chokepoint(&self.level, monster)
+                            && self.monsters.has_hostile_neighbor(&self.level, monster))
                         || self.likes_objects_at(monster, hero)
                         || self.level.stairway_at(hero.x, hero.y).is_some())
             );
@@ -1916,7 +1882,8 @@ impl Game {
         }
         self.level.take_monster_off_map(x, y);
         self.update_location(x, y);
-        self.place_monster(monster, at.x, at.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, at.x, at.y);
         self.maybe_unhide_at(at.x, at.y);
         if self.monsters.get(monster).worm_number != 0 {
             self.worm_moves(monster);
@@ -2940,6 +2907,41 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Whether a friend stands behind the hero's way out: the hero is in a
+    /// doorway or corridor as seen from monster `monster`.
+    /// C: muse.c:hero_behind_chokepoint()
+    fn hero_behind_chokepoint(&self, level: &Level, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        let dx = sign_of(i32::from(m.position.x - m.believed_hero_position.x)) as i16;
+        let dy = sign_of(i32::from(m.position.y - m.believed_hero_position.y)) as i16;
+        let (x, y) = (
+            m.believed_hero_position.x + dx,
+            m.believed_hero_position.y + dy,
+        );
+        // To the left and right, a quarter turn from the direction.
+        [(dy, -dx), (-dy, dx)].into_iter().all(|(step_x, step_y)| {
+            !is_on_map(x + step_x, y + step_y) || !level.accessible(x + step_x, y + step_y)
+        })
+    }
+
+    /// Whether hostile monster `monster` has another next to it.
+    /// C: muse.c:mon_has_friends()
+    fn has_hostile_neighbor(&self, level: &Level, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        if m.tameness != 0 || m.peaceful {
+            return false;
+        }
+        (m.position.x - 1..=m.position.x + 1).any(|x| {
+            (m.position.y - 1..=m.position.y + 1).any(|y| {
+                is_on_map(x, y)
+                    && level.monster_at_position(x, y).is_some_and(|other| {
+                        let o = self.get(other);
+                        other != monster && o.tameness == 0 && !o.peaceful
+                    })
+            })
+        })
+    }
+
     /// The best healing potion that monster `monster` carries.
     /// C: muse.c:m_use_healing()
     fn find_healing_potion(

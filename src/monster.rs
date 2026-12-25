@@ -649,12 +649,13 @@ impl crate::game::Game {
         // The worm number holds the tail's length during migration, so a very
         // long worm gets truncated.
         let segments = self
-            .count_worm_segments(id)
+            .monsters
+            .count_worm_segments(&self.level, id)
             .min(crate::monster::worm::MAX_NUM_WORMS as i32 - 1);
         self.worm_gone(id);
         // Put the head back, if it was on the map.
         if x != 0 {
-            self.place_monster(id, x, y);
+            self.monsters.place_monster(&mut self.level, id, x, y);
         }
         segments as u8
     }

@@ -162,22 +162,6 @@ impl Game {
         info.shrine_room as u8 == here && info.shrine_level == self.hero.level
     }
 
-    /// Whether priest `priest`'s altar is still a shrine of its god.
-    /// C: priest.c:has_shrine()
-    fn priest_has_shrine(&self, priest: MonsterId) -> bool {
-        use crate::display::AM_SHRINE;
-        if !self.monsters.get(priest).is_priest {
-            return false;
-        }
-        let info = self.monsters.priest_info(priest);
-        let Ok(cell) = self.level.cell(info.shrine_position) else {
-            return false;
-        };
-        cell.terrain == Terrain::Altar
-            && cell.door_flags & AM_SHRINE != 0
-            && info.shrine_alignment == altar_alignment(cell.door_flags & !AM_SHRINE)
-    }
-
     /// The priest of the temple with room number `room_no`.
     /// C: priest.c:findpriest()
     pub(crate) fn find_priest(&self, room_no: u8) -> Option<MonsterId> {
@@ -205,7 +189,7 @@ impl Game {
             return false;
         }
         self.find_priest(room_no).is_some_and(|priest| {
-            self.priest_has_shrine(priest)
+            self.monsters.priest_has_shrine(&self.level, priest)
                 && self.is_coaligned(priest)
                 && self.monsters.get(priest).peaceful
         })
@@ -320,7 +304,7 @@ impl Game {
             return SpecialMove::Stayed;
         }
         self.level.take_monster_off_map(old_x, old_y);
-        self.place_monster(monster, x, y);
+        self.monsters.place_monster(&mut self.level, monster, x, y);
         self.update_location(x, y);
         if is_shopkeeper && !in_his_shop && self.in_own_shop(monster) {
             self.check_special_room(false);
@@ -392,7 +376,7 @@ impl Game {
         };
         const ACH_TMPL: i8 = 18;
         self.record_achievement(ACH_TMPL);
-        let shrined = self.priest_has_shrine(priest);
+        let shrined = self.monsters.priest_has_shrine(&self.level, priest);
         let hero_level = self.hero.level;
         let at_sanctum = self.topology.is_named(hero_level, "sanctum");
         let sanctum = self.monsters.get(priest).species == PM_HIGH_CLERIC
@@ -571,7 +555,7 @@ impl Game {
             return;
         }
         // You desecrated the temple and now you want to chat?
-        if !self.priest_has_shrine(priest) {
+        if !self.monsters.priest_has_shrine(&self.level, priest) {
             self.verbalize("Begone!  Thou desecratest this holy place with thy presence.");
             self.monsters.get_mut(priest).peaceful = false;
             return;
@@ -719,7 +703,7 @@ impl Game {
     /// C: priest.c:ghod_hitsu()
     pub(crate) fn god_strikes_for_priest(&mut self, priest: MonsterId) {
         let room_no = self.level.temple_occupied(&self.hero.rooms);
-        if room_no == 0 || !self.priest_has_shrine(priest) {
+        if room_no == 0 || !self.monsters.priest_has_shrine(&self.level, priest) {
             return;
         }
         let altar = self.monsters.priest_info(priest).shrine_position;
@@ -858,6 +842,22 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Whether priest `priest`'s altar is still a shrine of its god.
+    /// C: priest.c:has_shrine()
+    fn priest_has_shrine(&self, level: &Level, priest: MonsterId) -> bool {
+        use crate::display::AM_SHRINE;
+        if !self.get(priest).is_priest {
+            return false;
+        }
+        let info = self.priest_info(priest);
+        let Ok(cell) = level.cell(info.shrine_position) else {
+            return false;
+        };
+        cell.terrain == Terrain::Altar
+            && cell.door_flags & AM_SHRINE != 0
+            && info.shrine_alignment == altar_alignment(cell.door_flags & !AM_SHRINE)
+    }
+
     fn priest_info(&self, priest: MonsterId) -> &crate::monster::PriestInfo {
         self.get(priest)
             .extensions
@@ -965,28 +965,6 @@ pub(crate) fn altar_alignment(mask: u8) -> i8 {
 }
 
 impl Game {
-    /// The mask of the altar at (`x`, `y`), which a mimic may be posing as.
-    /// C: pray.c:altarmask_at()
-    pub(crate) fn altar_mask_at(&self, x: i16, y: i16) -> u8 {
-        use crate::monster::creation::APPEARANCE_FURNITURE;
-        if let Some(monster) = self.level.monster_at_position(x, y) {
-            let m = self.monsters.get(monster);
-            if m.appearance_kind() == APPEARANCE_FURNITURE && m.appearance == S_altar {
-                return m
-                    .extensions
-                    .as_ref()
-                    .map_or(0, |e| e.corpse_species.max(0) as u8);
-            }
-        }
-        match self
-            .level
-            .cell(nethack_data::support::coord::Coord { x, y })
-        {
-            Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
-            _ => 0,
-        }
-    }
-
     /// C: priest.c:inhistemple()
     /// C: priest.c:histemple_at()
     /// C: priest.c:has_shrine()
@@ -1022,6 +1000,25 @@ impl Game {
 }
 
 impl Level {
+    /// The mask of the altar at (`x`, `y`), which a mimic may be posing as.
+    /// C: pray.c:altarmask_at()
+    pub(crate) fn altar_mask_at(&self, monsters: &MonsterStore, x: i16, y: i16) -> u8 {
+        use crate::monster::creation::APPEARANCE_FURNITURE;
+        if let Some(monster) = self.monster_at_position(x, y) {
+            let m = monsters.get(monster);
+            if m.appearance_kind() == APPEARANCE_FURNITURE && m.appearance == S_altar {
+                return m
+                    .extensions
+                    .as_ref()
+                    .map_or(0, |e| e.corpse_species.max(0) as u8);
+            }
+        }
+        match self.cell(nethack_data::support::coord::Coord { x, y }) {
+            Ok(cell) if cell.terrain == Terrain::Altar => cell.door_flags,
+            _ => 0,
+        }
+    }
+
     /// C: priest.c:inhistemple(), for a monster by value.
     /// C macro: align.h:Amask2align()
     pub(crate) fn monster_in_own_temple(&self, hero: &Hero, m: &Monster) -> bool {

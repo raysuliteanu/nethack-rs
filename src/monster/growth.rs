@@ -285,7 +285,7 @@ impl Game {
         copy.track = Default::default();
         let clone = self.monsters.insert(copy);
         self.level.monsters = Some(clone);
-        self.place_monster(clone, x, y);
+        self.monsters.place_monster(&mut self.level, clone, x, y);
         let light = self.monster_type_of(clone).emits_light();
         if light != 0 {
             self.new_light_source(

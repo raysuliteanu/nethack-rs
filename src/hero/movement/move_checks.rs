@@ -429,7 +429,12 @@ impl Game {
                 }
                 _ => {}
             }
-        } else if dx != 0 && dy != 0 && self.worm_crosses(hero_x, hero_y, x, y) {
+        } else if dx != 0
+            && dy != 0
+            && self
+                .level
+                .worm_crosses(&self.monsters, hero_x, hero_y, x, y)
+        {
             if mode == DO_MOVE {
                 let worm = self.level.monster_at_position(hero_x, y).expect("the worm");
                 let name = self.monster_name_your_upper(worm);

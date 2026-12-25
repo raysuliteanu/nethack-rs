@@ -772,7 +772,8 @@ impl Game {
         let hero = self.hero.position;
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.level.take_monster_off_map(hero.x, hero.y);
-        self.place_monster(monster, old_x, old_y);
+        self.monsters
+            .place_monster(&mut self.level, monster, old_x, old_y);
         self.update_location(hero.x, hero.y);
         self.update_location(old_x, old_y);
         // It still knows where hero is.
@@ -916,7 +917,8 @@ impl Game {
         }
         self.monsters.get_mut(monster).trapped = false;
         self.level.take_monster_off_map(x, y);
-        self.place_monster(monster, old_x, old_y);
+        self.monsters
+            .place_monster(&mut self.level, monster, old_x, old_y);
         self.update_location(x, y);
         self.update_location(old_x, old_y);
         let m = self.monsters.get(monster);

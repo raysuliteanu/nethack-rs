@@ -985,7 +985,8 @@ impl Game {
             };
             if worm {
                 let at = self.monsters.get(monster).position;
-                self.init_worm(monster, request.worm_segments);
+                self.level
+                    .init_worm(&self.monsters, monster, request.worm_segments);
                 self.place_worm_tail_randomly(monster, at);
             }
             self.adjust_requested_monster(monster, &request);

@@ -674,7 +674,7 @@ impl Game {
             match symbol_index {
                 S_altar => {
                     use crate::display::AM_SANCTUM;
-                    let mask = self.altar_mask_at(x, y);
+                    let mask = self.level.altar_mask_at(&self.monsters, x, y);
                     let high = mask & AM_SANCTUM != 0;
                     let astral = self.topology.is_named(self.hero.level, "astral");
                     // Like endgame high priests, endgame high altars are only

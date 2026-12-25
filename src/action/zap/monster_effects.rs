@@ -681,11 +681,11 @@ impl Game {
         add(m.tameness == 0 && m.peaceful, "peaceful");
         if m.species == PM_LONG_WORM {
             // The head counts as a segment for the player.
-            let count = self.count_worm_segments(monster);
+            let count = self.monsters.count_worm_segments(&self.level, monster);
             if count == 0 {
                 add(true, "single segment");
             } else {
-                let which = self.worm_segment_at(monster, at);
+                let which = self.monsters.worm_segment_at(&self.level, monster, at);
                 let ordinal = nethack_data::support::util::ordinal_suffix(which);
                 add(true, &format!("{which}{ordinal} of {} segments", count + 1));
             }

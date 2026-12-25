@@ -20,6 +20,7 @@ use crate::flags::Flags;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId};
 use crate::game_loop::AfterMove;
+use crate::monster::MonsterStore;
 use crate::monster::traits::Creature;
 use nethack_data::tables::Species;
 use nethack_data::tables::WornSlots;
@@ -281,7 +282,11 @@ impl Game {
                     };
                     let manned = [PM_SOLDIER, PM_SERGEANT, PM_LIEUTENANT, PM_CAPTAIN]
                         .iter()
-                        .any(|&s| self.monster_of_type_in_room(s, room_number).is_some());
+                        .any(|&s| {
+                            self.monsters
+                                .monster_of_type_in_room(&self.level, s, room_number)
+                                .is_some()
+                        });
                     self.you(if manned {
                         "enter a military barracks!"
                     } else {
@@ -289,9 +294,11 @@ impl Game {
                     });
                 }
                 RoomKind::Delphi => {
-                    if let Some(oracle) = self
-                        .monster_of_type_in_room(nethack_data::tables::ids::PM_ORACLE, room_number)
-                    {
+                    if let Some(oracle) = self.monsters.monster_of_type_in_room(
+                        &self.level,
+                        nethack_data::tables::ids::PM_ORACLE,
+                        room_number,
+                    ) {
                         let name = self.hero_extras.player_name.clone();
                         let welcome = if self.monsters.get(oracle).peaceful {
                             let hello = self.hello(None);
@@ -358,24 +365,6 @@ impl Game {
         }
     }
 
-    /// The monster of type `species` in room `room_number`, if any.
-    /// C: hack.c:monstinroom()
-    fn monster_of_type_in_room(&self, species: Species, room_number: usize) -> Option<MonsterId> {
-        let wanted = room_number as u8 + ROOM_OFFSET;
-        self.monsters
-            .monster_chain(self.level.monsters)
-            .into_iter()
-            .find(|&monster| {
-                let m = self.monsters.get(monster);
-                !m.is_dead()
-                    && m.species == species
-                    && self
-                        .level
-                        .in_rooms(m.position.x, m.position.y, None)
-                        .contains(&wanted)
-            })
-    }
-
     /// The hero's load level, from `UNENCUMBERED` to `OVERLOADED`, with
     /// `extra_weight` more carried.
     /// C: hack.c:calc_capacity()
@@ -438,6 +427,29 @@ impl Game {
             self.display.state.update_status = true;
         }
         self.hero_extras.last_encumbrance = new_load;
+    }
+}
+
+impl MonsterStore {
+    /// The monster of type `species` in room `room_number`, if any.
+    /// C: hack.c:monstinroom()
+    fn monster_of_type_in_room(
+        &self,
+        level: &Level,
+        species: Species,
+        room_number: usize,
+    ) -> Option<MonsterId> {
+        let wanted = room_number as u8 + ROOM_OFFSET;
+        self.monster_chain(level.monsters)
+            .into_iter()
+            .find(|&monster| {
+                let m = self.get(monster);
+                !m.is_dead()
+                    && m.species == species
+                    && level
+                        .in_rooms(m.position.x, m.position.y, None)
+                        .contains(&wanted)
+            })
     }
 }
 

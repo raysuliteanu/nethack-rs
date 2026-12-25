@@ -585,8 +585,8 @@ impl Game {
             }
         }
         self.monsters.get_mut(monster).track = Default::default();
-        self.place_monster(monster, x, y); // Put monster down.
-        self.update_monster_regions(monster);
+        self.monsters.place_monster(&mut self.level, monster, x, y); // Put monster down.
+        self.level.update_monster_regions(&self.monsters, monster);
         if self.monsters.get(monster).worm_number != 0 {
             self.place_worm_tail_randomly(monster, Coord { x, y }); // Now put down tail.
         }

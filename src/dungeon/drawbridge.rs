@@ -428,8 +428,9 @@ impl Game {
                 }
                 Creature::Monster(monster) => {
                     self.level.take_monster_off_map(old.x, old.y);
-                    self.place_monster(monster, new.x, new.y);
-                    self.update_monster_regions(monster);
+                    self.monsters
+                        .place_monster(&mut self.level, monster, new.x, new.y);
+                    self.level.update_monster_regions(&self.monsters, monster);
                 }
                 Creature::Hero => self.hero.position = new,
             }

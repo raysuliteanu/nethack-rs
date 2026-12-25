@@ -245,7 +245,8 @@ impl Game {
         } else {
             self.level.take_monster_off_map(x, y);
             self.update_location(x, y);
-            self.place_monster(monster, to_x, to_y);
+            self.monsters
+                .place_monster(&mut self.level, monster, to_x, to_y);
             if worm {
                 self.worm_moves(monster);
             }

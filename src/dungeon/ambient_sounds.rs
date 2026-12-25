@@ -16,25 +16,15 @@
 /// C: soundprocs
 pub(crate) const SOUND_LIBRARY: &str = "nosound";
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind};
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{HAIR, HEAD, NECK};
 use crate::object::names::grammar::verb_tense;
 use nethack_data::tables::ids::{MS_ANIMAL, PM_ORACLE, S_ANT};
 
 impl Game {
-    /// Whether monster `monster` is in a room of kind `kind`.
-    /// C: sounds.c:mon_in_room()
-    fn monster_in_room(&self, monster: MonsterId, kind: RoomKind) -> bool {
-        let m = self.monsters.get(monster);
-        let room = self.level.cell(m.position).map_or(0, |c| c.room_no);
-        room >= ROOM_OFFSET
-            && self
-                .level
-                .room_by_c_index(usize::from(room - ROOM_OFFSET))
-                .is_some_and(|r| r.kind == kind)
-    }
-
     /// Lets the first monster that `sound` is right for make it; whether there
     /// was one.
     /// C: mon.c:get_iter_mons()
@@ -53,7 +43,9 @@ impl Game {
         let t = self.monster_type_of(monster);
         if !(self.monsters.get(monster).sleeping || t.is_lord() || t.is_prince())
             || t.is_animal()
-            || !self.monster_in_room(monster, RoomKind::Court)
+            || !self
+                .monsters
+                .monster_in_room(&self.level, monster, RoomKind::Court)
         {
             return false;
         }
@@ -72,7 +64,12 @@ impl Game {
     /// C: sounds.c:beehive_mon_sound()
     fn beehive_sounds(&mut self, monster: MonsterId) -> bool {
         let t = self.monster_type_of(monster);
-        if t.symbol != S_ANT || !t.is_flyer() || !self.monster_in_room(monster, RoomKind::Beehive) {
+        if t.symbol != S_ANT
+            || !t.is_flyer()
+            || !self
+                .monsters
+                .monster_in_room(&self.level, monster, RoomKind::Beehive)
+        {
             return false;
         }
         match self.rng.below(2) + i32::from(self.hero.hallucination()) {
@@ -94,7 +91,11 @@ impl Game {
     fn morgue_sounds(&mut self, monster: MonsterId) -> bool {
         let undead = self.monster_type_of(monster).is_undead()
             || self.monsters.get(monster).is_vampire_shapeshifter();
-        if !undead || !self.monster_in_room(monster, RoomKind::Morgue) {
+        if !undead
+            || !self
+                .monsters
+                .monster_in_room(&self.level, monster, RoomKind::Morgue)
+        {
             return false;
         }
         let hair = self.body_part(HAIR);
@@ -117,7 +118,9 @@ impl Game {
     /// C: sounds.c:zoo_mon_sound()
     fn zoo_sounds(&mut self, monster: MonsterId) -> bool {
         if !(self.monsters.get(monster).sleeping || self.monster_type_of(monster).is_animal())
-            || !self.monster_in_room(monster, RoomKind::Zoo)
+            || !self
+                .monsters
+                .monster_in_room(&self.level, monster, RoomKind::Zoo)
         {
             return false;
         }
@@ -214,7 +217,9 @@ impl Game {
             let m = self.monsters.get(monster);
             if m.is_dead()
                 || !self.monster_type_of(monster).is_mercenary()
-                || !self.monster_in_room(monster, RoomKind::Barracks)
+                || !self
+                    .monsters
+                    .monster_in_room(&self.level, monster, RoomKind::Barracks)
             {
                 continue;
             }
@@ -359,6 +364,19 @@ impl Game {
         if self.topology.is_named(hero_level, "oracle") && self.rng.below(400) == 0 {
             self.monster_sounds(Self::oracle_sounds);
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` is in a room of kind `kind`.
+    /// C: sounds.c:mon_in_room()
+    fn monster_in_room(&self, level: &Level, monster: MonsterId, kind: RoomKind) -> bool {
+        let m = self.get(monster);
+        let room = level.cell(m.position).map_or(0, |c| c.room_no);
+        room >= ROOM_OFFSET
+            && level
+                .room_by_c_index(usize::from(room - ROOM_OFFSET))
+                .is_some_and(|r| r.kind == kind)
     }
 }
 

@@ -197,7 +197,7 @@ impl Game {
         old.next = self.level.monsters;
         *self.monsters.get_mut(id) = old;
         self.level.monsters = Some(id);
-        self.place_monster(id, x, y);
+        self.monsters.place_monster(&mut self.level, id, x, y);
         self.update_location(x, y); // Might now be invisible.
         // In case protection from shape changers is different now than it was
         // when the traits were stored.

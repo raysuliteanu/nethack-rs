@@ -13,6 +13,7 @@
 
 use crate::dungeon::level::{COLNO, Level, ROWNO};
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::NO_MM_FLAGS;
 
@@ -48,24 +49,6 @@ impl Default for Worms {
 }
 
 impl Game {
-    /// Gives long worm `worm` a tail of `segment_count` segments, off the map,
-    /// behind a head segment at the worm.
-    /// C: worm.c:initworm()
-    /// C: worm.c:create_worm_tail()
-    pub(crate) fn init_worm(&mut self, worm: MonsterId, segment_count: i32) {
-        let m = self.monsters.get(worm);
-        let worm_number = m.worm_number as usize;
-        let len = if segment_count > 0 {
-            segment_count as usize + 1
-        } else {
-            1
-        };
-        let mut segs = vec![Coord::default(); len];
-        segs[len - 1] = m.position;
-        self.level.worms.segments[worm_number] = Some(segs);
-        self.level.worms.grow_time[worm_number] = 0;
-    }
-
     /// Takes long worm `worm`'s segments, the head's included, off the map;
     /// they stay in its tail, off the map.
     /// C: worm.c:remove_worm()
@@ -128,7 +111,7 @@ impl Game {
             self.shrink_worm(number);
             return;
         }
-        let mut length = self.count_worm_segments(worm);
+        let mut length = self.monsters.count_worm_segments(&self.level, worm);
         // First set up for the next time to grow.
         let wait = if grows_at == 0 {
             // New worm; usually grow a tail segment on its next turn.
@@ -169,7 +152,8 @@ impl Game {
     pub(super) fn worm_cannot_move(&mut self, worm: MonsterId) {
         let number = self.monsters.get(worm).worm_number as usize;
         self.shrink_worm(number);
-        if self.monsters.get(worm).hit_points > self.count_worm_segments(worm) {
+        if self.monsters.get(worm).hit_points > self.monsters.count_worm_segments(&self.level, worm)
+        {
             let loss = self.rng.dice(2, 2);
             let w = self.monsters.get_mut(worm);
             w.hit_points = (w.hit_points - loss).max(1);
@@ -194,24 +178,6 @@ impl Game {
             i += 1;
         }
         false
-    }
-
-    /// Which segment of long worm `worm` is at `at`, counted from the
-    /// head; 0 if none is.
-    /// C: worm.c:wseg_at()
-    pub(crate) fn worm_segment_at(&self, worm: MonsterId, at: Coord) -> i32 {
-        let Coord { x, y } = at;
-        let number = self.monsters.get(worm).worm_number as usize;
-        if number == 0 || self.level.monster_at_position(x, y) != Some(worm) {
-            return 0;
-        }
-        let segments = self.level.worms.segments[number]
-            .as_ref()
-            .expect("a long worm has segments");
-        segments
-            .iter()
-            .position(|s| *s == Coord { x, y })
-            .map_or(0, |i| (segments.len() - i) as i32)
     }
 
     /// Ends long worm `worm`'s tail: it stays a long worm, but no longer
@@ -369,71 +335,11 @@ impl Game {
         }
     }
 
-    /// Puts the tail of long worm `worm` on the map.
-    /// C: worm.c:place_wsegs()
-    pub(super) fn place_worm_segments(&mut self, worm: MonsterId) {
-        let w = self.monsters.get(worm);
-        let (number, head) = (w.worm_number as usize, w.position);
-        let Some(segments) = self.level.worms.segments[number].as_mut() else {
-            return;
-        };
-        let Some((last, tail)) = segments.split_last_mut() else {
-            return;
-        };
-        // Head segment is co-located with worm itself.
-        *last = head;
-        for segment in tail {
-            self.level.monster_at[crate::dungeon::level::cell_index(segment.x, segment.y)] =
-                Some(worm);
-        }
-    }
-
     /// A worm segment at `at` is gone.
     fn clear_worm_segment(&mut self, at: Coord) {
         let Coord { x, y } = at;
         self.level.monster_at[crate::dungeon::level::cell_index(x, y)] = None;
         self.update_location(x, y);
-    }
-
-    /// Whether a diagonal step passes between two consecutive segments of a
-    /// long worm.
-    /// C: worm.c:worm_cross()
-    pub(crate) fn worm_crosses(&self, from_x: i16, from_y: i16, to_x: i16, to_y: i16) -> bool {
-        // Attempting to pass between worm segs is only relevant for diagonal.
-        if from_x == to_x || from_y == to_y {
-            return false;
-        }
-        // Is the same monster at <x1,y2> and at <x2,y1>?
-        let Some(worm) = self.level.monster_at_position(from_x, to_y) else {
-            return false;
-        };
-        if self.level.monster_at_position(to_x, from_y) != Some(worm) {
-            return false;
-        }
-        // It must be a worm; are the two spots of consecutive segments?
-        let one = Coord { x: from_x, y: to_y };
-        let other = Coord { x: to_x, y: from_y };
-        let number = self.monsters.get(worm).worm_number as usize;
-        let Some(segments) = &self.level.worms.segments[number] else {
-            return false;
-        };
-        // Whichever comes first, they are consecutive iff the next is the other.
-        segments
-            .windows(2)
-            .find(|pair| pair[0] == one || pair[0] == other)
-            .is_some_and(|pair| pair[1] == if pair[0] == one { other } else { one })
-    }
-
-    /// The number of segments behind the head of long worm `monster`.
-    /// C: worm.c:count_wsegs()
-    pub(crate) fn count_worm_segments(&self, monster: MonsterId) -> i32 {
-        let worm_number = self.monsters.get(monster).worm_number as usize;
-        if worm_number == 0 {
-            return 0;
-        }
-        self.level.worms.segments[worm_number]
-            .as_ref()
-            .map_or(0, |s| s.len() as i32 - 1)
     }
 
     /// A random good position next to (`x`, `y`) for monster `monster`.
@@ -518,7 +424,116 @@ impl Game {
     }
 }
 
+impl MonsterStore {
+    /// Which segment of long worm `worm` is at `at`, counted from the
+    /// head; 0 if none is.
+    /// C: worm.c:wseg_at()
+    pub(crate) fn worm_segment_at(&self, level: &Level, worm: MonsterId, at: Coord) -> i32 {
+        let Coord { x, y } = at;
+        let number = self.get(worm).worm_number as usize;
+        if number == 0 || level.monster_at_position(x, y) != Some(worm) {
+            return 0;
+        }
+        let segments = level.worms.segments[number]
+            .as_ref()
+            .expect("a long worm has segments");
+        segments
+            .iter()
+            .position(|s| *s == Coord { x, y })
+            .map_or(0, |i| (segments.len() - i) as i32)
+    }
+
+    /// The number of segments behind the head of long worm `monster`.
+    /// C: worm.c:count_wsegs()
+    pub(crate) fn count_worm_segments(&self, level: &Level, monster: MonsterId) -> i32 {
+        let worm_number = self.get(monster).worm_number as usize;
+        if worm_number == 0 {
+            return 0;
+        }
+        level.worms.segments[worm_number]
+            .as_ref()
+            .map_or(0, |s| s.len() as i32 - 1)
+    }
+}
+
 impl Level {
+    /// Gives long worm `worm` a tail of `segment_count` segments, off the map,
+    /// behind a head segment at the worm.
+    /// C: worm.c:initworm()
+    /// C: worm.c:create_worm_tail()
+    pub(crate) fn init_worm(
+        &mut self,
+        monsters: &MonsterStore,
+        worm: MonsterId,
+        segment_count: i32,
+    ) {
+        let m = monsters.get(worm);
+        let worm_number = m.worm_number as usize;
+        let len = if segment_count > 0 {
+            segment_count as usize + 1
+        } else {
+            1
+        };
+        let mut segs = vec![Coord::default(); len];
+        segs[len - 1] = m.position;
+        self.worms.segments[worm_number] = Some(segs);
+        self.worms.grow_time[worm_number] = 0;
+    }
+
+    /// Puts the tail of long worm `worm` on the map.
+    /// C: worm.c:place_wsegs()
+    pub(super) fn place_worm_segments(&mut self, monsters: &MonsterStore, worm: MonsterId) {
+        let w = monsters.get(worm);
+        let (number, head) = (w.worm_number as usize, w.position);
+        let Some(segments) = self.worms.segments[number].as_mut() else {
+            return;
+        };
+        let Some((last, tail)) = segments.split_last_mut() else {
+            return;
+        };
+        // Head segment is co-located with worm itself.
+        *last = head;
+        for segment in tail {
+            self.monster_at[crate::dungeon::level::cell_index(segment.x, segment.y)] = Some(worm);
+        }
+    }
+
+    /// Whether a diagonal step passes between two consecutive segments of a
+    /// long worm.
+    /// C: worm.c:worm_cross()
+    pub(crate) fn worm_crosses(
+        &self,
+        monsters: &MonsterStore,
+        from_x: i16,
+        from_y: i16,
+        to_x: i16,
+        to_y: i16,
+    ) -> bool {
+        // Attempting to pass between worm segs is only relevant for diagonal.
+        if from_x == to_x || from_y == to_y {
+            return false;
+        }
+        // Is the same monster at <x1,y2> and at <x2,y1>?
+        let Some(worm) = self.monster_at_position(from_x, to_y) else {
+            return false;
+        };
+        if self.monster_at_position(to_x, from_y) != Some(worm) {
+            return false;
+        }
+        // It must be a worm; are the two spots of consecutive segments?
+        let one = Coord { x: from_x, y: to_y };
+        let other = Coord { x: to_x, y: from_y };
+        let number = monsters.get(worm).worm_number as usize;
+        let Some(segments) = &self.worms.segments[number] else {
+            return false;
+        };
+        // Whichever comes first, they are consecutive iff the next is the other.
+        segments
+            .windows(2)
+            .find(|pair| pair[0] == one || pair[0] == other)
+            .is_some_and(|pair| pair[1] == if pair[0] == one { other } else { one })
+    }
+
     /// A free worm number, or 0 if the level has the most it can hold.
     /// C: worm.c:get_wormno()
     pub(super) fn free_worm_number(&self) -> u8 {

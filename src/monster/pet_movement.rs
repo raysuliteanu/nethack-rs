@@ -1359,7 +1359,10 @@ impl Game {
             self.monster_attacks_hero(monster);
             return MonsterMove::Done;
         }
-        if !self.monster_crosses_regions(monster, p.at.x, p.at.y) {
+        if !self
+            .level
+            .monster_crosses_regions(&self.monsters, monster, p.at.x, p.at.y)
+        {
             return MonsterMove::Moved;
         }
         if self.wields_digging_tool(monster, p.at) {
@@ -1368,7 +1371,8 @@ impl Game {
         // Insert a worm_move() if worms ever begin to eat things.
         let was_seen = self.can_see_monster(monster);
         self.level.take_monster_off_map(old_x, old_y);
-        self.place_monster(monster, p.at.x, p.at.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, p.at.x, p.at.y);
         if cursed && (was_seen || self.can_see_monster(monster)) {
             // Describe top item of pile, not necessarily cursed item itself;
             // don't use glyph_at() here--it would return the pet but we want
@@ -1440,11 +1444,15 @@ impl Game {
                 break;
             }
         }
-        if !self.monster_crosses_regions(monster, m.position.x, m.position.y) {
+        if !self
+            .level
+            .monster_crosses_regions(&self.monsters, monster, m.position.x, m.position.y)
+        {
             return MonsterMove::Moved;
         }
         self.level.take_monster_off_map(m.position.x, m.position.y);
-        self.place_monster(monster, spot.x, spot.y);
+        self.monsters
+            .place_monster(&mut self.level, monster, spot.x, spot.y);
         self.update_location(spot.x, spot.y);
         self.set_believed_hero_position(monster);
         MonsterMove::Moved

@@ -389,8 +389,10 @@ impl Game {
         } else {
             self.level.take_monster_off_map(to_x, to_y);
         }
-        self.place_monster(aggressor, to_x, to_y); // Put down at target spot.
-        self.place_monster(defender, from_x, from_y);
+        self.monsters
+            .place_monster(&mut self.level, aggressor, to_x, to_y); // Put down at target spot.
+        self.monsters
+            .place_monster(&mut self.level, defender, from_x, from_y);
         if self.monsters.get(defender).worm_number != 0 {
             self.place_worm_tail_randomly(
                 defender,
@@ -400,8 +402,8 @@ impl Game {
                 },
             );
         }
-        self.update_monster_regions(aggressor);
-        self.update_monster_regions(defender);
+        self.level.update_monster_regions(&self.monsters, aggressor);
+        self.level.update_monster_regions(&self.monsters, defender);
         if visible && !quietly {
             let (name, other) = self.in_call_order(
                 |g| g.monster_name_upper(aggressor),
@@ -1312,7 +1314,8 @@ impl Game {
         // off the map.
         self.level.take_monster_off_map(x, y);
         self.level.take_monster_off_map(a_x, a_y); // Pick up from orig position.
-        self.place_monster(aggressor, x, y); // Put down at target spot.
+        self.monsters
+            .place_monster(&mut self.level, aggressor, x, y); // Put down at target spot.
         self.update_location(a_x, a_y); // Erase old position.
         self.update_location(x, y); // Update new position.
         // Passed to xkilled and the like, for explosions inside.
@@ -1335,7 +1338,8 @@ impl Game {
                 (x, y) = (a_x, a_y); // Put back at old position.
             }
             if self.level.monster_at_position(x, y) != Some(aggressor) {
-                self.place_monster(aggressor, x, y);
+                self.monsters
+                    .place_monster(&mut self.level, aggressor, x, y);
                 self.update_location(x, y);
             }
             // Aggressor moves to <dx,dy> and might encounter trouble there.
@@ -1347,7 +1351,7 @@ impl Game {
             }
         } else if status & ATTACK_AGGRESSOR_DIED != 0 {
             // Aggressor died.
-            self.place_monster(defender, x, y);
+            self.monsters.place_monster(&mut self.level, defender, x, y);
             self.update_location(x, y);
         } else {
             // Both alive, put them back.
@@ -1363,8 +1367,9 @@ impl Game {
                 self.print_message(&format!("{name} is {how}!"));
             }
             self.level.take_monster_off_map(x, y);
-            self.place_monster(aggressor, a_x, a_y);
-            self.place_monster(defender, x, y);
+            self.monsters
+                .place_monster(&mut self.level, aggressor, a_x, a_y);
+            self.monsters.place_monster(&mut self.level, defender, x, y);
             self.update_location(a_x, a_y);
             self.update_location(x, y);
         }
@@ -1514,7 +1519,8 @@ impl Game {
             // See gulpmm().
             self.level.take_monster_off_map(d_x, d_y);
             self.monsters.get_mut(defender).hit_points = 1; // Otherwise place_monster will complain.
-            self.place_monster(defender, d_x, d_y);
+            self.monsters
+                .place_monster(&mut self.level, defender, d_x, d_y);
             self.monsters.get_mut(defender).hit_points = 0;
         }
         if matches!(kind, AT_WEAP | AT_CLAW) {

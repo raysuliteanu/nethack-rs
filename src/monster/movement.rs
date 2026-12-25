@@ -1532,14 +1532,15 @@ impl Game {
                 if noticed {
                     // Put it back to show it changing before it moves.
                     self.level.take_monster_off_map(x, y);
-                    self.place_monster(monster, old_x, old_y);
+                    self.monsters
+                        .place_monster(&mut self.level, monster, old_x, old_y);
                     self.update_location(x, y);
                     self.update_location(old_x, old_y);
                 }
                 self.shift_vampire(monster, PM_FOG_CLOUD, was_seen);
                 if noticed {
                     self.level.take_monster_off_map(old_x, old_y);
-                    self.place_monster(monster, x, y);
+                    self.monsters.place_monster(&mut self.level, monster, x, y);
                     self.update_location(old_x, old_y);
                     self.update_location(x, y);
                 }
@@ -1989,7 +1990,10 @@ impl Game {
                 MonsterMove::Done
             };
         }
-        if !self.monster_crosses_regions(monster, x, y) {
+        if !self
+            .level
+            .monster_crosses_regions(&self.monsters, monster, x, y)
+        {
             return MonsterMove::Done;
         }
         if chosen.info.contains(ALLOW_ROCK) && self.can_break_boulder(monster) {
@@ -1999,7 +2003,7 @@ impl Game {
         // The monster's previous location is affected.
         self.creature_leaves_trail(Creature::Monster(monster));
         self.level.take_monster_off_map(old_x, old_y);
-        self.place_monster(monster, x, y);
+        self.monsters.place_monster(&mut self.level, monster, x, y);
         self.report_monster_movement(monster, old_x, old_y);
         // Place a segment at the old position.
         if self.monsters.get(monster).worm_number != 0 {

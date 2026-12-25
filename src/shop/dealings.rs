@@ -213,7 +213,7 @@ impl Game {
         // Pass 0: report for the shop we're currently in, if any;
         // pass 1: report for all other shops on this level.
         for pass in usize::from(here.is_none())..=1 {
-            for shopkeeper in self.shopkeepers(false) {
+            for shopkeeper in self.monsters.shopkeepers(&self.level, false) {
                 let is_here = Some(shopkeeper) == here;
                 if is_here != (pass == 0) {
                     continue;
@@ -418,7 +418,7 @@ impl Game {
         let mut next_to_hero: Option<MonsterId> = None;
         let mut resident = None;
         let (mut near, mut seen) = (0, 0);
-        let all = self.shopkeepers(false);
+        let all = self.monsters.shopkeepers(&self.level, false);
         for &shopkeeper in &all {
             if self.monster_distance_to_hero(shopkeeper) <= 2 {
                 // Next to an irate shopkeeper? Prioritize that.
@@ -1162,7 +1162,7 @@ impl Game {
         // First, the shopkeeper who'll get the possessions: the resident, one
         // owed money, one angry, or one of this level.
         let (mut resident, mut creditor, mut hostile, mut local) = (None, None, None, None);
-        for shopkeeper in self.shopkeepers(false) {
+        for shopkeeper in self.monsters.shopkeepers(&self.level, false) {
             let shop = self.monsters.shop_of(shopkeeper);
             let here = shop.shop_level == self.hero.level;
             let owed = shop.bill_count != 0 || shop.debit != 0 || shop.robbed != 0;
@@ -1189,7 +1189,7 @@ impl Game {
             taken = self.shopkeeper_inherits(shopkeeper, count, quit);
         }
         // Now handle the rest.
-        for shopkeeper in self.shopkeepers(false) {
+        for shopkeeper in self.monsters.shopkeepers(&self.level, false) {
             let here = self.monsters.shop_of(shopkeeper).shop_level == self.hero.level;
             if Some(shopkeeper) != first {
                 count += 1;
