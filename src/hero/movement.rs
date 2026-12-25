@@ -376,8 +376,10 @@ impl Game {
         if self.hero_extras.weight_capacity <= 1 {
             return OVERLOADED;
         }
-        let cap = (weight * 2 / self.hero_extras.weight_capacity) + 1;
-        cap.min(OVERLOADED)
+        // In 64 bits: a damaged save file can hold a load whose double does
+        // not fit C's int, where C's result is undefined.
+        let cap = i64::from(weight) * 2 / i64::from(self.hero_extras.weight_capacity) + 1;
+        cap.min(i64::from(OVERLOADED)) as i32
     }
 
     /// C: hack.c:near_capacity()
@@ -1124,5 +1126,35 @@ impl Flags {
     /// Whether option `paranoid_confirmation` has `bit`, one of `PARANOID_*`.
     pub(crate) fn is_careful(&self, bit: crate::flags::ParanoidConfirmations) -> bool {
         self.paranoia_bits.contains(bit)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::OVERLOADED;
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::startup::StartupOptions;
+
+    #[test]
+    fn a_load_too_heavy_to_double_is_overloaded() {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+            .expect("seed 1 makes a game");
+        let first = game.hero_extras.inventory.expect("a Valkyrie has things");
+        // Only a damaged save file has such a weight.
+        game.objects.get_mut(first).weight = 0x6000_0000;
+        assert_eq!(game.near_capacity(), OVERLOADED);
     }
 }
