@@ -16,6 +16,7 @@
 //! C: shk.c
 
 use crate::dungeon::level::Level;
+use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
 use crate::monster::traits::Creature;
@@ -269,15 +270,6 @@ impl Game {
         price
     }
 
-    /// Whether the hero looks like someone to fleece.
-    fn looks_gullible(&self) -> bool {
-        (self.hero_extras.role.species == PM_TOURIST && self.hero.experience_level < MAXULEV as i32 / 2)
-            // Touristy shirt visible.
-            || (self.hero_extras.worn.shirt.is_some()
-                && self.hero_extras.worn.body_armor.is_none()
-                && self.hero_extras.worn.cloak.is_none())
-    }
-
     /// What one of `object` costs the hero.
     /// C: shk.c:get_cost()
     pub(super) fn selling_price(&self, object: ObjectId, shopkeeper: Option<MonsterId>) -> i64 {
@@ -316,7 +308,9 @@ impl Game {
                 divisor *= 3;
             }
         }
-        if self.hero_extras.wears_dunce_cap(&self.objects) || self.looks_gullible() {
+        if self.hero_extras.wears_dunce_cap(&self.objects)
+            || self.hero.looks_gullible(&self.hero_extras)
+        {
             multiplier *= 4;
             divisor *= 3;
         }
@@ -347,7 +341,9 @@ impl Game {
         let mut price =
             self.objects.pricing_units(&self.catalog, object) * self.base_price(object, true);
         let (mut multiplier, mut divisor) = (1, 1);
-        if self.hero_extras.wears_dunce_cap(&self.objects) || self.looks_gullible() {
+        if self.hero_extras.wears_dunce_cap(&self.objects)
+            || self.hero.looks_gullible(&self.hero_extras)
+        {
             divisor *= 3;
         } else {
             divisor *= 2;
@@ -1671,6 +1667,17 @@ impl Game {
         self.monsters.shop_of_mut(shopkeeper).bill[into].quantity += quantity;
         self.monsters.remove_bill_entry(shopkeeper, index);
         BillOutcome::Merged
+    }
+}
+
+impl Hero {
+    /// Whether the hero looks like someone to fleece.
+    fn looks_gullible(&self, hero_extras: &HeroExtras) -> bool {
+        (hero_extras.role.species == PM_TOURIST && self.experience_level < MAXULEV as i32 / 2)
+            // Touristy shirt visible.
+            || (hero_extras.worn.shirt.is_some()
+                && hero_extras.worn.body_armor.is_none()
+                && hero_extras.worn.cloak.is_none())
     }
 }
 

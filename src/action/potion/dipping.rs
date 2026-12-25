@@ -17,6 +17,8 @@
 use super::drink_ok;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
+use crate::game::Hero;
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
@@ -271,7 +273,7 @@ impl Game {
         let (object_type, class) = (o.kind, o.class);
         if potion_type == POT_WATER {
             let glows = self.your_object_with_verb_capitalized(object, Some("glow"));
-            let seen = self.sees_own_object_glow(object);
+            let seen = self.hero.sees_own_object_glow(&self.hero_extras, object);
             if self.water_potion_dip(potion, object, seen, &glows) {
                 self.poof(potion);
                 return ECMD_TIME;
@@ -815,15 +817,6 @@ impl Game {
         self.update_inventory();
     }
 
-    /// Whether the hero sees `object`, which they have, glow: also their own
-    /// blindfold, which they see around.
-    pub(crate) fn sees_own_object_glow(&self, object: ObjectId) -> bool {
-        !self.hero.blind()
-            || (self.hero_extras.worn.blindfold == Some(object)
-                && !self.hero.properties[BLINDED].extrinsic.is_empty()
-                && !self.hero.eyes_blinded())
-    }
-
     /// Dips `object` into potion of water `potion`, which glows if it is
     /// `seen`: whether it did anything.
     /// C: potion.c:H2Opotion_dip()
@@ -883,6 +876,17 @@ impl Game {
         }
         function(self, object);
         true
+    }
+}
+
+impl Hero {
+    /// Whether the hero sees `object`, which they have, glow: also their own
+    /// blindfold, which they see around.
+    pub(crate) fn sees_own_object_glow(&self, hero_extras: &HeroExtras, object: ObjectId) -> bool {
+        !self.blind()
+            || (hero_extras.worn.blindfold == Some(object)
+                && !self.properties[BLINDED].extrinsic.is_empty()
+                && !self.eyes_blinded())
     }
 }
 

@@ -14,6 +14,7 @@
 //!
 //! C: makemon.c
 
+use crate::game::Hero;
 use crate::game::{A_LAWFUL, A_NEUTRAL, A_NONE, Catalog, Game, HeroExtras};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -123,45 +124,6 @@ impl Game {
             m.max_hit_points += 1;
             m.hit_points = m.max_hit_points;
         }
-    }
-
-    /// Whether monster type `monster_type` would be peaceful toward the hero.
-    /// C: makemon.c:peace_minded()
-    pub(super) fn peace_minded(&mut self, monster_type: &MonsterType) -> bool {
-        let alignment = i32::from(monster_type.alignment);
-        let hero_alignment = i32::from(self.hero.alignment.kind);
-        if monster_type.always_peaceful() {
-            return true;
-        }
-        if monster_type.always_hostile() {
-            return false;
-        }
-        if monster_type.sound == MS_LEADER || monster_type.sound == MS_GUARDIAN {
-            return true;
-        }
-        if monster_type.sound == MS_NEMESIS {
-            return false;
-        }
-        if monster_type.index == i32::from(PM_ERINYS.0) {
-            return self.hero.alignment.abuse == 0;
-        }
-        if monster_type.race_peaceful(self.hero_extras.race.love_mask) {
-            return true;
-        }
-        if monster_type.race_hostile(self.hero_extras.race.hate_mask) {
-            return false;
-        }
-        if sign_of(alignment) != sign_of(hero_alignment) {
-            return false;
-        }
-        if alignment < i32::from(A_NEUTRAL) && self.hero.special_items.amulet {
-            return false;
-        }
-        if monster_type.is_minion() {
-            return self.hero.alignment.record >= 0;
-        }
-        let record = self.hero.alignment.record.max(-15);
-        self.rng.below(16 + record) != 0 && self.rng.below(2 + alignment.abs()) != 0
     }
 
     /// Sets how killing monster `monster` changes the hero's alignment record.
@@ -360,6 +322,52 @@ impl Game {
             || monster_type.mindless()
             || monster_type.symbol == S_GHOST
             || monster_type.symbol == S_KOP)
+    }
+}
+
+impl Hero {
+    /// Whether monster type `monster_type` would be peaceful toward the hero.
+    /// C: makemon.c:peace_minded()
+    pub(super) fn peace_minded(
+        &self,
+        hero_extras: &HeroExtras,
+        rng: &mut GameRng,
+        monster_type: &MonsterType,
+    ) -> bool {
+        let alignment = i32::from(monster_type.alignment);
+        let hero_alignment = i32::from(self.alignment.kind);
+        if monster_type.always_peaceful() {
+            return true;
+        }
+        if monster_type.always_hostile() {
+            return false;
+        }
+        if monster_type.sound == MS_LEADER || monster_type.sound == MS_GUARDIAN {
+            return true;
+        }
+        if monster_type.sound == MS_NEMESIS {
+            return false;
+        }
+        if monster_type.index == i32::from(PM_ERINYS.0) {
+            return self.alignment.abuse == 0;
+        }
+        if monster_type.race_peaceful(hero_extras.race.love_mask) {
+            return true;
+        }
+        if monster_type.race_hostile(hero_extras.race.hate_mask) {
+            return false;
+        }
+        if sign_of(alignment) != sign_of(hero_alignment) {
+            return false;
+        }
+        if alignment < i32::from(A_NEUTRAL) && self.special_items.amulet {
+            return false;
+        }
+        if monster_type.is_minion() {
+            return self.alignment.record >= 0;
+        }
+        let record = self.alignment.record.max(-15);
+        rng.below(16 + record) != 0 && rng.below(2 + alignment.abs()) != 0
     }
 }
 

@@ -1217,7 +1217,7 @@ impl Game {
                             && (s.position.x, s.position.y) == (x, y)
                     })
                     && self.topology.is_named(hero_level, "x-strt")
-                    && !self.may_go_on_quest();
+                    && !self.hero.may_go_on_quest(&self.hero_extras);
                 if self.level.is_portcullis(x, y)
                     && let Some(span) = self.level.drawbridge_span(x, y)
                 {

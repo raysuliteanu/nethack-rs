@@ -672,7 +672,8 @@ impl Game {
             if !self.monsters.get(monster).is_shopkeeper {
                 let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let same_alignment = self.hero.alignment.kind.signum() == t.alignment.signum();
-                let peaceful = (t.is_unicorn() && same_alignment) || self.peace_minded(&t);
+                let peaceful = (t.is_unicorn() && same_alignment)
+                    || self.hero.peace_minded(&self.hero_extras, &mut self.rng, &t);
                 self.monsters.get_mut(monster).peaceful = peaceful;
             }
             self.set_malign(monster);

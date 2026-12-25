@@ -147,13 +147,6 @@ impl Game {
             .alignment_god_name(self.level.altar_alignment_at(hero))
     }
 
-    /// The hero's god.
-    /// C: pray.c:u_gname()
-    fn hero_god_name(&self) -> &'static str {
-        self.hero_extras
-            .alignment_god_name(self.hero.alignment.kind)
-    }
-
     /// What an angry god calls the hero.
     fn hero_is_mortal_or_creature(&self) -> &'static str {
         if self.creature_type(Creature::Hero).symbol == S_HUMAN {
@@ -459,7 +452,7 @@ impl Game {
                 return;
             }
         }
-        if self.sees_own_object_glow(object) {
+        if self.hero.sees_own_object_glow(&self.hero_extras, object) {
             let (what, color) = self.in_call_order(
                 |g| match what {
                     Some(what) => what.to_owned(),
@@ -1036,7 +1029,7 @@ impl Game {
             ChronicleEvents, LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER,
         };
         const ARTIFACT_GIFT: ChronicleEvents = LOG_DIVINE_GIFT.union(LOG_ARTIFACT);
-        let god = self.hero_god_name();
+        let god = self.hero.hero_god_name(&self.hero_extras);
         match alignment {
             A_LAWFUL => {
                 self.hero.events.hand_of_elbereth = 1;
@@ -1376,7 +1369,7 @@ impl Game {
             4 => {
                 // Up to 9 troubles fixed.
                 if self.hero.blind() {
-                    let god = self.hero_god_name();
+                    let god = self.hero.hero_god_name(&self.hero_extras);
                     self.you_feel(&format!("the power of {god}."));
                 } else {
                     let color = an(self
@@ -1434,7 +1427,7 @@ impl Game {
         let blind = self.hero.blind();
         if cursed || !blessed {
             if blind {
-                let god = self.hero_god_name();
+                let god = self.hero.hero_god_name(&self.hero_extras);
                 let name = self.your_object_name(weapon);
                 let what = if cursed { "power" } else { "blessing" };
                 self.you_feel(&format!("the {what} of {god} over {name}."));
@@ -1884,6 +1877,14 @@ impl Game {
     }
 }
 
+impl Hero {
+    /// The hero's god.
+    /// C: pray.c:u_gname()
+    fn hero_god_name(&self, hero_extras: &HeroExtras) -> &'static str {
+        hero_extras.alignment_god_name(self.alignment.kind)
+    }
+}
+
 impl Level {
     /// The altar's flags where the hero is.
     fn altar_flags(&self, hero: &Hero) -> u8 {
@@ -2122,7 +2123,7 @@ impl Game {
         self.use_up_offering(amulet); // Well, it's gone now.
         let altar_god = self.altar_god_name();
         self.you(&format!("offer the Amulet of Yendor to {altar_god}..."));
-        let god = self.hero_god_name();
+        let god = self.hero.hero_god_name(&self.hero_extras);
         if alignment == A_NONE {
             // Moloch's high altar at the bottom of Gehennom.
             self.hero.alignment.record = self.hero.alignment.record.min(-99);
@@ -2328,7 +2329,7 @@ impl Game {
         // OK, you get brownie points.
         let hallucinating = self.hero.hallucination();
         let chaotic = own == A_CHAOTIC;
-        let god = self.hero_god_name();
+        let god = self.hero.hero_god_name(&self.hero_extras);
         if self.hero.god_anger != 0 {
             let before = self.hero.god_anger;
             let less = value * if chaotic { 2 } else { 3 } / MOST_VALUE;
@@ -2505,7 +2506,7 @@ impl Game {
         const ALIGNLIM_BASE: i64 = 10;
         let own = self.hero.alignment.kind;
         let hell = self.hero.hero_in_gehennom(&self.topology);
-        let god = self.hero_god_name();
+        let god = self.hero.hero_god_name(&self.hero_extras);
         let altar_god = self.altar_god_name();
         // Is this a conversion? An unaligned altar in Gehennom will always
         // elicit rejection.

@@ -235,30 +235,6 @@ enum InnateSource {
 pub(crate) const LEVEL_CHANGE: &str = "#levelchange";
 
 impl Game {
-    /// The innate ability for property `p` that the hero has from their role
-    /// (its level).
-    /// C: attrib.c:check_innate_abil()
-    fn role_gives(&self, p: u8) -> Option<i32> {
-        role_abilities(self.hero_extras.role.species)
-            .iter()
-            .find(|a| a.ability == p && self.hero.experience_level >= a.level)
-            .map(|a| a.level)
-    }
-
-    /// Whether the hero has property `p` from their race.
-    /// C: attrib.c:check_innate_abil()
-    fn race_gives(&self, p: u8) -> bool {
-        let abilities: &[InnateIntrinsic] = match self.hero_extras.race.species {
-            PM_ELF => &ELF_ABIL,
-            PM_ORC => &ORC_ABIL,
-            PM_DWARF | PM_GNOME => return p == INFRAVISION,
-            _ => &[],
-        };
-        abilities
-            .iter()
-            .any(|a| a.ability == p && self.hero.experience_level >= a.level)
-    }
-
     /// What makes the hero have intrinsic property `p`.
     /// C: attrib.c:is_innate()
     /// C: attrib.c:innately()
@@ -270,13 +246,13 @@ impl Game {
         if p == FAST && self.hero.very_fast() {
             return None; // Can't become very fast innately.
         }
-        match self.role_gives(p) {
+        match self.hero.role_gives(&self.hero_extras, p) {
             Some(1) => return Some(InnateSource::Role),
             Some(_) => return Some(InnateSource::Experience),
             None => {}
         }
         let property = self.hero.properties[p];
-        if self.race_gives(p) {
+        if self.hero.race_gives(&self.hero_extras, p) {
             Some(InnateSource::Race)
         } else if property.intrinsic & FROMOUTSIDE != 0 {
             Some(InnateSource::Intrinsic)
@@ -821,6 +797,32 @@ impl Game {
             energy = energy.min(limit.into());
         }
         energy
+    }
+}
+
+impl Hero {
+    /// The innate ability for property `p` that the hero has from their role
+    /// (its level).
+    /// C: attrib.c:check_innate_abil()
+    fn role_gives(&self, hero_extras: &HeroExtras, p: u8) -> Option<i32> {
+        role_abilities(hero_extras.role.species)
+            .iter()
+            .find(|a| a.ability == p && self.experience_level >= a.level)
+            .map(|a| a.level)
+    }
+
+    /// Whether the hero has property `p` from their race.
+    /// C: attrib.c:check_innate_abil()
+    fn race_gives(&self, hero_extras: &HeroExtras, p: u8) -> bool {
+        let abilities: &[InnateIntrinsic] = match hero_extras.race.species {
+            PM_ELF => &ELF_ABIL,
+            PM_ORC => &ORC_ABIL,
+            PM_DWARF | PM_GNOME => return p == INFRAVISION,
+            _ => &[],
+        };
+        abilities
+            .iter()
+            .any(|a| a.ability == p && self.experience_level >= a.level)
     }
 }
 

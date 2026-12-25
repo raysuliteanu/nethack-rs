@@ -15,6 +15,7 @@
 
 use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
 use crate::combat::monster_missiles::exclamation;
+use crate::game::Hero;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
@@ -829,7 +830,7 @@ impl Game {
         let twice = if weapon.is_some() {
             self.hero.two_weapon
         } else {
-            self.punches_twice()
+            self.hero.punches_twice(&self.hero_extras, &mut self.rng)
         };
         self.context.fight_state.hand = u8::from(twice);
         let kind = attack.kind;
@@ -938,17 +939,6 @@ impl Game {
         self.context.projectile_position = at;
         self.context.not_on_head = not_on_head;
         !self.monsters.get(target).is_dead()
-    }
-
-    /// Hit target with both fists if skilled enough.
-    /// C: uhitm.c:double_punch()
-    fn punches_twice(&mut self) -> bool {
-        // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
-        let skill = self.hero.skill_level(P_BARE_HANDED_COMBAT);
-        self.hero_extras.worn.weapon.is_none()
-            && self.hero_extras.worn.shield.is_none()
-            && skill > P_BASIC
-            && i32::from(skill - P_BASIC) > self.rng.below(5)
     }
 
     /// The hero's blow at `monster` with `weapon` lands if `hit`; true if the
@@ -2647,6 +2637,19 @@ impl Game {
             self.set_helpless_reason(monster, "frozen", true);
             self.context.loop_state.can_move_message = None;
         }
+    }
+}
+
+impl Hero {
+    /// Hit target with both fists if skilled enough.
+    /// C: uhitm.c:double_punch()
+    fn punches_twice(&self, hero_extras: &HeroExtras, rng: &mut GameRng) -> bool {
+        // Note: P_BARE_HANDED_COMBAT and P_MARTIAL_ARTS are equivalent.
+        let skill = self.skill_level(P_BARE_HANDED_COMBAT);
+        hero_extras.worn.weapon.is_none()
+            && hero_extras.worn.shield.is_none()
+            && skill > P_BASIC
+            && i32::from(skill - P_BASIC) > rng.below(5)
     }
 }
 

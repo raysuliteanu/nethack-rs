@@ -1055,7 +1055,7 @@ impl Game {
             }
             if look_buf == "staircase down"
                 && self.topology.is_named(self.hero.level, "x-strt")
-                && !self.may_go_on_quest()
+                && !self.hero.may_go_on_quest(&self.hero_extras)
             {
                 look_buf = "blocked staircase down".to_owned();
             }

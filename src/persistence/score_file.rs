@@ -17,6 +17,7 @@ use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::COLNO;
 use crate::end_of_game::{Death, Killer};
 use crate::game::Hero;
+use crate::game::HeroExtras;
 use crate::game::{Game, MonsterId, ObjectId, Options};
 use crate::hero::role::{race_from_name, role_from_name};
 use crate::program::playground::{Playground, user_id};
@@ -525,7 +526,7 @@ impl Game {
             ("conduct", format!("{conducts:#x}")),
             ("turns", self.clock.moves.to_string()),
             ("achieve", format!("{achieved:#x}")),
-            ("achieveX", self.achievement_names()),
+            ("achieveX", self.hero.achievement_names(&self.hero_extras)),
             ("conductX", conduct_names),
             ("realtime", self.clock.play_time.total.to_string()),
             ("starttime", self.clock.birthday.to_string()),
@@ -600,49 +601,6 @@ impl Game {
             .fold(0, |bits, bit| bits | 1 << bit);
         let names: Vec<&str> = kept.map(|(name, _, _)| name).collect();
         (bits, names.join(","))
-    }
-
-    /// C: topten.c:encode_extended_achievements()
-    fn achievement_names(&self) -> String {
-        const FIRST_RANK: u8 = 23;
-        let achieved = self.hero.achievements.iter().take_while(|&&a| a != 0);
-        let names: Vec<String> = achieved
-            .filter_map(|&achievement| {
-                let name = match achievement.unsigned_abs() {
-                    1 => "obtained_the_bell_of_opening",
-                    2 => "entered_gehennom",
-                    3 => "obtained_the_candelabrum_of_invocation",
-                    4 => "obtained_the_book_of_the_dead",
-                    5 => "performed_the_invocation_ritual",
-                    6 => "obtained_the_amulet_of_yendor",
-                    7 => "entered_elemental_planes",
-                    8 => "entered_astral_plane",
-                    9 => "ascended",
-                    10 => "obtained_the_luckstone_from_the_mines",
-                    11 => "obtained_the_sokoban_prize",
-                    12 => "defeated_medusa",
-                    15 => "entered_the_gnomish_mines",
-                    16 => "entered_mine_town",
-                    17 => "entered_a_shop",
-                    18 => "entered_a_temple",
-                    19 => "consulted_the_oracle",
-                    20 => "read_a_discworld_novel",
-                    21 => "entered_sokoban",
-                    22 => "entered_bigroom",
-                    31 => "learned_castle_drawbridge_tune",
-                    rank @ FIRST_RANK..31 => {
-                        let rank = i32::from(rank - FIRST_RANK) + 1;
-                        let level = crate::interface::status_line::rank_to_level(rank);
-                        let title = self.hero_extras.rank_of(level, achievement < 0);
-                        let title = title.to_lowercase().replace(' ', "_");
-                        return Some(format!("attained_the_rank_of_{title}"));
-                    }
-                    _ => return None, // Blind and nudist are conducts too.
-                };
-                Some(name.to_owned())
-            })
-            .collect();
-        names.join(",")
     }
 
     /// A random one of the best scores, or none if there are no scores.
@@ -810,6 +768,49 @@ impl Game {
 }
 
 impl Hero {
+    /// C: topten.c:encode_extended_achievements()
+    fn achievement_names(&self, hero_extras: &HeroExtras) -> String {
+        const FIRST_RANK: u8 = 23;
+        let achieved = self.achievements.iter().take_while(|&&a| a != 0);
+        let names: Vec<String> = achieved
+            .filter_map(|&achievement| {
+                let name = match achievement.unsigned_abs() {
+                    1 => "obtained_the_bell_of_opening",
+                    2 => "entered_gehennom",
+                    3 => "obtained_the_candelabrum_of_invocation",
+                    4 => "obtained_the_book_of_the_dead",
+                    5 => "performed_the_invocation_ritual",
+                    6 => "obtained_the_amulet_of_yendor",
+                    7 => "entered_elemental_planes",
+                    8 => "entered_astral_plane",
+                    9 => "ascended",
+                    10 => "obtained_the_luckstone_from_the_mines",
+                    11 => "obtained_the_sokoban_prize",
+                    12 => "defeated_medusa",
+                    15 => "entered_the_gnomish_mines",
+                    16 => "entered_mine_town",
+                    17 => "entered_a_shop",
+                    18 => "entered_a_temple",
+                    19 => "consulted_the_oracle",
+                    20 => "read_a_discworld_novel",
+                    21 => "entered_sokoban",
+                    22 => "entered_bigroom",
+                    31 => "learned_castle_drawbridge_tune",
+                    rank @ FIRST_RANK..31 => {
+                        let rank = i32::from(rank - FIRST_RANK) + 1;
+                        let level = crate::interface::status_line::rank_to_level(rank);
+                        let title = hero_extras.rank_of(level, achievement < 0);
+                        let title = title.to_lowercase().replace(' ', "_");
+                        return Some(format!("attained_the_rank_of_{title}"));
+                    }
+                    _ => return None, // Blind and nudist are conducts too.
+                };
+                Some(name.to_owned())
+            })
+            .collect();
+        names.join(",")
+    }
+
     /// The lines that tell of `score`, with the hit points at the end of the
     /// last.
     /// C: topten.c:outentry()

@@ -1422,7 +1422,9 @@ impl Game {
         let Coord { x, y } = at;
         let hero_level = self.hero.level;
         // This matches the player restriction in go_to_level().
-        if self.topology.is_named(hero_level, "x-strt") && !self.may_go_on_quest() {
+        if self.topology.is_named(hero_level, "x-strt")
+            && !self.hero.may_go_on_quest(&self.hero_extras)
+        {
             return None;
         }
         if let Some(i) = self.level.stairway_at(x, y) {

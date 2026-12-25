@@ -12,6 +12,7 @@
 
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
 use crate::dungeon::DungeonTopology;
+use crate::game::HeroExtras;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use nethack_data::tables::ids::*;
 
@@ -201,14 +202,6 @@ impl Game {
                 self.hero.alignment.record = LEAST_ALIGNMENT;
             }
         }
-    }
-
-    /// Whether the hero may go past the first quest level.
-    /// C: quest.c:ok_to_quest()
-    pub(crate) fn may_go_on_quest(&self) -> bool {
-        let status = &self.hero_extras.quest_status;
-        ((status.got_quest || status.got_thanks) && self.hero.quest_purity() > 0)
-            || status.killed_leader
     }
 
     /// The leader sends the hero back through the portal. C could also seal it,
@@ -425,6 +418,13 @@ impl Game {
 }
 
 impl Hero {
+    /// Whether the hero may go past the first quest level.
+    /// C: quest.c:ok_to_quest()
+    pub(crate) fn may_go_on_quest(&self, hero_extras: &HeroExtras) -> bool {
+        let status = &hero_extras.quest_status;
+        ((status.got_quest || status.got_thanks) && self.quest_purity() > 0) || status.killed_leader
+    }
+
     fn is_quest_start(&self, topology: &DungeonTopology) -> bool {
         topology.is_named(self.level, "x-strt")
     }

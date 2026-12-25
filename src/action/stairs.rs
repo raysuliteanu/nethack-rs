@@ -468,7 +468,10 @@ impl Game {
         }
         // Prevent the player from going past the first quest level unless they
         // have been given the go-ahead by the leader.
-        if self.topology.is_named(hero_level, "x-strt") && !new_dungeon && !self.may_go_on_quest() {
+        if self.topology.is_named(hero_level, "x-strt")
+            && !new_dungeon
+            && !self.hero.may_go_on_quest(&self.hero_extras)
+        {
             self.print_message("A mysterious force prevents you from descending.");
             return;
         }

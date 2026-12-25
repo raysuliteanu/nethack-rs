@@ -138,7 +138,10 @@ impl Game {
         let (mut monster_x, mut monster_y) = (x, y);
         while count > 0 {
             count -= 1;
-            if self.peace_minded(&monster_type) {
+            if self
+                .hero
+                .peace_minded(&self.hero_extras, &mut self.rng, &monster_type)
+            {
                 continue;
             }
             if let Some(spot) = self.nearby_position_with_flags(monster_x, monster_y, data, flags) {
@@ -739,7 +742,8 @@ impl Game {
         let peaceful = if creation_flags.contains(MM_ANGRY) {
             false
         } else {
-            self.peace_minded(&chosen_species)
+            self.hero
+                .peace_minded(&self.hero_extras, &mut self.rng, &chosen_species)
         };
         self.monster_mut(monster).peaceful = peaceful;
         if creation_flags.contains(MM_MINVIS) {
