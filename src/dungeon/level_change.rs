@@ -75,10 +75,12 @@ impl Game {
         let cant_go_back = (new_dungeon && self.topology.in_endgame(new_level)) || leaving_tutorial;
         if cant_go_back {
             if leaving_tutorial {
-                self.free_lua_themes(None, true);
+                self.level_generation
+                    .free_lua_themes(&self.topology, None, true);
             } else {
                 let astral = self.topology.named_levels["astral"].dungeon as usize;
-                self.free_lua_themes(Some(astral), false);
+                self.level_generation
+                    .free_lua_themes(&self.topology, Some(astral), false);
             }
         }
         self.save_level_and_free();

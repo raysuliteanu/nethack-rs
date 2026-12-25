@@ -951,7 +951,11 @@ impl Game {
     fn leave_levels_for_good(&mut self, tutorial_only: bool) {
         let tutorial = self.topology.special_dungeons.tutorial;
         let astral = self.topology.named_levels["astral"].dungeon as usize;
-        self.free_lua_themes((!tutorial_only).then_some(astral), tutorial_only);
+        self.level_generation.free_lua_themes(
+            &self.topology,
+            (!tutorial_only).then_some(astral),
+            tutorial_only,
+        );
         let tutorial_ledgers: Vec<i32> = (1..=self.topology.dungeons[tutorial as usize]
             .level_count)
             .map(|level| LevelAddress {

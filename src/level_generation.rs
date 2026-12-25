@@ -250,21 +250,6 @@ impl Game {
         Ok(())
     }
 
-    /// Closes the kept themed-room states of a group of dungeons:
-    /// `Some(d)` all but dungeon `d` (C `most_themes`, all but the
-    /// endgame's), or the tutorial's alone (C `tut_themes`) with
-    /// `tutorial_only`; `None` all (C `all_themes`).
-    /// C: mklev.c:free_luathemes()
-    pub(crate) fn free_lua_themes(&mut self, keep: Option<usize>, tutorial_only: bool) {
-        let tutorial = self.topology.special_dungeons.tutorial as usize;
-        for (i, themes) in self.level_generation.lua_themes.iter_mut().enumerate() {
-            if (tutorial_only && i != tutorial) || keep == Some(i) {
-                continue;
-            }
-            *themes = None;
-        }
-    }
-
     /// C: mklev.c:join()
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn join(&mut self, a: usize, b: usize, may_dead_end: bool) -> bool {
@@ -530,6 +515,26 @@ impl Game {
 }
 
 impl LevelGeneration {
+    /// Closes the kept themed-room states of a group of dungeons:
+    /// `Some(d)` all but dungeon `d` (C `most_themes`, all but the
+    /// endgame's), or the tutorial's alone (C `tut_themes`) with
+    /// `tutorial_only`; `None` all (C `all_themes`).
+    /// C: mklev.c:free_luathemes()
+    pub(crate) fn free_lua_themes(
+        &mut self,
+        topology: &DungeonTopology,
+        keep: Option<usize>,
+        tutorial_only: bool,
+    ) {
+        let tutorial = topology.special_dungeons.tutorial as usize;
+        for (i, themes) in self.lua_themes.iter_mut().enumerate() {
+            if (tutorial_only && i != tutorial) || keep == Some(i) {
+                continue;
+            }
+            *themes = None;
+        }
+    }
+
     /// C: sp_lev.c:reset_xystart_size()
     pub(crate) fn reset_map_origin_and_size(&mut self) {
         self.map_origin_x = 1;
