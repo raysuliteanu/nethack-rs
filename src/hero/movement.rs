@@ -301,7 +301,7 @@ impl Game {
                     ) {
                         let name = self.hero_extras.player_name.clone();
                         let welcome = if self.monsters.get(oracle).peaceful {
-                            let hello = self.hello(None);
+                            let hello = self.hero_extras.hello(&self.monsters, None);
                             format!("{hello}, {name}, welcome to Delphi!")
                         } else {
                             format!("You're in Delphi, {name}.")

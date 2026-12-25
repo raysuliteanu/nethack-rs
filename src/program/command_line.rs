@@ -501,7 +501,10 @@ impl Game {
             _ if !cfg!(target_os = "linux") => {}
             Some(format) if !format.is_empty() && !is_missing => {
                 println!("Your end-of-game disclosure file:");
-                println!("    \"{}\"", self.dump_log_name(&format));
+                println!(
+                    "    \"{}\"",
+                    self.hero_extras.dump_log_name(&self.clock, &format)
+                );
             }
             _ => {
                 let why = if is_missing {

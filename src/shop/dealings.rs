@@ -2165,12 +2165,12 @@ impl Game {
         } else if following {
             if customer != player {
                 if hears {
-                    let hello = self.hello(Some(shopkeeper));
+                    let hello = self.hero_extras.hello(&self.monsters, Some(shopkeeper));
                     self.verbalize(&format!("{hello} {player}!  I was looking for {customer}."));
                 }
                 self.monsters.shop_of_mut(shopkeeper).following = false;
             } else if hears {
-                let hello = self.hello(Some(shopkeeper));
+                let hello = self.hero_extras.hello(&self.monsters, Some(shopkeeper));
                 self.verbalize(&format!("{hello} {player}!  Didn't you forget to pay?"));
             } else {
                 let name = self.shopkeeper_name_upper(shopkeeper);

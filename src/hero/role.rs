@@ -17,6 +17,7 @@
 use crate::flags::Flags;
 use crate::game::Game;
 use crate::game::HeroExtras;
+use crate::monster::MonsterStore;
 use nethack_data::rng::GameRng;
 use nethack_data::support::util::compare_ignore_case_n;
 use nethack_data::tables::MonsterFlags2;
@@ -792,15 +793,21 @@ impl Game {
             self.catalog.object_types.types[SPE_LIGHT.index()].subtype = P_CLERIC_SPELL.0;
         }
     }
+}
 
+impl HeroExtras {
     /// How one greets in the hero's role, or is greeted by `monster`.
     /// C: role.c:Hello()
-    pub(crate) fn hello(&self, monster: Option<crate::game::MonsterId>) -> &'static str {
-        match self.hero_extras.role.species {
+    pub(crate) fn hello(
+        &self,
+        monsters: &MonsterStore,
+        monster: Option<crate::game::MonsterId>,
+    ) -> &'static str {
+        match self.role.species {
             nethack_data::tables::ids::PM_KNIGHT => "Salutations",
             nethack_data::tables::ids::PM_SAMURAI => {
                 if monster.is_some_and(|m| {
-                    self.monsters.get(m).species == nethack_data::tables::ids::PM_SHOPKEEPER
+                    monsters.get(m).species == nethack_data::tables::ids::PM_SHOPKEEPER
                 }) {
                     "Irasshaimase"
                 } else {

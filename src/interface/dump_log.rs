@@ -24,7 +24,9 @@ use crate::command::enlightenment::LookedAt;
 use crate::display::{GlyphInfo, NO_GLYPH};
 use crate::end_of_game::Death;
 use crate::flags::ColorAttr;
+use crate::game::Clock;
 use crate::game::Game;
+use crate::game::HeroExtras;
 use crate::interface::Interface;
 use crate::interface::status_line::ConditionStyles;
 use crate::interface::window::{
@@ -265,49 +267,6 @@ fn date_and_time(time: i64) -> String {
 }
 
 impl Game {
-    /// The file name that `format` stands for, for a game that ends now: after
-    /// each "%", a letter says what goes there.
-    /// C: windows.c:dump_fmtstr(), with full substitution
-    pub(crate) fn dump_log_name(&self, format: &str) -> String {
-        let date = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
-        let mut name = String::new();
-        let mut rest = format.chars();
-        while let Some(c) = rest.next() {
-            if name.len() >= BUFSZ - 1 {
-                break;
-            }
-            if c != '%' {
-                name.push(c);
-                continue;
-            }
-            let field = match rest.next() {
-                None | Some('%') => "%".to_owned(),
-                Some('t') => self.clock.birthday.to_string(),
-                Some('T') => self.clock.now.to_string(),
-                Some('d') => date(self.clock.birthday),
-                Some('D') => date(self.clock.now),
-                Some('v') => crate::program::playground::VERSION.to_owned(),
-                Some('u') => crate::program::playground::user_id().to_string(),
-                Some('n') if self.hero_extras.player_name.is_empty() => "unknown".to_owned(),
-                Some('n') => self.hero_extras.player_name.clone(),
-                Some('N') => self
-                    .hero_extras
-                    .player_name
-                    .chars()
-                    .next()
-                    .unwrap_or('u')
-                    .to_string(),
-                Some(_) => break,
-            };
-            if name.len() + field.len() >= BUFSZ - 1 {
-                break;
-            }
-            // Characters that could make trouble in a file name.
-            name.push_str(&field.replace([' ', '/', '\\'], "_"));
-        }
-        name
-    }
-
     /// Starts the dumplog, if there is to be one and its file can be written.
     /// C: windows.c:dump_open_log()
     pub(crate) fn open_dump_log(&mut self) {
@@ -315,7 +274,7 @@ impl Game {
             return;
         };
         // C runs in the playground, so that is where a relative name leads.
-        let name = self.dump_log_name(format);
+        let name = self.hero_extras.dump_log_name(&self.clock, format);
         let path = self.program.playground.path_in_root(&name);
         let Some(path) = path else {
             return;
@@ -464,6 +423,45 @@ impl Game {
     }
 }
 
+impl HeroExtras {
+    /// The file name that `format` stands for, for a game that ends now: after
+    /// each "%", a letter says what goes there.
+    /// C: windows.c:dump_fmtstr(), with full substitution
+    pub(crate) fn dump_log_name(&self, clock: &Clock, format: &str) -> String {
+        let date = |time| yyyymmddhhmmss(&LocalTime::from_epoch(time));
+        let mut name = String::new();
+        let mut rest = format.chars();
+        while let Some(c) = rest.next() {
+            if name.len() >= BUFSZ - 1 {
+                break;
+            }
+            if c != '%' {
+                name.push(c);
+                continue;
+            }
+            let field = match rest.next() {
+                None | Some('%') => "%".to_owned(),
+                Some('t') => clock.birthday.to_string(),
+                Some('T') => clock.now.to_string(),
+                Some('d') => date(clock.birthday),
+                Some('D') => date(clock.now),
+                Some('v') => crate::program::playground::VERSION.to_owned(),
+                Some('u') => crate::program::playground::user_id().to_string(),
+                Some('n') if self.player_name.is_empty() => "unknown".to_owned(),
+                Some('n') => self.player_name.clone(),
+                Some('N') => self.player_name.chars().next().unwrap_or('u').to_string(),
+                Some(_) => break,
+            };
+            if name.len() + field.len() >= BUFSZ - 1 {
+                break;
+            }
+            // Characters that could make trouble in a file name.
+            name.push_str(&field.replace([' ', '/', '\\'], "_"));
+        }
+        name
+    }
+}
+
 impl Interface {
     /// C: windows.c:dump_close_log()
     pub(crate) fn close_dump_log(&mut self) {
@@ -533,7 +531,7 @@ mod tests {
         game.hero_extras.player_name = "A b/c".to_owned();
         game.clock.birthday = 1_709_294_400;
         game.clock.now = game.clock.birthday + 60;
-        let name = |format: &str| game.dump_log_name(format);
+        let name = |format: &str| game.hero_extras.dump_log_name(&game.clock, format);
         assert_eq!(name("/tmp/a b.%n.%N.%v"), "/tmp/a b.A_b_c.A.5.0.1");
         assert_eq!(name("%t-%T"), "1709294400-1709294460");
         assert_eq!(name("%%-%"), "%-%");
@@ -543,7 +541,10 @@ mod tests {
         let long = "x".repeat(250);
         assert_eq!(name(&format!("{long}%t")), long);
         game.hero_extras.player_name.clear();
-        assert_eq!(game.dump_log_name("%n%N"), "unknownu");
+        assert_eq!(
+            game.hero_extras.dump_log_name(&game.clock, "%n%N"),
+            "unknownu"
+        );
     }
 
     #[test]

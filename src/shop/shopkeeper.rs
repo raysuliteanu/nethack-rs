@@ -621,7 +621,7 @@ impl Game {
         let customer = self.monsters.shop_of(shopkeeper).customer.clone();
         if customer != player {
             if self.hears_shopkeeper(shopkeeper) {
-                let hello = self.hello(Some(shopkeeper));
+                let hello = self.hero_extras.hello(&self.monsters, Some(shopkeeper));
                 self.verbalize(&format!(
                     "{hello}, {player}!  I was looking for {customer}."
                 ));
@@ -631,7 +631,7 @@ impl Game {
         }
         if self.clock.moves > self.context.loop_state.dunning_time + 4 {
             if self.hears_shopkeeper(shopkeeper) {
-                let hello = self.hello(Some(shopkeeper));
+                let hello = self.hero_extras.hello(&self.monsters, Some(shopkeeper));
                 self.verbalize(&format!("{hello}, {player}!  Didn't you forget to pay?"));
             } else {
                 let (name, his) = self.in_call_order(
@@ -1071,7 +1071,7 @@ impl Game {
             shop.visit_count += 1;
             let whose = possessive(&self.shopkeeper_name(shopkeeper));
             if hears {
-                let hello = self.hello(Some(shopkeeper));
+                let hello = self.hero_extras.hello(&self.monsters, Some(shopkeeper));
                 self.verbalize(&format!(
                     "{hello}, {player}!  Welcome{again} to {whose} {kind}!"
                 ));

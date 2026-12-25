@@ -286,7 +286,7 @@ impl Game {
             self.hero_extras.race.adjective.unwrap_or_default(),
             role_name
         ));
-        let hello = self.hello(None);
+        let hello = self.hero_extras.hello(&self.monsters, None);
         let name = &self.hero_extras.player_name;
         let msg = if new_game {
             format!("{hello} {name}, welcome to NetHack!  You are a{buf}.")
