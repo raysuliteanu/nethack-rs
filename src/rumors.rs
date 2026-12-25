@@ -31,7 +31,7 @@ fn default_content(name: &str) -> &'static str {
         "epitaph" => "No matter where I went, here I am.",
         "engrave" => "No matter where you go, there you are.",
         "bogusmon" => "grue",
-        _ => panic!("no makedefs random-access file named {name}"),
+        _ => unreachable!("callers name only makedefs' random-access files, not {name}"),
     }
 }
 
@@ -79,8 +79,8 @@ pub fn random_access_file(name: &str, source: &[u8], pad_length: usize) -> Vec<u
 fn grep_defined(id: &[u8]) -> bool {
     match id {
         b"MAIL" => cfg!(target_os = "linux"),
-        _ => panic!(
-            "unknown makedefs identifier {}",
+        _ => unreachable!(
+            "the data sources (just check-data) test only MAIL, not {}",
             String::from_utf8_lossy(id)
         ),
     }
@@ -92,6 +92,7 @@ fn grep_defined(id: &[u8]) -> bool {
 /// Ports the build tool `util/makedefs.c`: grep0().
 /// Ports the build tool `util/makedefs.c`: do_grep_control().
 fn grep0(source: &[u8]) -> Vec<Vec<u8>> {
+    // makedefs reports a bad conditional and fails the build.
     // Each entry: whether output was on before the conditional, and
     // whether its else branch writes.
     let mut stack: Vec<(bool, bool)> = Vec::new();
@@ -104,7 +105,10 @@ fn grep0(source: &[u8]) -> Vec<Vec<u8>> {
                 Some(c) if c.is_ascii_whitespace() => raw,
                 Some(b'#') => continue,
                 Some(b'.') => {
-                    writing = stack.pop().expect("unmatched ^. (endif)").0;
+                    writing = stack
+                        .pop()
+                        .expect("the data sources (just check-data) end only open conditionals")
+                        .0;
                     continue;
                 }
                 Some(&c @ (b'?' | b'!')) => {
@@ -124,11 +128,17 @@ fn grep0(source: &[u8]) -> Vec<Vec<u8>> {
                     continue;
                 }
                 Some(b':') => {
-                    writing = stack.last().expect("^: outside a conditional").1;
+                    writing = stack
+                        .last()
+                        .expect("the data sources (just check-data) use ^: only in a conditional")
+                        .1;
                     continue;
                 }
                 Some(b'^') => rest,
-                _ => panic!("unknown makedefs control {}", String::from_utf8_lossy(raw)),
+                _ => unreachable!(
+                    "the data sources (just check-data) use only makedefs' controls, not {}",
+                    String::from_utf8_lossy(raw)
+                ),
             },
             _ => raw,
         };
@@ -160,16 +170,19 @@ fn read_line(file: &[u8], position: &mut usize, buffer_size: usize) -> Option<Ve
 /// Where the true and the false rumors start and end in the `rumors` file.
 /// C: rumors.c:init_rumors()
 fn rumor_sections(file: &[u8]) -> [(usize, usize); 2] {
+    // C trusts the file less: with a header it cannot read, it has no rumors.
     let mut position = 0;
     read_line(file, &mut position, BUFSZ);
-    let header = read_line(file, &mut position, BUFSZ).expect("rumors header");
+    let header = read_line(file, &mut position, BUFSZ)
+        .expect("the installed rumors file (just check-data) has its header");
     let fields: Vec<usize> = String::from_utf8_lossy(&header)
         .trim_end()
         .split([',', ';'])
         .enumerate()
         .map(|(i, field)| {
             let radix = if matches!(i, 2 | 5 | 8) { 16 } else { 10 };
-            usize::from_str_radix(field, radix).expect("rumors header field")
+            usize::from_str_radix(field, radix)
+                .expect("the installed rumors file's header (just check-data) holds numbers")
         })
         .collect();
     let section = |i: usize| (fields[i + 1], fields[i + 1] + fields[i]);
@@ -292,12 +305,16 @@ impl OracleOffsets {
     /// Reads where each oracle is in their file.
     /// C: rumors.c:init_oracles()
     fn load(&mut self, file: &[u8]) {
+        // C trusts the file less: with a count it cannot read, it has no
+        // oracles.
         let mut position = 0;
         read_line(file, &mut position, BUFSZ); // Skip "don't edit" comment.
         let number = |line: Option<Vec<u8>>, radix| {
-            let line = line.expect("the oracles file's header");
+            let line =
+                line.expect("the installed oracles file (just check-data) has each line it counts");
             let line = String::from_utf8_lossy(&line);
-            usize::from_str_radix(line.trim(), radix).expect("a number in the oracles file")
+            usize::from_str_radix(line.trim(), radix)
+                .expect("the installed oracles file (just check-data) holds numbers")
         };
         let count = number(read_line(file, &mut position, BUFSZ), 10);
         self.0 = Some(
@@ -337,7 +354,7 @@ impl Game {
             .oracle_offsets
             .0
             .as_mut()
-            .expect("loaded above");
+            .expect("count is non-zero only once the offsets are loaded");
         let mut position = offsets[index];
         if !special {
             // Move offset of very last one into this slot.
@@ -600,15 +617,18 @@ impl Program {
             return file.clone();
         }
         let read = |file: &str| {
+            // C's couldnt_open_file() reports impossible() and goes on.
             crate::program::data_library::read(&self.data_dir, file)
-                .unwrap_or_else(|error| panic!("cannot read {file}: {error}"))
+                .map_err(|error| format!("{file}: {error}"))
+                .expect("an installed game has every data file it reads")
         };
         // An installed game has what C's `makedefs` made of the sources.
         let made = if name == "data.base" { "data" } else { name };
         let file = if let Ok(made) = crate::program::data_library::read(&self.data_dir, made) {
             if name == "data.base" {
                 crate::program::data_library::encyclopedia_source(&made)
-                    .unwrap_or_else(|| panic!("the encyclopedia is damaged"))
+                    // C's checkfile() reports impossible() and goes on.
+                    .expect("the installed encyclopedia (just check-data) is makedefs' own")
             } else {
                 made
             }
