@@ -13,7 +13,7 @@
 //!
 //! C: uhitm.c
 
-use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::combat::monster_missiles::exclamation;
 use crate::game::Hero;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
@@ -1263,7 +1263,7 @@ impl Game {
             self.wake_up(monster, true);
             if may_knock_back {
                 let attack = self.creature_type(Creature::Hero).attacks[0];
-                let mut flags = ATTACK_HIT;
+                let mut flags = AttackOutcome::HIT;
                 let knocked_back = self.attack_knocks_back(
                     Creature::Hero,
                     Creature::Monster(monster),
@@ -1271,7 +1271,7 @@ impl Game {
                     &mut flags,
                     true,
                 );
-                destroyed = knocked_back && flags & ATTACK_DEFENDER_DIED != 0;
+                destroyed = knocked_back && flags.contains(AttackOutcome::DEFENDER_DIED);
             }
         }
         !destroyed

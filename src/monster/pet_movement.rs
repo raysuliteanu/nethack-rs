@@ -11,9 +11,7 @@
 //!
 //! C: dogmove.c
 
-use crate::combat::monster_attacks_monster::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT,
-};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO};
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
@@ -1003,7 +1001,7 @@ impl Game {
                 }
                 // Treat this as the pet having initiated an attack even if it
                 // missed; same outcome as for attacking another monster.
-                ATTACK_HIT
+                AttackOutcome::HIT
             }
             Creature::Monster(target) => {
                 let m = self.monsters.get(monster);
@@ -1011,13 +1009,13 @@ impl Game {
                 self.context.not_on_head = false;
                 let result = self.monster_attacks_monster(monster, target);
                 // Shouldn't happen, really.
-                if result & ATTACK_AGGRESSOR_DIED != 0 {
+                if result.contains(AttackOutcome::AGGRESSOR_DIED) {
                     return MonsterMove::Died;
                 }
                 // Allow the targeted nasty to strike back - if the targeted
                 // beast doesn't have a ranged attack, nothing will happen.
-                if result & ATTACK_HIT != 0
-                    && result & ATTACK_DEFENDER_DIED == 0
+                if result.contains(AttackOutcome::HIT)
+                    && !result.contains(AttackOutcome::DEFENDER_DIED)
                     && self.rng.below(4) != 0
                 {
                     // Can monster see? If it can, it can retaliate even if the
@@ -1033,7 +1031,7 @@ impl Game {
                         self.context.projectile_position = m.position;
                         self.context.not_on_head = false;
                         let response = self.monster_attacks_monster(target, monster);
-                        if response & ATTACK_DEFENDER_DIED != 0 {
+                        if response.contains(AttackOutcome::DEFENDER_DIED) {
                             return MonsterMove::Died;
                         }
                     }
@@ -1042,7 +1040,7 @@ impl Game {
             }
         };
         // Only return Done if the pet attacked: otherwise it may still move.
-        if result != 0 {
+        if result != AttackOutcome::MISSED {
             MonsterMove::Done
         } else {
             MonsterMove::Nothing
@@ -1214,7 +1212,7 @@ impl Game {
                 && !self.is_undesirable_displacement(monster, Coord { x, y })
             {
                 let result = self.displace_monster(monster, other, false);
-                return if result & ATTACK_DEFENDER_DIED != 0 {
+                return if result.contains(AttackOutcome::DEFENDER_DIED) {
                     MonsterMove::Died
                 } else {
                     MonsterMove::Nothing
@@ -1335,10 +1333,10 @@ impl Game {
         self.context.not_on_head = !on_head;
         let result = self.monster_attacks_monster(monster, other);
         // Aggressor (pet) died.
-        if result & ATTACK_AGGRESSOR_DIED != 0 {
+        if result.contains(AttackOutcome::AGGRESSOR_DIED) {
             return MonsterMove::Died;
         }
-        if result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
+        if result & (AttackOutcome::HIT | AttackOutcome::DEFENDER_DIED) == AttackOutcome::HIT
             && self.rng.below(4) != 0
             && self.monsters.get(other).last_move != self.clock.moves
         {
@@ -1354,7 +1352,7 @@ impl Game {
                 };
                 self.context.not_on_head = false;
                 let result = self.monster_attacks_monster(other, monster);
-                if result & ATTACK_DEFENDER_DIED != 0 {
+                if result.contains(AttackOutcome::DEFENDER_DIED) {
                     return MonsterMove::Died;
                 }
             }

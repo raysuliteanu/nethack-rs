@@ -15,7 +15,7 @@
 //! C: mcastu.c
 //! C: wizard.c
 
-use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::{EYE, HEAD};
@@ -268,7 +268,7 @@ impl Game {
         attack: &Attack,
         thinks_it_found_hero: bool,
         found_hero: bool,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let damage_type = attack.damage_type;
         let level = i32::from(self.monsters.get(monster).level);
         let casts = damage_type == AD_SPEL || damage_type == AD_CLRC;
@@ -283,7 +283,7 @@ impl Game {
                 // Not trying to attack? Don't allow directed spells.
                 if !thinks_it_found_hero {
                     if !spell.is_undirected() || self.monster_spell_is_useless(monster, spell) {
-                        return ATTACK_MISSED;
+                        return AttackOutcome::MISSED;
                     }
                     break;
                 }
@@ -293,7 +293,7 @@ impl Game {
                 }
             }
             if tries == 0 {
-                return ATTACK_MISSED;
+                return AttackOutcome::MISSED;
             }
         }
         // Monster unable to cast spells?
@@ -306,7 +306,7 @@ impl Game {
             || m.seen_resistances & resisted != 0
         {
             self.report_curse(monster, spell.is_undirected());
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if casts {
             self.monsters.get_mut(monster).special_attack_timeout =
@@ -332,7 +332,7 @@ impl Game {
                 "thin air"
             };
             self.print_monster_message(Some(monster), &format!("{name} casts a spell at {what}!"));
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         self.set_multi_turn(0);
         let fumbles = if self.monsters.get(monster).confused {
@@ -349,7 +349,7 @@ impl Game {
                 let name = self.monster_name(monster);
                 self.print_message_the(&format!("air crackles around {name}."));
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let spotted = self.can_spot_monster(monster);
         if spotted || !spell.is_undirected() {
@@ -374,7 +374,7 @@ impl Game {
         let sides = i32::from(attack.dice_sides);
         let mut damage = if !found_hero {
             if !casts {
-                return ATTACK_MISSED;
+                return AttackOutcome::MISSED;
             }
             0
         } else if sides != 0 {
@@ -426,7 +426,7 @@ impl Game {
         if damage != 0 {
             self.monster_damages_hero(monster, damage);
         }
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// A shield flashes around the hero.

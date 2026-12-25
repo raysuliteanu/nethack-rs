@@ -14,7 +14,7 @@
 
 use crate::combat::hero_throwing::Flight;
 use crate::combat::monster_attacks_hero::RIGHT_SIDE;
-use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level};
 use crate::dungeon::level::{LA_DOWN, Terrain};
@@ -436,8 +436,8 @@ impl Game {
                 let name = self.monster_name(monster);
                 self.you(&format!("kick {name}."));
                 let result = self.form_attack_hits(monster, &attack, special);
-                let died = result & ATTACK_DEFENDER_DIED != 0;
-                self.monster_responds_to_kick(monster, result != ATTACK_MISSED, !died);
+                let died = result.contains(AttackOutcome::DEFENDER_DIED);
+                self.monster_responds_to_kick(monster, result != AttackOutcome::MISSED, !died);
                 if died {
                     break;
                 }

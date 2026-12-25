@@ -12,7 +12,7 @@
 //! C: uhitm.c
 
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::combat::monster_attacks_monster::{ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::display::{DISP_ALWAYS, DISP_END};
 use crate::end_of_game::{Death, Killer};
 use crate::game::STATUS_NO_CORPSE;
@@ -40,7 +40,7 @@ use nethack_data::tables::ids::*;
 #[derive(Clone, Copy, Debug)]
 struct FormAttack {
     damage: i32,
-    flags: i32,
+    flags: AttackOutcome,
     /// A bonus for blessed or silver things on the hero.
     /// C: specialdmg
     special_damage: i32,
@@ -51,13 +51,13 @@ struct FormAttack {
 /// What an attack of the hero's did, as far as the rest of the turn cares.
 enum Strike {
     /// The monster may respond.
-    Made { result: i32 },
+    Made { result: AttackOutcome },
     /// Neither it nor the rest of the hero's attacks go on.
     Skipped,
     /// The weapon cut a worm in two; no more attacks.
     CutWorm,
     /// The hero exploded.
-    Exploded { result: i32 },
+    Exploded { result: AttackOutcome },
 }
 
 impl Game {
@@ -70,10 +70,14 @@ impl Game {
         // With just one touch/claw/weapon attack, both rings matter; with more
         // than one, alternate right and left.
         let defender = Creature::Monster(monster);
-        let mut results = [ATTACK_MISSED; NATTK];
+        let mut results = [AttackOutcome::MISSED; NATTK];
         let (mut claws, mut weapons) = (0, 0);
         for i in 0..NATTK {
-            let previous = if i > 0 { results[i - 1] } else { 0 };
+            let previous = if i > 0 {
+                results[i - 1]
+            } else {
+                AttackOutcome::MISSED
+            };
             let kind = self
                 .choose_attack(Creature::Hero, defender, i, previous)
                 .attack
@@ -102,7 +106,11 @@ impl Game {
             {
                 continue;
             }
-            let previous = if i > 0 { results[i - 1] } else { 0 };
+            let previous = if i > 0 {
+                results[i - 1]
+            } else {
+                AttackOutcome::MISSED
+            };
             let attack = self
                 .choose_attack(Creature::Hero, defender, i, previous)
                 .attack;
@@ -126,8 +134,8 @@ impl Game {
                 Strike::Made { result } => results[i] = result,
             }
             if !cut {
-                let died = results[i] == ATTACK_DEFENDER_DIED;
-                let hit = died || results[i] != ATTACK_MISSED;
+                let died = results[i] == AttackOutcome::DEFENDER_DIED;
+                let hit = died || results[i] != AttackOutcome::MISSED;
                 let kind = attack.kind;
                 self.monster_responds_to_hero(monster, turn.weapon, hit, !died, kind, false);
                 if self.attack_knocks_back(
@@ -170,7 +178,7 @@ impl Game {
         monster: MonsterId,
         attack: &Attack,
         index: usize,
-        results: &[i32; NATTK],
+        results: &[AttackOutcome; NATTK],
         turn: &mut FormTurn,
     ) -> Strike {
         let t = self.creature_type(Creature::Hero);
@@ -187,7 +195,7 @@ impl Game {
             let previous = if index > 0 {
                 results[index - 1]
             } else {
-                ATTACK_MISSED
+                AttackOutcome::MISSED
             };
             return self.form_uses_weapon(monster, attack, previous, turn);
         }
@@ -212,7 +220,7 @@ impl Game {
             AT_ENGL => self.form_engulfs(monster, attack, index, turn),
             // All done using #monster command.
             AT_BREA | AT_SPIT | AT_GAZE => Strike::Made {
-                result: ATTACK_MISSED,
+                result: AttackOutcome::MISSED,
             },
             // Avoid passive attacks from enemy.
             _ => Strike::Skipped,
@@ -224,14 +232,14 @@ impl Game {
         &mut self,
         monster: MonsterId,
         attack: &Attack,
-        previous: i32,
+        previous: AttackOutcome,
         turn: &mut FormTurn,
     ) -> Strike {
         turn.odd_claw = !turn.odd_claw;
         // If we've already hit with a two-handed weapon, we don't get to make
         // another weapon attack.
         if turn.weapon_used
-            && previous > ATTACK_MISSED
+            && previous > AttackOutcome::MISSED
             && self
                 .hero_extras
                 .worn
@@ -275,10 +283,14 @@ impl Game {
         };
         if !alive {
             return Strike::Made {
-                result: ATTACK_DEFENDER_DIED,
+                result: AttackOutcome::DEFENDER_DIED,
             };
         }
-        let mut result = if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        let mut result = if hit {
+            AttackOutcome::HIT
+        } else {
+            AttackOutcome::MISSED
+        };
         // Might be a worm that gets cut in half; if so, early return.
         let hero = self.hero.position;
         let target = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
@@ -332,7 +344,7 @@ impl Game {
             .maybe_unparalyze_monster(&mut self.rng, monster);
         let roll = self.rng.roll(20);
         let missed = Strike::Made {
-            result: ATTACK_MISSED,
+            result: AttackOutcome::MISSED,
         };
         if needed <= roll && !self.hero.swallowed {
             self.hero_misses(monster, attack, needed + penalty > roll);
@@ -399,13 +411,13 @@ impl Game {
             let pass = verb_tense(Some(verb), "pass");
             self.your(&format!("{verb} {pass} harmlessly through {name}."));
             return Strike::Made {
-                result: ATTACK_MISSED,
+                result: AttackOutcome::MISSED,
             };
         }
         // Other unsolid monsters are immune to AT_TUCH+AD_WRAP.
         if self.grab_fails(Creature::Hero, Creature::Monster(monster), attack) {
             return Strike::Made {
-                result: ATTACK_MISSED,
+                result: AttackOutcome::MISSED,
             };
         }
         if kind == AT_TENT {
@@ -488,7 +500,7 @@ impl Game {
         monster: MonsterId,
         attack: &Attack,
         index: usize,
-        results: &[i32; NATTK],
+        results: &[AttackOutcome; NATTK],
     ) -> Strike {
         let t = self.creature_type(Creature::Hero);
         let target = self.monsters.monster_type_of(&self.catalog, monster);
@@ -538,7 +550,7 @@ impl Game {
                 unconcerned = false;
             }
         }
-        let mut result = ATTACK_MISSED;
+        let mut result = AttackOutcome::MISSED;
         if target.index == i32::from(PM_SHADE.0) {
             let verb = if by_hand { "grasp" } else { "hug" };
             let name = self.monster_name(monster);
@@ -564,8 +576,8 @@ impl Game {
             self.silver_rings_sear(monster, silver);
             result = self.form_attack_hits(monster, &attack, special);
         } else if index >= 2
-            && results[index - 1] > ATTACK_MISSED
-            && results[index - 2] > ATTACK_MISSED
+            && results[index - 1] > AttackOutcome::MISSED
+            && results[index - 2] > AttackOutcome::MISSED
         {
             // In case we're hugging a new target while already holding
             // something else.
@@ -597,11 +609,11 @@ impl Game {
         if needed <= self.rng.roll(20 + index as i32) {
             self.hero_misses(monster, attack, false);
             return Strike::Made {
-                result: ATTACK_MISSED,
+                result: AttackOutcome::MISSED,
             };
         }
         self.wake_up(monster, true);
-        let mut result = ATTACK_MISSED;
+        let mut result = AttackOutcome::MISSED;
         let target = self.monsters.monster_type_of(&self.catalog, monster);
         // Can't engulf unsolid creatures.
         if target.index == i32::from(PM_SHADE.0) {
@@ -610,7 +622,7 @@ impl Game {
         } else if !self.grab_fails(Creature::Hero, Creature::Monster(monster), attack) {
             result = self.hero_engulfs_monster(monster, attack);
             let symbol = self.monsters.monster_type_of(&self.catalog, monster).symbol;
-            if result == ATTACK_DEFENDER_DIED
+            if result == AttackOutcome::DEFENDER_DIED
                 && matches!(symbol, S_ZOMBIE | S_MUMMY)
                 && self.rng.below(5) != 0
                 && !self.resists_sickness()
@@ -630,7 +642,11 @@ impl Game {
 
     /// The hero explodes, at `target` if any.
     /// C: uhitm.c:explum()
-    pub(crate) fn hero_form_explodes(&mut self, target: Option<MonsterId>, attack: &Attack) -> i32 {
+    pub(crate) fn hero_form_explodes(
+        &mut self,
+        target: Option<MonsterId>,
+        attack: &Attack,
+    ) -> AttackOutcome {
         let damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
@@ -668,13 +684,13 @@ impl Game {
                     false,
                 );
                 if target.is_some_and(|t| self.monsters.get(t).is_dead()) {
-                    return ATTACK_DEFENDER_DIED;
+                    return AttackOutcome::DEFENDER_DIED;
                 }
             }
             _ => {}
         }
         self.wake_monsters_near(hero.x, hero.y, 7 * 7); // Same as exploding monster.
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// The hero's natural attack `attack` hits `monster`: what came of it.
@@ -684,13 +700,13 @@ impl Game {
         monster: MonsterId,
         attack: &Attack,
         special: i32,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
         let mut hit = FormAttack {
             damage,
-            flags: ATTACK_MISSED,
+            flags: AttackOutcome::MISSED,
             special_damage: special,
             done: false,
         };
@@ -701,7 +717,7 @@ impl Game {
             && !matches!(self.hero.current_species, PM_AMOROUS_DEMON | PM_BALROG)
         {
             self.demon_hero_gets_help();
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         self.form_attack_has_effect(monster, attack, &mut hit);
         if hit.done {
@@ -711,7 +727,7 @@ impl Game {
         m.strategy &= !STRAT_WAITFORU; // In case player is very fast.
         m.hit_points -= hit.damage;
         if !m.is_dead() {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         }
         let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         // Troll killed by Trollsbane won't auto-revive.
@@ -737,7 +753,7 @@ impl Game {
             self.hero_killed(monster);
         }
         self.context.corpses_never_revive = false;
-        ATTACK_DEFENDER_DIED
+        AttackOutcome::DEFENDER_DIED
     }
 
     /// C: uhitm.c:demonpet()
@@ -934,9 +950,9 @@ impl Game {
                         hit.damage =
                             self.monster_polymorphs_monster(Creature::Hero, monster, hit.damage);
                         if self.monsters.get(monster).is_dead() {
-                            hit.flags |= ATTACK_DEFENDER_DIED;
+                            hit.flags |= AttackOutcome::DEFENDER_DIED;
                         }
-                        hit.flags |= ATTACK_HIT;
+                        hit.flags |= AttackOutcome::HIT;
                         hit.done = true;
                     }
                 }
@@ -1142,7 +1158,7 @@ impl Game {
             self.form_target(monster, what);
             self.hero_kills_monster(monster, XKILL_NOMSG);
             if damage_type == AD_RUST {
-                hit.flags |= ATTACK_DEFENDER_DIED;
+                hit.flags |= AttackOutcome::DEFENDER_DIED;
             }
         }
         self.erode_monster_armor(monster, kind);
@@ -1385,7 +1401,7 @@ impl Game {
         }
         // Monster attempted to cure itself and died, or was killed by slime.
         if self.monsters.get(monster).is_dead() {
-            hit.flags = ATTACK_DEFENDER_DIED;
+            hit.flags = AttackOutcome::DEFENDER_DIED;
             hit.done = true;
             return;
         }
@@ -1525,7 +1541,7 @@ impl Game {
     /// The hero engulfs `monster`, and lets it out after one round, or digests
     /// it.
     /// C: uhitm.c:gulpum()
-    fn hero_engulfs_monster(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    fn hero_engulfs_monster(&mut self, monster: MonsterId, attack: &Attack) -> AttackOutcome {
         let creature = Creature::Monster(monster);
         let damage = self
             .rng
@@ -1546,7 +1562,7 @@ impl Game {
             || (digests && self.hero.nutrition >= 1500)
             || self.hero.swallowed
         {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if !you.flaming() {
             for object in self
@@ -1581,7 +1597,7 @@ impl Game {
                     let (x, y) = (m.position.x, m.position.y);
                     self.map_invisible(x, y);
                 }
-                return ATTACK_HIT;
+                return AttackOutcome::HIT;
             }
         }
         let eats = attack.damage_type == AD_DGST;
@@ -1611,7 +1627,7 @@ impl Game {
             };
             self.you(&format!("{verb} {name}."));
             self.petrify_hero(&format!("{gerund} {kind}{whole}"));
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         self.show_hero_engulfing(monster);
         let damage = match attack.damage_type {
@@ -1622,11 +1638,11 @@ impl Game {
                     let kind = species_name(&t, self.monsters.get(monster).female);
                     let cause = format!("unwisely tried to eat {kind}");
                     self.hero_dies(Death::Died, Killer::Plain(&cause));
-                    return ATTACK_MISSED; // Lifesaved.
+                    return AttackOutcome::MISSED; // Lifesaved.
                 }
                 if !slow {
                     self.hero_digests_monster(monster);
-                    return ATTACK_DEFENDER_DIED;
+                    return AttackOutcome::DEFENDER_DIED;
                 }
                 0
             }
@@ -1637,7 +1653,7 @@ impl Game {
         if self.monsters.get(monster).is_dead() {
             self.hero_killed(monster);
             if self.monsters.get(monster).is_dead() {
-                return ATTACK_DEFENDER_DIED;
+                return AttackOutcome::DEFENDER_DIED;
             }
         }
         let name = self.monster_name(monster);
@@ -1646,7 +1662,7 @@ impl Game {
             let whose = possessive(&name);
             self.print_message(&format!("Obviously, you didn't like {whose} taste."));
         }
-        ATTACK_MISSED
+        AttackOutcome::MISSED
     }
 
     /// What `monster` suffers inside the hero: the damage left.

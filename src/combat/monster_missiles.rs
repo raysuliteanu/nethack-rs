@@ -17,6 +17,7 @@
 //! C: mthrowu.c
 
 use crate::action::potion::thrown::PotionSource;
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::display::{BACKTRACK, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::game::Catalog;
@@ -1592,8 +1593,16 @@ impl Game {
     }
 
     /// C: mthrowu.c:spitmu()
-    pub(super) fn monster_spits_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        i32::from(self.monster_spits(monster, attack, None))
+    pub(super) fn monster_spits_at_hero(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+    ) -> AttackOutcome {
+        if self.monster_spits(monster, attack, None) {
+            AttackOutcome::HIT
+        } else {
+            AttackOutcome::MISSED
+        }
     }
 
     /// The offset from (`from_x`, `from_y`) to (`target_x`, `target_y`) if they are in line and

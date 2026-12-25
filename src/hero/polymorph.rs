@@ -28,9 +28,7 @@
 //! C: mondata.c
 
 use crate::action::wear::ArmorSlot;
-use crate::combat::monster_attacks_monster::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_HIT,
-};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
@@ -1660,14 +1658,14 @@ impl Game {
         form: nethack_data::tables::MonsterType,
         monster: MonsterId,
         attack: &nethack_data::tables::Attack,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let creature = Creature::Monster(monster);
         let Some(passive) = form
             .attacks
             .iter()
             .find(|a| matches!(a.kind, AT_NONE | AT_BOOM))
         else {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         };
         let (count, sides) = (i32::from(passive.dice_count), i32::from(passive.dice_sides));
         let damage_type = passive.damage_type;
@@ -1719,13 +1717,13 @@ impl Game {
                 if let Some(weapon) = self.context.fight_state.weapon {
                     self.drain_item(weapon, true);
                 }
-                return ATTACK_HIT;
+                return AttackOutcome::HIT;
             }
             _ => {}
         }
         // These affect the enemy only if the hero is still a monster.
         if !self.hero.is_polymorphed() {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         }
         if self.rng.below(3) == 0 {
             return self.attacker_takes_damage(monster, 0);
@@ -1804,7 +1802,7 @@ impl Game {
         &mut self,
         monster: MonsterId,
         attack: &nethack_data::tables::Attack,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let protector = Self::attack_protection(attack.kind);
         let m = self.monsters.get(monster);
         let mut worn = m.worn_mask;
@@ -1814,30 +1812,30 @@ impl Game {
         let touches =
             protector.is_empty() || (protector != WornSlots::all() && !worn.contains(protector));
         if !touches || self.resists_stoning(Creature::Monster(monster)) {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         }
         if self.becomes_golem_when_stoned(Creature::Monster(monster)) {
             self.golem_turns_to_stone(monster);
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         }
         self.report_form(monster, "turns to stone!");
         self.context.death_state.stoned = true;
         self.hero_kills_monster(monster, XKILL_NOMSG);
         if self.monsters.get(monster).is_dead() {
-            ATTACK_AGGRESSOR_DIED
+            AttackOutcome::AGGRESSOR_DIED
         } else {
-            ATTACK_HIT
+            AttackOutcome::HIT
         }
     }
 
     /// A floating eye or gelatinous cube hero paralyzes the attacker.
     /// C: mhitu.c:passiveum()
-    fn form_paralyzes_attacker(&mut self, monster: MonsterId, turns: i32) -> i32 {
+    fn form_paralyzes_attacker(&mut self, monster: MonsterId, turns: i32) -> AttackOutcome {
         let mut turns = turns.min(127);
         if self.hero.current_species != PM_FLOATING_EYE {
             self.report_form(monster, "is frozen by you.");
             self.monsters.paralyze_monster(monster, turns);
-            return ATTACK_AGGRESSOR_DONE;
+            return AttackOutcome::AGGRESSOR_DONE;
         }
         if self.rng.below(4) == 0 {
             turns = 127;
@@ -1854,14 +1852,14 @@ impl Game {
             } else {
                 if self.monster_reflects(monster) {
                     self.report_reflection(monster, "Your gaze is reflected by ", ".");
-                    return ATTACK_HIT;
+                    return AttackOutcome::HIT;
                 }
                 self.report_form(monster, "is frozen by your gaze!");
                 self.monsters.paralyze_monster(monster, turns);
-                return ATTACK_AGGRESSOR_DONE;
+                return AttackOutcome::AGGRESSOR_DONE;
             }
         }
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// Whether the hero counts as a `race` (`PM_*`): by `test` of their form,

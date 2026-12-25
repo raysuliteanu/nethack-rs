@@ -12,7 +12,7 @@
 //!
 //! C: mhitu.c
 
-use crate::combat::monster_attacks_monster::{ATTACK_AGGRESSOR_DIED, ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, MonsterId, ObjectId};
@@ -130,16 +130,20 @@ impl Game {
 
     /// Monster `monster` engulfs the hero, or goes on hurting them inside it.
     /// C: mhitu.c:gulpmu()
-    pub(super) fn monster_engulfs_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_engulfs_hero(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+    ) -> AttackOutcome {
         let mut damage = self
             .rng
             .dice(attack.dice_count.into(), attack.dice_sides.into());
         let damage_type = attack.damage_type;
         if !self.hero.swallowed && !self.monster_swallows_hero(monster, attack) {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if self.hero.stuck_to != Some(monster) {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if self.hero.swallow_turns > 0 {
             self.hero.swallow_turns -= 1;
@@ -266,7 +270,7 @@ impl Game {
             self.stop_occupation();
         }
         self.engulfer_may_release_hero(monster);
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// C: mhitu.c:gulpmu()
@@ -530,9 +534,9 @@ impl Game {
         monster: MonsterId,
         attack: &Attack,
         found_hero: bool,
-    ) -> i32 {
+    ) -> AttackOutcome {
         if self.monsters.get(monster).cancelled {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let damage_type = attack.damage_type;
         let mut damage = self
@@ -620,15 +624,19 @@ impl Game {
         let (x, y, dead) = (m.position.x, m.position.y, m.is_dead());
         self.wake_monsters_near(x, y, 7 * 7);
         if dead {
-            ATTACK_AGGRESSOR_DIED
+            AttackOutcome::AGGRESSOR_DIED
         } else {
-            ATTACK_MISSED
+            AttackOutcome::MISSED
         }
     }
 
     /// Monster `monster` gazes at the hero.
     /// C: mhitu.c:gazemu()
-    pub(crate) fn monster_gazes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(crate) fn monster_gazes_at_hero(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+    ) -> AttackOutcome {
         let m = self.monsters.get(monster).clone();
         let level = i32::from(m.level);
         let meets = self.can_see_monster(monster)
@@ -638,7 +646,7 @@ impl Game {
             & crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type)
             != 0
         {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let medusa = m.species == PM_MEDUSA;
         let reflects = self.hero.has_property(REFLECTING)
@@ -780,12 +788,12 @@ impl Game {
             let look = REACTIONS[look];
             self.print_monster_message(Some(monster), &format!("{name} looks {much}{look}."));
         }
-        ATTACK_MISSED
+        AttackOutcome::MISSED
     }
 
     /// The hero has line of sight to Medusa and reflects her gaze.
     /// C: mhitu.c:gazemu()
-    fn medusa_meets_reflection(&mut self, monster: MonsterId) -> i32 {
+    fn medusa_meets_reflection(&mut self, monster: MonsterId) -> AttackOutcome {
         let seen = self.can_see_monster(monster);
         if seen {
             let name = possessive(&self.monster_name_upper(monster));
@@ -795,7 +803,7 @@ impl Game {
             if seen {
                 self.report_reflection(monster, "The gaze is reflected away by ", "!");
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if !self.monster_can_see_hero(monster) {
             // Probably you're invisible.
@@ -806,7 +814,7 @@ impl Game {
                     "{name} doesn't seem to notice that {his} gaze was reflected."
                 ));
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if seen {
             let name = self.monster_name_upper(monster);
@@ -815,9 +823,9 @@ impl Game {
         self.context.death_state.stoned = true;
         self.hero_killed(monster);
         if self.monsters.get(monster).is_dead() {
-            ATTACK_AGGRESSOR_DIED
+            AttackOutcome::AGGRESSOR_DIED
         } else {
-            ATTACK_MISSED
+            AttackOutcome::MISSED
         }
     }
 

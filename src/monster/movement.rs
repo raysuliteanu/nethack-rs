@@ -14,9 +14,7 @@
 //!
 //! C: monmove.c
 
-use crate::combat::monster_attacks_monster::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_DEFENDER_DIED, ATTACK_HIT,
-};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{
     COLNO, D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROWNO, RoomKind,
@@ -903,7 +901,9 @@ impl Game {
                 for attack in &t.attacks[..NATTK] {
                     if attack.kind == AT_MAGC
                         && matches!(attack.damage_type, AD_SPEL | AD_CLRC)
-                        && self.monster_casts_spell(monster, attack, false, false) & ATTACK_HIT != 0
+                        && self
+                            .monster_casts_spell(monster, attack, false, false)
+                            .contains(AttackOutcome::HIT)
                     {
                         status = MonsterMove::Done; // Bypass the move.
                         break;
@@ -2003,9 +2003,11 @@ impl Game {
                 .monster_at_position(x, y)
                 .expect("a monster to displace");
             let result = self.displace_monster(monster, other, false);
-            return if result & (ATTACK_AGGRESSOR_DIED | ATTACK_DEFENDER_DIED) != 0 {
+            return if result
+                .intersects(AttackOutcome::AGGRESSOR_DIED | AttackOutcome::DEFENDER_DIED)
+            {
                 MonsterMove::Died
-            } else if result & ATTACK_HIT != 0 {
+            } else if result.contains(AttackOutcome::HIT) {
                 MonsterMove::Moved
             } else {
                 MonsterMove::Done
@@ -2084,7 +2086,7 @@ impl Game {
                 self.context.projectile_position = Coord { x, y };
                 self.context.not_on_head = !on_head;
                 let result = self.monster_attacks_monster(monster, intruder);
-                if result & ATTACK_AGGRESSOR_DIED != 0 {
+                if result.contains(AttackOutcome::AGGRESSOR_DIED) {
                     return Some(MonsterMove::Died);
                 }
                 let moved = MonsterMove::Moved;
@@ -2224,7 +2226,7 @@ impl Game {
         x: i16,
         y: i16,
     ) -> MonsterMove {
-        let mut result = 0;
+        let mut result = AttackOutcome::MISSED;
         let other = self.level.monster_at_position(x, y);
         if let Some(other) = other {
             let o = self.monsters.get(other);
@@ -2233,11 +2235,11 @@ impl Game {
             self.context.not_on_head = !on_head;
             result = self.monster_attacks_monster(monster, other);
         }
-        if result & ATTACK_AGGRESSOR_DIED != 0 || self.monsters.get(monster).is_dead() {
+        if result.contains(AttackOutcome::AGGRESSOR_DIED) || self.monsters.get(monster).is_dead() {
             return MonsterMove::Died;
         }
         if let Some(other) = other
-            && result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
+            && result & (AttackOutcome::HIT | AttackOutcome::DEFENDER_DIED) == AttackOutcome::HIT
             && self.rng.below(4) != 0
         {
             const NORMAL_SPEED: i16 = crate::game_loop::NORMAL_SPEED as i16;
@@ -2254,7 +2256,7 @@ impl Game {
                 self.context.not_on_head = false;
                 // Return attack.
                 let result = self.monster_attacks_monster(other, monster);
-                if result & ATTACK_DEFENDER_DIED != 0 {
+                if result.contains(AttackOutcome::DEFENDER_DIED) {
                     return MonsterMove::Died;
                 }
             }

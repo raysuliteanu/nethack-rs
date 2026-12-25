@@ -40,14 +40,30 @@ use nethack_data::tables::Species;
 use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::*;
 
-/// What came of an attack, as bits.
-/// C: M_ATTK_MISS
-pub(crate) const ATTACK_MISSED: i32 = 0x0;
-pub(crate) const ATTACK_HIT: i32 = 0x1;
-pub(crate) const ATTACK_DEFENDER_DIED: i32 = 0x2;
-pub(crate) const ATTACK_AGGRESSOR_DIED: i32 = 0x4;
-/// The aggressor is done with its turn.
-pub(crate) const ATTACK_AGGRESSOR_DONE: i32 = 0x8;
+bitflags::bitflags! {
+    /// What came of an attack, as bits. A miss is no bit at all. Results
+    /// order as C's `int`s do, for its tests of `> M_ATTK_MISS`.
+    /// C: M_ATTK_*
+    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd)]
+    pub(crate) struct AttackOutcome: i32 {
+        /// C: M_ATTK_HIT
+        const HIT = 0x1;
+        /// C: M_ATTK_DEF_DIED
+        const DEFENDER_DIED = 0x2;
+        /// C: M_ATTK_AGR_DIED
+        const AGGRESSOR_DIED = 0x4;
+        /// The aggressor is done with its turn.
+        /// C: M_ATTK_AGR_DONE
+        const AGGRESSOR_DONE = 0x8;
+        const _ = !0;
+    }
+}
+
+impl AttackOutcome {
+    /// The aggressor missed.
+    /// C: M_ATTK_MISS
+    pub(crate) const MISSED: Self = Self::empty();
+}
 
 /// The last message told of a monster hiding.
 /// C: PLNMSG_HIDE_UNDER
@@ -277,7 +293,7 @@ impl Game {
             self.context.projectile_position = Coord { x, y };
             self.context.not_on_head = false;
             let result = self.monster_attacks_monster(monster, other);
-            if result & ATTACK_AGGRESSOR_DIED != 0 {
+            if result.contains(AttackOutcome::AGGRESSOR_DIED) {
                 return true; // Mtmp died.
             }
             // If mtmp has the hero swallowed, lie and say there was no attack
@@ -287,7 +303,7 @@ impl Game {
             }
             // Allow attacked monsters a chance to hit back. Primarily to allow
             // monsters that resist conflict to respond.
-            if result & (ATTACK_HIT | ATTACK_DEFENDER_DIED) == ATTACK_HIT
+            if result & (AttackOutcome::HIT | AttackOutcome::DEFENDER_DIED) == AttackOutcome::HIT
                 && self.rng.below(4) != 0
                 && i32::from(self.monsters.get(other).movement) > self.rng.below(NORMAL_SPEED)
             {
@@ -302,22 +318,22 @@ impl Game {
                 self.context.not_on_head = false;
                 self.monster_attacks_monster(other, monster); // Return attack.
             }
-            return result & ATTACK_HIT != 0;
+            return result.contains(AttackOutcome::HIT);
         }
         false
     }
 
     /// Monster `aggressor` moves `defender` out of its way and takes its
-    /// place; what came of it, as `ATTACK_*` bits.
+    /// place; what came of it.
     /// C: mhitm.c:mdisplacem()
     pub(crate) fn displace_monster(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
         quietly: bool,
-    ) -> i32 {
+    ) -> AttackOutcome {
         if aggressor == defender {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let (from_x, from_y, to_x, to_y) = (a.position.x, a.position.y, d.position.x, d.position.y);
@@ -325,16 +341,16 @@ impl Game {
         if self.level.monster_at_position(from_x, from_y) != Some(aggressor)
             || self.level.monster_at_position(to_x, to_y) != Some(defender)
         {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // The 1 in 7 failure below matches the chance in do_attack() for pet
         // displacement.
         if self.rng.below(7) == 0 {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // Grid bugs cannot displace at an angle.
         if a_type.index == i32::from(PM_GRID_BUG.0) && from_x != to_x && from_y != to_y {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // Undetected monster becomes un-hidden if it is displaced.
         let d = self.monsters.get_mut(defender);
@@ -373,7 +389,7 @@ impl Game {
         {
             if self.monsters.golem_when_stoned(&self.catalog, aggressor) {
                 self.golem_turns_to_stone(aggressor);
-                return ATTACK_HIT; // No damage during the polymorph.
+                return AttackOutcome::HIT; // No damage during the polymorph.
             }
             if !quietly && self.can_spot_monster(aggressor) {
                 if visible {
@@ -421,21 +437,21 @@ impl Game {
         self.update_location(from_x, from_y); // See it.
         self.update_location(to_x, to_y); // All happen.
         self.flush_screen(false); // Make sure it shows up.
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// Monster `aggressor` has touched what petrifies.
     /// C: mhitm.c:mdamagem()
-    fn aggressor_petrified(&mut self, aggressor: MonsterId, visible: bool) -> i32 {
+    fn aggressor_petrified(&mut self, aggressor: MonsterId, visible: bool) -> AttackOutcome {
         self.monster_turns_to_stone(aggressor);
         let m = self.monsters.get(aggressor);
         if !m.is_dead() {
-            return ATTACK_HIT; // Lifesaved.
+            return AttackOutcome::HIT; // Lifesaved.
         }
         if m.tameness != 0 && !visible {
             self.have_feeling("peculiarly sad");
         }
-        ATTACK_AGGRESSOR_DIED
+        AttackOutcome::AGGRESSOR_DIED
     }
 
     /// The hero feels what became of a pet out of sight.
@@ -454,7 +470,7 @@ impl Game {
         aggressor: Creature,
         defender: Creature,
         index: usize,
-        previous: i32,
+        previous: AttackOutcome,
     ) -> ChosenAttack {
         let t = self.creature_type(aggressor);
         let mut a = t.attacks[index];
@@ -480,7 +496,7 @@ impl Game {
         // from hitting with both of them on the same turn; if the first has
         // already hit, switch to a stun attack for the second.
         if index > 0
-            && previous > ATTACK_MISSED
+            && previous > AttackOutcome::MISSED
             && matches!(damage_type, AD_DISE | AD_PEST | AD_FAMN)
             && a.damage_type == t.attacks[index - 1].damage_type
         {
@@ -577,16 +593,16 @@ impl Game {
     }
 
     /// Monster `aggressor` makes all its attacks on `defender`; what came of
-    /// them, as `ATTACK_*` bits.
+    /// them.
     /// C: mhitm.c:mattackm()
     pub(crate) fn monster_attacks_monster(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         if a.is_helpless() {
-            return ATTACK_MISSED; // Mike@genat.
+            return AttackOutcome::MISSED; // Mike@genat.
         }
         let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         let d_type = self.monsters.monster_type_of(&self.catalog, defender);
@@ -595,7 +611,7 @@ impl Game {
             && a.position.x != d.position.x
             && a.position.y != d.position.y
         {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // Calculate the armor class differential.
         let mut to_hit = self.monster_armor_class(defender) + i32::from(a.level);
@@ -634,7 +650,7 @@ impl Game {
         self.context.fight_state.skip_brain_eating = false;
 
         // Now perform all attacks for the monster.
-        let mut results = [ATTACK_MISSED; NATTK];
+        let mut results = [AttackOutcome::MISSED; NATTK];
         let mut struck = false;
         for index in 0..NATTK {
             // Target might no longer be there.
@@ -646,7 +662,11 @@ impl Game {
             {
                 continue;
             }
-            let previous = if index > 0 { results[index - 1] } else { 0 };
+            let previous = if index > 0 {
+                results[index - 1]
+            } else {
+                AttackOutcome::MISSED
+            };
             let attack = self
                 .choose_attack(
                     Creature::Monster(aggressor),
@@ -672,7 +692,7 @@ impl Game {
                 continue; // C's `continue`: no passive response either.
             };
             let (mut result, strike, attacked, weapon) = match outcome {
-                MonsterAttack::TookTurn => return ATTACK_MISSED,
+                MonsterAttack::TookTurn => return AttackOutcome::MISSED,
                 MonsterAttack::Made {
                     result,
                     strike,
@@ -681,20 +701,23 @@ impl Game {
                 } => (result, strike, attacked, weapon),
             };
             if attacked
-                && result & ATTACK_AGGRESSOR_DIED == 0
+                && !result.contains(AttackOutcome::AGGRESSOR_DIED)
                 && self.monsters.monsters_adjacent(aggressor, defender)
             {
                 result = self.monster_passive_response(
                     aggressor,
                     defender,
                     strike,
-                    result & ATTACK_DEFENDER_DIED,
+                    result & AttackOutcome::DEFENDER_DIED,
                     weapon,
                 );
             }
             results[index] = result;
-            if result & (ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED | ATTACK_AGGRESSOR_DONE)
-                != 0
+            if result.intersects(
+                AttackOutcome::DEFENDER_DIED
+                    | AttackOutcome::AGGRESSOR_DIED
+                    | AttackOutcome::AGGRESSOR_DONE,
+            )
                 // Return if aggressor can no longer attack.
                 || self.monsters.get(aggressor).is_helpless()
                 // Or if the defender was knocked off the level.
@@ -702,9 +725,13 @@ impl Game {
             {
                 return result;
             }
-            struck |= result & ATTACK_HIT != 0; // At least one hit.
+            struck |= result.contains(AttackOutcome::HIT); // At least one hit.
         }
-        if struck { ATTACK_HIT } else { ATTACK_MISSED }
+        if struck {
+            AttackOutcome::HIT
+        } else {
+            AttackOutcome::MISSED
+        }
     }
 
     /// The hero sees monster `monster` come out of hiding in a fight.
@@ -748,7 +775,7 @@ impl Game {
         index: usize,
         attack: &Attack,
         to_hit: &mut i32,
-        results: &[i32; NATTK],
+        results: &[AttackOutcome; NATTK],
     ) -> Option<MonsterAttack> {
         let adjacent = self.monsters.monsters_adjacent(aggressor, defender);
         let target = Creature::Monster(defender);
@@ -815,7 +842,7 @@ impl Game {
                 }
                 if !hits {
                     self.monster_misses_monster(aggressor, defender, attack);
-                    return made(ATTACK_MISSED, false, true, weapon);
+                    return made(AttackOutcome::MISSED, false, true, weapon);
                 }
                 if self
                     .monsters
@@ -823,28 +850,28 @@ impl Game {
                     .unsolid()
                     && self.grab_fails(Creature::Monster(aggressor), target, attack)
                 {
-                    return made(ATTACK_MISSED, false, true, weapon);
+                    return made(AttackOutcome::MISSED, false, true, weapon);
                 }
                 let mut result =
                     self.monster_hits_monster(aggressor, defender, attack, weapon, die_roll);
                 if self.weapon_splits_pudding(aggressor, defender, weapon)
                     && self.monsters.get(aggressor).is_dead()
                 {
-                    result |= ATTACK_AGGRESSOR_DIED;
+                    result |= AttackOutcome::AGGRESSOR_DIED;
                 }
                 made(result, true, true, weapon)
             }
             AT_HUGS => {
                 // Automatic if prev two attacks succeed.
                 let strike = index >= 2
-                    && results[index - 1] == ATTACK_HIT
-                    && results[index - 2] == ATTACK_HIT
+                    && results[index - 1] == AttackOutcome::HIT
+                    && results[index - 2] == AttackOutcome::HIT
                     // Note: monsters with hug attacks don't wear cloaks.
                     && !self.grab_fails(Creature::Monster(aggressor), target, attack);
                 let result = if strike {
                     self.monster_hits_monster(aggressor, defender, attack, None, 0)
                 } else {
-                    ATTACK_MISSED
+                    AttackOutcome::MISSED
                 };
                 made(result, strike, true, None)
             }
@@ -858,7 +885,7 @@ impl Game {
                     return None;
                 }
                 let result = self.monster_explodes_at_monster(aggressor, defender, attack);
-                let exploded = result != ATTACK_MISSED; // Cancelled: no attack.
+                let exploded = result != AttackOutcome::MISSED; // Cancelled: no attack.
                 made(result, exploded, exploded, None)
             }
             AT_ENGL => {
@@ -874,11 +901,11 @@ impl Game {
                         let name = possessive(&name);
                         self.print_message(&format!("{name} attempt to engulf {other} is futile."));
                     }
-                    return made(ATTACK_MISSED, false, true, None);
+                    return made(AttackOutcome::MISSED, false, true, None);
                 }
                 // Can't swallow a ridden steed.
                 if self.hero.steed == Some(defender) {
-                    return made(ATTACK_MISSED, false, true, None);
+                    return made(AttackOutcome::MISSED, false, true, None);
                 }
                 // D: Prevent engulf from a distance.
                 if !adjacent {
@@ -886,14 +913,14 @@ impl Game {
                 }
                 // Engulfing attacks are directed at the hero if possible.
                 if self.hero.is_engulfed_by(aggressor) {
-                    return made(ATTACK_MISSED, false, true, None);
+                    return made(AttackOutcome::MISSED, false, true, None);
                 }
                 if *to_hit <= self.rng.roll(20 + index as i32) {
                     self.monster_misses_monster(aggressor, defender, attack);
-                    return made(ATTACK_MISSED, false, true, None);
+                    return made(AttackOutcome::MISSED, false, true, None);
                 }
                 if self.grab_fails(Creature::Monster(aggressor), target, attack) {
-                    return made(ATTACK_MISSED, false, true, None);
+                    return made(AttackOutcome::MISSED, false, true, None);
                 }
                 let result = self.monster_engulfs_monster(aggressor, defender, attack);
                 made(result, true, true, None)
@@ -901,7 +928,7 @@ impl Game {
             AT_BREA | AT_SPIT => {
                 let d = self.monsters.get(defender);
                 if self.monsters.is_near_monster(aggressor, d.position) {
-                    return made(ATTACK_MISSED, false, false, None);
+                    return made(AttackOutcome::MISSED, false, false, None);
                 }
                 // 'range' is true, so this is a ranged attack.
                 let hit = if kind == AT_BREA {
@@ -916,7 +943,7 @@ impl Game {
                     None,
                 )
             }
-            _ => made(ATTACK_MISSED, false, false, None), // No attack.
+            _ => made(AttackOutcome::MISSED, false, false, None), // No attack.
         }
     }
 
@@ -1004,7 +1031,7 @@ impl Game {
         attack: &Attack,
         weapon: Option<ObjectId>,
         die_roll: i32,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let kind = attack.kind;
         // C also counts claw attacks with a weapon, but passes none for them.
         let with_weapon = kind == AT_WEAP || (kind == AT_CLAW && weapon.is_some());
@@ -1030,7 +1057,7 @@ impl Game {
                 visible,
             )
         {
-            return ATTACK_MISSED; // Bypass mdamagem().
+            return AttackOutcome::MISSED; // Bypass mdamagem().
         }
         if !visible {
             self.hear_fight(aggressor, attack);
@@ -1111,7 +1138,7 @@ impl Game {
         aggressor: MonsterId,
         defender: MonsterId,
         attack: &Attack,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let a = self.monsters.get(aggressor).clone();
         // An Archon's gaze affects target even if Archon itself is blinded.
         let archon = a.species == PM_ARCHON && attack.damage_type == AD_BLND;
@@ -1165,7 +1192,7 @@ impl Game {
             if visible && self.can_spot_monster(defender) {
                 self.print_message("but nothing happens.");
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // Call mon_reflects 2x, first test, then, if visible, print message.
         if a.species == PM_MEDUSA && self.monster_reflects(defender) {
@@ -1176,7 +1203,7 @@ impl Game {
                 if self.can_see_monster(aggressor) {
                     self.report_reflection(aggressor, "The gaze is reflected away by ", ".");
                 }
-                return ATTACK_MISSED;
+                return AttackOutcome::MISSED;
             }
             if d_invisible
                 && !self
@@ -1191,7 +1218,7 @@ impl Game {
                         "{name} doesn't seem to notice that {his} gaze was reflected."
                     ));
                 }
-                return ATTACK_MISSED;
+                return AttackOutcome::MISSED;
             }
             if self.can_see_monster(aggressor) {
                 let name = self.monster_name_upper(aggressor);
@@ -1199,9 +1226,9 @@ impl Game {
             }
             self.monster_turns_to_stone(aggressor);
             return if self.monsters.get(aggressor).is_dead() {
-                ATTACK_AGGRESSOR_DIED
+                AttackOutcome::AGGRESSOR_DIED
             } else {
-                ATTACK_MISSED
+                AttackOutcome::MISSED
             };
         } else if archon {
             self.monster_blinds_monster(aggressor, defender, attack);
@@ -1269,9 +1296,9 @@ impl Game {
         aggressor: MonsterId,
         defender: MonsterId,
         attack: &Attack,
-    ) -> i32 {
+    ) -> AttackOutcome {
         if !self.can_engulf(Creature::Monster(aggressor), Creature::Monster(defender)) {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         let visible = self.context.fight_state.visible;
@@ -1318,7 +1345,7 @@ impl Game {
                     self.print_message(&format!("It turns into {what}."));
                 }
             }
-            return ATTACK_HIT; // Bypass mdamagem().
+            return AttackOutcome::HIT; // Bypass mdamagem().
         }
         // All of the following has been adjusted to move the engulfer and the
         // engulfed to the defender's spot.
@@ -1336,10 +1363,11 @@ impl Game {
         self.context.death_state.swallower = Some(Creature::Monster(aggressor));
         let mut status = self.monster_damages_monster(aggressor, defender, attack, None, 0);
         self.context.death_state.swallower = None;
-        const BOTH: i32 = ATTACK_AGGRESSOR_DIED | ATTACK_DEFENDER_DIED;
-        if status & BOTH == BOTH {
+        const BOTH: AttackOutcome =
+            AttackOutcome::AGGRESSOR_DIED.union(AttackOutcome::DEFENDER_DIED);
+        if status.contains(BOTH) {
             // Both died -- do nothing.
-        } else if status & ATTACK_DEFENDER_DIED != 0 {
+        } else if status.contains(AttackOutcome::DEFENDER_DIED) {
             // Defender died. Note: 'remove_monster()' was done in relmon.
             // Unlike normal monster movement, it might be in an unsuitable
             // place: the defender might have been in water.
@@ -1361,9 +1389,9 @@ impl Game {
                 || (self.level.trap_at(Coord { x, y }).is_some()
                     && self.trigger_monster_trap(aggressor, NO_TRAP_FLAGS) == TrapResult::Killed)
             {
-                status |= ATTACK_AGGRESSOR_DIED;
+                status |= AttackOutcome::AGGRESSOR_DIED;
             }
-        } else if status & ATTACK_AGGRESSOR_DIED != 0 {
+        } else if status.contains(AttackOutcome::AGGRESSOR_DIED) {
             // Aggressor died.
             self.monsters.place_monster(&mut self.level, defender, x, y);
             self.update_location(x, y);
@@ -1397,10 +1425,10 @@ impl Game {
         aggressor: MonsterId,
         defender: MonsterId,
         attack: &Attack,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let a = self.monsters.get(aggressor);
         if a.cancelled {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if self
             .display
@@ -1417,18 +1445,23 @@ impl Game {
             // Unconditionally set AGR_DIED here; lifesaving is accounted for
             // below.
             let died = self.monsters.get(defender).is_dead();
-            ATTACK_AGGRESSOR_DIED | if died { ATTACK_DEFENDER_DIED } else { 0 }
+            AttackOutcome::AGGRESSOR_DIED
+                | if died {
+                    AttackOutcome::DEFENDER_DIED
+                } else {
+                    AttackOutcome::empty()
+                }
         } else {
             self.monster_damages_monster(aggressor, defender, attack, None, 0)
         };
         // Kill off aggressor if it didn't die.
-        if result & ATTACK_AGGRESSOR_DIED == 0 {
+        if !result.contains(AttackOutcome::AGGRESSOR_DIED) {
             let was_leashed = self.monsters.get(aggressor).leashed;
             self.kill_monster(aggressor);
             if !self.monsters.get(aggressor).is_dead() {
                 return result; // Life saved.
             }
-            result |= ATTACK_AGGRESSOR_DIED;
+            result |= AttackOutcome::AGGRESSOR_DIED;
             // Mondead() -> m_detach() -> m_unleash() always suppresses the
             // m_unleash() slack message, so deliver it here instead.
             if was_leashed {
@@ -1466,7 +1499,7 @@ impl Game {
         attack: &Attack,
         weapon: Option<ObjectId>,
         die_roll: i32,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         let d_type = self.monsters.monster_type_of(&self.catalog, defender);
         let kind = attack.kind;
@@ -1493,7 +1526,7 @@ impl Game {
             {
                 if self.monsters.golem_when_stoned(&self.catalog, aggressor) {
                     self.golem_turns_to_stone(aggressor);
-                    return ATTACK_HIT; // No damage during the polymorph.
+                    return AttackOutcome::HIT; // No damage during the polymorph.
                 }
                 let visible = self.context.fight_state.visible;
                 if visible && self.can_spot_monster(aggressor) {
@@ -1511,7 +1544,9 @@ impl Game {
             attack,
             &mut result.flags,
             armed,
-        ) && (result.flags & (ATTACK_DEFENDER_DIED | ATTACK_HIT) != 0
+        ) && (result
+            .flags
+            .intersects(AttackOutcome::DEFENDER_DIED | AttackOutcome::HIT)
             || self.monsters.get(defender).is_off_map())
         {
             return result.flags;
@@ -1522,10 +1557,10 @@ impl Game {
         let d = self.monsters.get_mut(defender);
         d.hit_points -= result.damage;
         if !d.is_dead() {
-            return if result.flags == ATTACK_AGGRESSOR_DIED {
-                ATTACK_AGGRESSOR_DIED
+            return if result.flags == AttackOutcome::AGGRESSOR_DIED {
+                AttackOutcome::AGGRESSOR_DIED
             } else {
-                ATTACK_HIT
+                AttackOutcome::HIT
             };
         }
         let (d_x, d_y) = (d.position.x, d.position.y);
@@ -1553,14 +1588,14 @@ impl Game {
         self.context.corpses_never_revive = false; // Reset.
         if !self.monsters.get(defender).is_dead() {
             return result.flags; // Mdef lifesaved.
-        } else if result.flags == ATTACK_AGGRESSOR_DIED {
-            return ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED;
+        } else if result.flags == AttackOutcome::AGGRESSOR_DIED {
+            return AttackOutcome::DEFENDER_DIED | AttackOutcome::AGGRESSOR_DIED;
         }
         let alive = |g: &Game| {
             if g.monsters.get(aggressor).is_dead() {
-                ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED
+                AttackOutcome::DEFENDER_DIED | AttackOutcome::AGGRESSOR_DIED
             } else {
-                ATTACK_DEFENDER_DIED
+                AttackOutcome::DEFENDER_DIED
             }
         };
         if damage_type == AD_DGST {
@@ -1583,9 +1618,9 @@ impl Game {
         }
         // Caveat: above digestion handling doesn't keep `pa' up to date.
         if self.grow_up_monster(aggressor, Some(defender)) {
-            ATTACK_DEFENDER_DIED
+            AttackOutcome::DEFENDER_DIED
         } else {
-            ATTACK_DEFENDER_DIED | ATTACK_AGGRESSOR_DIED
+            AttackOutcome::DEFENDER_DIED | AttackOutcome::AGGRESSOR_DIED
         }
     }
 
@@ -1703,7 +1738,7 @@ impl Game {
     }
 
     /// Passive responses by monster `defender` to `aggressor`'s attack, which
-    /// hit if `hit`; `died` is `ATTACK_DEFENDER_DIED` if it killed the
+    /// hit if `hit`; `died` is `AttackOutcome::DEFENDER_DIED` if it killed the
     /// defender.
     /// C: mhitm.c:passivemm()
     fn monster_passive_response(
@@ -1711,13 +1746,18 @@ impl Game {
         aggressor: MonsterId,
         defender: MonsterId,
         hit: bool,
-        died: i32,
+        died: AttackOutcome,
         weapon: Option<ObjectId>,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let creature = Creature::Monster(aggressor);
         let d_type = self.monsters.monster_type_of(&self.catalog, defender);
         let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
-        let result = died | if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        let result = died
+            | if hit {
+                AttackOutcome::HIT
+            } else {
+                AttackOutcome::MISSED
+            };
         let Some(passive) = d_type.attacks.iter().find(|a| a.kind == AT_NONE) else {
             return result; // No passive attacks.
         };
@@ -1771,7 +1811,7 @@ impl Game {
             // No message.
             self.drain_item(w, false);
         }
-        if died != 0 || self.monsters.get(defender).cancelled {
+        if !died.is_empty() || self.monsters.get(defender).cancelled {
             return result;
         }
         // These affect the enemy only if defender is still alive.
@@ -1849,13 +1889,13 @@ impl Game {
         aggressor: MonsterId,
         damage: i32,
         damage_type: DamageType,
-        result: i32,
-    ) -> i32 {
+        result: AttackOutcome,
+    ) -> AttackOutcome {
         let m = self.monsters.get_mut(aggressor);
         m.hit_points -= damage;
         if m.hit_points <= 0 {
             self.monster_killed(aggressor, Some(""), i32::from(damage_type.0));
-            return result | ATTACK_AGGRESSOR_DIED;
+            return result | AttackOutcome::AGGRESSOR_DIED;
         }
         result
     }
@@ -1866,8 +1906,8 @@ impl Game {
         aggressor: MonsterId,
         defender: MonsterId,
         damage: i32,
-        result: i32,
-    ) -> i32 {
+        result: AttackOutcome,
+    ) -> AttackOutcome {
         let mut turns = damage.min(127);
         let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         if self.monsters.get(defender).species == PM_FLOATING_EYE {
@@ -1881,7 +1921,7 @@ impl Game {
                 && (a_type.perceives() || !d.invisible))
             {
                 // C returns 1 here whatever `mdead` is.
-                return ATTACK_HIT;
+                return AttackOutcome::HIT;
             }
             let whose = possessive(&self.monster_name_upper(defender));
             if self.monster_reflects(aggressor) {
@@ -2027,14 +2067,18 @@ impl MonsterStore {
 
     /// What came of a ranged attack that was made if `hit`.
     /// C: mhitm.c:mattackm()
-    fn ranged_result(&self, aggressor: MonsterId, defender: MonsterId, hit: bool) -> i32 {
+    fn ranged_result(&self, aggressor: MonsterId, defender: MonsterId, hit: bool) -> AttackOutcome {
         // We don't really know if we hit or not; pretend we did.
-        let mut result = if hit { ATTACK_HIT } else { ATTACK_MISSED };
+        let mut result = if hit {
+            AttackOutcome::HIT
+        } else {
+            AttackOutcome::MISSED
+        };
         if self.get(defender).is_dead() {
-            result = ATTACK_DEFENDER_DIED;
+            result = AttackOutcome::DEFENDER_DIED;
         }
         if self.get(aggressor).is_dead() {
-            result |= ATTACK_AGGRESSOR_DIED;
+            result |= AttackOutcome::AGGRESSOR_DIED;
         }
         result
     }
@@ -2045,7 +2089,7 @@ enum MonsterAttack {
     /// It wielded a weapon instead, which ends its turn.
     TookTurn,
     Made {
-        result: i32,
+        result: AttackOutcome,
         /// The defender may respond to a hit.
         strike: bool,
         /// There was an attack to respond to.

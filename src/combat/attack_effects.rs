@@ -17,9 +17,7 @@
 //! C: uhitm.c
 
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
-use crate::combat::monster_attacks_monster::{
-    ATTACK_AGGRESSOR_DIED, ATTACK_AGGRESSOR_DONE, ATTACK_DEFENDER_DIED, ATTACK_HIT, ATTACK_MISSED,
-};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
@@ -48,9 +46,8 @@ use nethack_data::tables::ids::*;
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct AttackResult {
     pub(crate) damage: i32,
-    /// `ATTACK_*` bits.
     /// C: hitflags
-    pub(crate) flags: i32,
+    pub(crate) flags: AttackOutcome,
     /// Part of the damage lowers the hero's maximum hit points.
     /// C: permdmg
     pub(crate) permanent: bool,
@@ -62,7 +59,7 @@ pub(super) struct AttackResult {
 
 impl AttackResult {
     /// The attack ends here, with `flags`.
-    fn finish(&mut self, flags: i32) {
+    fn finish(&mut self, flags: AttackOutcome) {
         self.flags = flags;
         self.done = true;
     }
@@ -119,7 +116,14 @@ impl Game {
         result: &mut AttackResult,
     ) {
         let alive = self.grow_up_monster(aggressor, Some(defender));
-        result.finish(ATTACK_DEFENDER_DIED | if alive { 0 } else { ATTACK_AGGRESSOR_DIED });
+        result.finish(
+            AttackOutcome::DEFENDER_DIED
+                | if alive {
+                    AttackOutcome::empty()
+                } else {
+                    AttackOutcome::AGGRESSOR_DIED
+                },
+        );
     }
 
     /// The attack `attack` of monster `aggressor` that hit `defender` has its
@@ -284,7 +288,7 @@ impl Game {
             }
             self.monster_killed(d, None, i32::from(damage_type.0));
             if !self.monsters.get(d).is_dead() {
-                result.finish(ATTACK_MISSED);
+                result.finish(AttackOutcome::MISSED);
                 return;
             }
             self.aggressor_killed(aggressor, d, result);
@@ -453,7 +457,7 @@ impl Game {
         }
         match self.attack_fire_burns_away(aggressor, d) {
             Some(true) => return self.aggressor_killed(aggressor, d, result),
-            Some(false) => return result.finish(ATTACK_MISSED),
+            Some(false) => return result.finish(AttackOutcome::MISSED),
             None => {}
         }
         if self.resists_fire(defender) || self.is_defended(defender, AD_FIRE) {
@@ -702,7 +706,7 @@ impl Game {
     /// Thief `aggressor`, called `name`, teleports away after its theft.
     fn thief_teleports(&mut self, aggressor: MonsterId, name: &str, result: &mut AttackResult) {
         let spotted = self.can_spot_monster(aggressor);
-        result.flags = ATTACK_AGGRESSOR_DONE;
+        result.flags = AttackOutcome::AGGRESSOR_DONE;
         self.relocate_monster_with(aggressor, RLOC_NOMSG);
         if self.context.fight_state.visible && spotted && !self.can_spot_monster(aggressor) {
             self.print_message(&format!("{name} suddenly disappears!"));
@@ -881,7 +885,7 @@ impl Game {
             self.monster_dies(d);
             let m = self.monsters.get(d);
             if !m.is_dead() {
-                result.finish(ATTACK_MISSED);
+                result.finish(AttackOutcome::MISSED);
                 return;
             } else if m.tameness != 0 && !self.context.fight_state.visible {
                 self.have_feeling("strangely sad");
@@ -1118,21 +1122,20 @@ impl Game {
         self.monsters.brain_feeds_pet(&mut self.rng, monster);
     }
 
-    /// Mind flayer `aggressor` eats `defender`'s brain, for extra `damage`:
-    /// `ATTACK_*` bits.
+    /// Mind flayer `aggressor` eats `defender`'s brain, for extra `damage`.
     /// C: eat.c:eat_brains()
     fn monster_eats_monster_brain(
         &mut self,
         aggressor: MonsterId,
         defender: MonsterId,
         damage: &mut i32,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let t = self.monsters.monster_type_of(&self.catalog, defender);
         let extra = self.rng.roll(10);
         // Previous tentacle attack might have triggered fatal passive
         // counterattack.
         if self.monsters.get(aggressor).is_dead() {
-            return ATTACK_AGGRESSOR_DIED;
+            return AttackOutcome::AGGRESSOR_DIED;
         }
         let visible = self.context.fight_state.visible;
         if t.noncorporeal() {
@@ -1140,7 +1143,7 @@ impl Game {
                 let whose = possessive(&self.monster_name_upper(defender));
                 self.print_message(&format!("{whose} brain is unharmed."));
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         if visible && self.can_spot_monster(defender) {
             let whose = possessive(&self.monster_name_upper(defender));
@@ -1152,26 +1155,26 @@ impl Game {
             }
             self.monster_turns_to_stone(aggressor);
             if !self.monsters.get(aggressor).is_dead() {
-                return ATTACK_MISSED; // Life-saved.
+                return AttackOutcome::MISSED; // Life-saved.
             }
             if self.monsters.get(aggressor).tameness != 0 && !visible {
                 self.you("have a sad thought for a moment, then it passes.");
             }
-            return ATTACK_AGGRESSOR_DIED;
+            return AttackOutcome::AGGRESSOR_DIED;
         }
         if t.mindless() {
             if visible && self.can_spot_monster(defender) {
                 self.report_monster(defender, "doesn't notice.");
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         *damage += extra;
         if t.is_rider() {
             self.monster_dies(aggressor);
             return if self.monsters.get(aggressor).is_dead() {
-                ATTACK_AGGRESSOR_DIED
+                AttackOutcome::AGGRESSOR_DIED
             } else {
-                ATTACK_HIT
+                AttackOutcome::HIT
             };
         }
         if *damage >= self.monsters.get(defender).hit_points
@@ -1182,7 +1185,7 @@ impl Game {
             self.print_message(&format!("{whose} last thought fades away..."));
         }
         self.monsters.brain_feeds_pet(&mut self.rng, aggressor);
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// C: uhitm.c:mhitm_ad_stck()
@@ -1451,15 +1454,15 @@ impl Game {
                 let seen = self.sees_fighter(d);
                 self.change_shape(d, Some(PM_GREEN_SLIME), seen, false);
                 self.monsters.stop_waiting(d);
-                result.flags = ATTACK_HIT;
+                result.flags = AttackOutcome::HIT;
             }
             // Munslime attempt could have been fatal, potentially to multiple
             // monsters (SCR_FIRE).
             if self.monsters.get(aggressor).is_dead() {
-                result.flags |= ATTACK_AGGRESSOR_DIED;
+                result.flags |= AttackOutcome::AGGRESSOR_DIED;
             }
             if self.monsters.get(d).is_dead() {
-                result.flags |= ATTACK_DEFENDER_DIED;
+                result.flags |= AttackOutcome::DEFENDER_DIED;
             }
             result.damage = 0;
         }
@@ -1593,9 +1596,9 @@ impl Game {
                         result.damage,
                     );
                     if self.monsters.get(d).is_dead() {
-                        result.flags |= ATTACK_DEFENDER_DIED;
+                        result.flags |= AttackOutcome::DEFENDER_DIED;
                     }
-                    result.finish(result.flags | ATTACK_HIT);
+                    result.finish(result.flags | AttackOutcome::HIT);
                 }
             }
         }
@@ -1725,7 +1728,7 @@ impl Game {
         }
         let m = self.monsters.get(defender);
         if !m.is_dead() {
-            result.finish(ATTACK_MISSED);
+            result.finish(AttackOutcome::MISSED);
             return;
         } else if m.tameness != 0 && !self.context.fight_state.visible {
             self.have_feeling("peculiarly sad");
@@ -1783,7 +1786,7 @@ impl Game {
                 } else {
                     self.hero.set_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl.
                     self.report_monster(aggressor, "grabs you!");
-                    result.flags |= ATTACK_HIT;
+                    result.flags |= AttackOutcome::HIT;
                 }
             } else if holds {
                 self.exercise(A_STR, false);
@@ -1805,7 +1808,7 @@ impl Game {
         else {
             if kind != AT_TUCH || result.damage != 0 || !holds {
                 self.report_hit(aggressor, attack);
-                result.flags |= ATTACK_HIT;
+                result.flags |= AttackOutcome::HIT;
             }
             return;
         };
@@ -1823,7 +1826,7 @@ impl Game {
                 &format!("{name} hits you with the {what} corpse."),
             );
             if self.monster_starts_petrifying_hero(aggressor) {
-                result.finish(ATTACK_HIT);
+                result.finish(AttackOutcome::HIT);
                 return;
             }
         }
@@ -1843,7 +1846,7 @@ impl Game {
             )
         {
             self.report_hit(aggressor, attack);
-            result.flags |= ATTACK_HIT;
+            result.flags |= AttackOutcome::HIT;
         }
         if result.damage == 0 {
             return;
@@ -1962,13 +1965,20 @@ impl Game {
                     );
                     self.print_monster_message(Some(aggressor), &format!("{name} hits {whom}."));
                 }
-                result.flags |= ATTACK_HIT;
+                result.flags |= AttackOutcome::HIT;
             }
             // It does no damage itself, but might cause carried items to be
             // destroyed and they might do so.
             if self.monsters.get(defender).is_dead() {
                 let lives = self.grow_up_monster(aggressor, Some(defender));
-                result.finish(ATTACK_DEFENDER_DIED | if lives { 0 } else { ATTACK_AGGRESSOR_DIED });
+                result.finish(
+                    AttackOutcome::DEFENDER_DIED
+                        | if lives {
+                            AttackOutcome::empty()
+                        } else {
+                            AttackOutcome::AGGRESSOR_DIED
+                        },
+                );
                 return;
             }
         }
@@ -2154,7 +2164,7 @@ impl Game {
         self.display.state.update_status = true;
         if leaves {
             self.remove_monster(nurse);
-            result.finish(ATTACK_DEFENDER_DIED);
+            result.finish(AttackOutcome::DEFENDER_DIED);
             return;
         }
         if self.rng.below(33) == 0 {
@@ -2163,7 +2173,7 @@ impl Game {
             }
             let turns = self.rng.dice(3, 6);
             self.monster_flees(nurse, turns, true, false);
-            result.finish(ATTACK_HIT | ATTACK_DEFENDER_DIED);
+            result.finish(AttackOutcome::HIT | AttackOutcome::DEFENDER_DIED);
             return;
         }
         result.damage = 0;
@@ -2297,12 +2307,12 @@ impl Game {
             self.monster_dies(aggressor);
             let a = self.monsters.get(aggressor);
             if !a.is_dead() {
-                result.finish(ATTACK_MISSED); // Lifesaved.
+                result.finish(AttackOutcome::MISSED); // Lifesaved.
                 return;
             } else if a.tameness != 0 && !self.context.fight_state.visible {
                 self.have_feeling("queasy");
             }
-            result.finish(ATTACK_AGGRESSOR_DIED);
+            result.finish(AttackOutcome::AGGRESSOR_DIED);
             return;
         }
         if self.flags.verbose && !self.hero.deaf() {
@@ -2390,7 +2400,7 @@ impl Game {
             && !self.monsters.get(aggressor).cancelled
             && self.monster_seduces_hero(aggressor)
         {
-            result.finish(ATTACK_AGGRESSOR_DONE);
+            result.finish(AttackOutcome::AGGRESSOR_DONE);
         }
     }
 
@@ -2427,7 +2437,7 @@ impl Game {
                 if !self.teleport_restricted(aggressor) {
                     self.relocate_monster_with(aggressor, crate::dungeon::teleport::RLOC_MSG);
                 }
-                result.finish(ATTACK_AGGRESSOR_DONE);
+                result.finish(AttackOutcome::AGGRESSOR_DONE);
                 return;
             } else if cancelled {
                 if !self.hero.blind() {
@@ -2443,16 +2453,18 @@ impl Game {
                     if !self.teleport_restricted(aggressor) {
                         self.relocate_monster_with(aggressor, RLOC_MSG);
                     }
-                    result.finish(ATTACK_AGGRESSOR_DONE);
+                    result.finish(AttackOutcome::AGGRESSOR_DONE);
                 }
                 return;
             }
             match self.monster_steals(aggressor) {
                 crate::combat::theft::Theft::Stays => {}
-                crate::combat::theft::Theft::ThiefDied => result.finish(ATTACK_AGGRESSOR_DIED),
+                crate::combat::theft::Theft::ThiefDied => {
+                    result.finish(AttackOutcome::AGGRESSOR_DIED)
+                }
                 crate::combat::theft::Theft::Leaves(what) => {
                     self.thief_runs_off(aggressor, what);
-                    result.finish(ATTACK_AGGRESSOR_DONE);
+                    result.finish(AttackOutcome::AGGRESSOR_DONE);
                 }
             }
             return;
@@ -2675,7 +2687,7 @@ impl Game {
             let turns = self.rng.roll(2);
             self.monsters.get_mut(aggressor).special_attack_timeout += turns;
         }
-        result.finish(result.flags | ATTACK_HIT);
+        result.finish(result.flags | AttackOutcome::HIT);
     }
 
     /// Monster `aggressor` touches monster `defender`, which changes shape.
@@ -2777,7 +2789,7 @@ impl Game {
         aggressor: Creature,
         defender: Creature,
         attack: &Attack,
-        flags: &mut i32,
+        flags: &mut AttackOutcome,
         weapon_used: bool,
     ) -> bool {
         // 67%: 1 step, 33%: 2 steps; default chance of it happening is 1/6.
@@ -2870,7 +2882,7 @@ impl Game {
         }
         // The attack must have hit; mon-vs-mon code path doesn't set up
         // hitflags.
-        if (aggressor.is_hero() || defender.is_hero()) && *flags & ATTACK_HIT == 0 {
+        if (aggressor.is_hero() || defender.is_hero()) && !flags.contains(AttackOutcome::HIT) {
             return false;
         }
         // Steadfast defender cannot be pushed around.
@@ -2957,7 +2969,7 @@ impl Game {
                     self.dismount(crate::monster::death::DismountReason::Knocked);
                 } else {
                     self.hurtle(i32::from(dx), i32::from(dy), distance, false);
-                    *flags |= ATTACK_HIT;
+                    *flags |= AttackOutcome::HIT;
                 }
                 if let Creature::Monster(m) = aggressor {
                     // Update its idea of where you are.
@@ -2970,11 +2982,11 @@ impl Game {
             Creature::Monster(m) => {
                 self.monster_hurtles(m, i32::from(dx), i32::from(dy), distance);
                 if !aggressor.is_hero() {
-                    *flags |= ATTACK_HIT;
+                    *flags |= AttackOutcome::HIT;
                 }
                 if self.monsters.get(m).is_dead() {
                     if with_rider.is_none() {
-                        *flags |= ATTACK_DEFENDER_DIED;
+                        *flags |= AttackOutcome::DEFENDER_DIED;
                     }
                 } else if self.rng.below(4) == 0 {
                     self.monsters.get_mut(m).stunned = true;
@@ -2989,7 +3001,7 @@ impl Game {
             }
         }
         if dead_now(self, aggressor) {
-            *flags |= ATTACK_AGGRESSOR_DIED;
+            *flags |= AttackOutcome::AGGRESSOR_DIED;
         }
         true
     }

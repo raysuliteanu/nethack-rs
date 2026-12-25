@@ -24,7 +24,7 @@ use crate::action::zap::{
     zap_position,
 };
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::combat::monster_attacks_monster::{ATTACK_HIT, ATTACK_MISSED};
+use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::combat::monster_missiles::exclamation;
 use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::dungeon::level::{Level, Terrain};
@@ -1075,25 +1075,29 @@ impl Game {
 
     /// Spellcaster `monster` sends a ray at the hero from afar.
     /// C: mcastu.c:buzzmu()
-    pub(super) fn monster_casts_ray(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_casts_ray(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+    ) -> AttackOutcome {
         // Don't print constant stream of curse messages for 'normal'
         // spellcasting monsters at range.
         let damage_type = attack.damage_type;
         if !(AD_MAGM..=AD_SPC2).contains(&damage_type) {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let m = self.monsters.get(monster);
         let resisted =
             crate::monster::monster_type::damage_type_seen_resistance(attack.damage_type);
         if m.cancelled || m.seen_resistances & resisted != 0 {
             self.report_curse(monster, false);
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let Some((dx, dy)) = self.line_to_hero(monster) else {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         };
         if self.rng.below(3) == 0 {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         self.set_multi_turn(0);
         let kind = ray_of_damage(damage_type);
@@ -1107,12 +1111,16 @@ impl Game {
             self.monsters
                 .monster_ray(monster, -10 - kind, i32::from(attack.dice_count), direction);
         self.ray_flies(ray);
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// Monster `monster` breathes at the hero.
     /// C: mthrowu.c:breamu()
-    pub(super) fn monster_breathes_at_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
+    pub(super) fn monster_breathes_at_hero(
+        &mut self,
+        monster: MonsterId,
+        attack: &Attack,
+    ) -> AttackOutcome {
         self.monster_breathes(monster, attack, None)
     }
 
@@ -1124,7 +1132,7 @@ impl Game {
         attack: &Attack,
         target: MonsterId,
     ) -> bool {
-        self.monster_breathes(monster, attack, Some(target)) != ATTACK_MISSED
+        self.monster_breathes(monster, attack, Some(target)) != AttackOutcome::MISSED
     }
 
     /// Monster `monster` breathes at monster `target`, or at the hero.
@@ -1135,7 +1143,7 @@ impl Game {
         monster: MonsterId,
         attack: &Attack,
         target: Option<MonsterId>,
-    ) -> i32 {
+    ) -> AttackOutcome {
         let damage_type =
             crate::monster::monster_type::attack_damage_type(attack.damage_type, &mut self.rng);
         let line = match target {
@@ -1143,7 +1151,7 @@ impl Game {
             None => self.line_to_hero(monster),
         };
         let Some((dx, dy)) = line else {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         };
         if self.monsters.get(monster).cancelled {
             if !self.hero.deaf() {
@@ -1154,17 +1162,17 @@ impl Game {
                     self.you_hear("a cough.");
                 }
             }
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         // If we've seen the actual resistance, don't bother, or if we're close
         // by and they reflect, just jump the player.
         let resisted =
             crate::monster::monster_type::damage_type_seen_resistance(damage_type) | M_SEEN_REFL;
         if target.is_none() && self.monsters.get(monster).seen_resistances & resisted != 0 {
-            return ATTACK_HIT;
+            return AttackOutcome::HIT;
         }
         if self.monsters.get(monster).special_attack_timeout != 0 || self.rng.below(3) == 0 {
-            return ATTACK_MISSED;
+            return AttackOutcome::MISSED;
         }
         let kind = ray_of_damage(damage_type);
         if self.can_see_monster(monster) {
@@ -1200,7 +1208,7 @@ impl Game {
         {
             pet.hungry_time -= 10;
         }
-        ATTACK_HIT
+        AttackOutcome::HIT
     }
 
     /// A ray of kind `ray` and `dice` strength hits `monster`: how many hit
