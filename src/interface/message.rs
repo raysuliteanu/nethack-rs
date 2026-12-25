@@ -16,6 +16,7 @@
 //! C: pline.c
 
 use crate::command::chronicle::ChronicleEvents;
+use crate::game::Hero;
 use crate::game::{Game, Options};
 use crate::interface::Interface;
 use crate::interface::window::TextAttribute;
@@ -192,30 +193,10 @@ impl Game {
         self.interface.message_state.showing_message = false;
     }
 
-    /// Sets where the next message happens: direction `direction` from the
-    /// hero.
-    /// C: pline.c:set_msg_dir()
-    /// C: cmd.c:dirtocoord()
-    fn set_message_direction(&mut self, direction: usize) {
-        const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
-        const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
-        let mut spot = nethack_data::support::coord::Coord { x: 0, y: 0 };
-        // As C's `dirtocoord()`, for a valid direction.
-        if direction < XDIR.len() {
-            spot = nethack_data::support::coord::Coord {
-                x: XDIR[direction],
-                y: YDIR[direction],
-            };
-        }
-        spot.x += self.hero.position.x;
-        spot.y += self.hero.position.y;
-        self.interface.message_state.location = spot;
-    }
-
     /// [`Game::print_message`] for something in direction `direction`.
     /// C: pline.c:pline_dir()
     pub(crate) fn print_message_direction(&mut self, direction: usize, line: &str) {
-        self.set_message_direction(direction);
+        self.interface.set_message_direction(&self.hero, direction);
         self.print_message(line);
     }
 
@@ -418,6 +399,28 @@ impl Game {
     }
 }
 
+impl Interface {
+    /// Sets where the next message happens: direction `direction` from the
+    /// hero.
+    /// C: pline.c:set_msg_dir()
+    /// C: cmd.c:dirtocoord()
+    fn set_message_direction(&mut self, hero: &Hero, direction: usize) {
+        const XDIR: [i16; 10] = [-1, -1, 0, 1, 1, 1, 0, -1, 0, 0];
+        const YDIR: [i16; 10] = [0, -1, -1, -1, 0, 1, 1, 1, 0, 0];
+        let mut spot = nethack_data::support::coord::Coord { x: 0, y: 0 };
+        // As C's `dirtocoord()`, for a valid direction.
+        if direction < XDIR.len() {
+            spot = nethack_data::support::coord::Coord {
+                x: XDIR[direction],
+                y: YDIR[direction],
+            };
+        }
+        spot.x += hero.position.x;
+        spot.y += hero.position.y;
+        self.message_state.location = spot;
+    }
+}
+
 impl Options {
     /// Runs the program that the system configuration names with the message.
     /// C: pline.c:execplinehandler()
@@ -564,7 +567,7 @@ mod tests {
     fn message_locations_reset_after_each_message() {
         let (mut game, _log) = game_with_port();
         game.hero.position = nethack_data::support::coord::Coord { x: 10, y: 5 };
-        game.set_message_direction(2);
+        game.interface.set_message_direction(&game.hero, 2);
         assert_eq!(
             game.interface.message_state.location,
             nethack_data::support::coord::Coord { x: 10, y: 4 }

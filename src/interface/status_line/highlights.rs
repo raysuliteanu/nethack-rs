@@ -16,6 +16,7 @@ use super::{
     BL_AC, BL_ALIGN, BL_CAP, BL_CH, BL_CONDITION, BL_HP, BL_HUNGER, BL_STR, BL_TITLE,
     CONDITION_COUNT, CONDITIONS, ENC_STAT, MAXBLSTATS, NO_COLOR, STATUS_FIELDS, StatusValueKind,
 };
+use crate::game::Context;
 use crate::game::Game;
 use crate::interface::Interface;
 use crate::interface::colors::{
@@ -519,16 +520,6 @@ impl Game {
         found.cloned()
     }
 
-    /// Whether the temporary highlight of `field` ends before `turn`.
-    /// C: botl.c:hilite_reset_needed()
-    pub(super) fn highlight_ends_by(&self, field: usize, turn: i64) -> bool {
-        let end = self.interface.status_lines.highlight_ends[field];
-        self.context.multi_turn == 0
-            && self.interface.has_temporary_highlight(field)
-            && end != 0
-            && end < turn
-    }
-
     /// Asks for a status update if a temporary highlight has ended.
     /// C: botl.c:status_eval_next_unhilite()
     pub(crate) fn end_highlights(&mut self) {
@@ -548,7 +539,12 @@ impl Game {
                 continue;
             }
             let end = self.interface.status_lines.highlight_ends[field];
-            if end > 0 && (next == 0 || end < next) && self.highlight_ends_by(field, end + 1) {
+            if end > 0
+                && (next == 0 || end < next)
+                && self
+                    .interface
+                    .highlight_ends_by(&self.context, field, end + 1)
+            {
                 next = end;
                 if next < self.clock.moves {
                     self.display.state.update_status = true;
@@ -830,6 +826,13 @@ impl Game {
 }
 
 impl Interface {
+    /// Whether the temporary highlight of `field` ends before `turn`.
+    /// C: botl.c:hilite_reset_needed()
+    pub(super) fn highlight_ends_by(&self, context: &Context, field: usize, turn: i64) -> bool {
+        let end = self.status_lines.highlight_ends[field];
+        context.multi_turn == 0 && self.has_temporary_highlight(field) && end != 0 && end < turn
+    }
+
     /// Whether the rule that applies to `field` is for a change.
     /// C macro: botl.c:Is_Temp_Hilite()
     fn has_temporary_highlight(&self, field: usize) -> bool {

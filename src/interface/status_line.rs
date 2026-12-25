@@ -882,8 +882,11 @@ impl Game {
             change = 0;
             self.interface.status_lines.highlight_ends[field] = 0;
         } else if change == 0 && self.interface.status_lines.highlight_ends[field] != 0 {
-            highlight_ended =
-                self.highlight_ends_by(field, self.interface.status_lines.highlight_turn);
+            highlight_ended = self.interface.highlight_ends_by(
+                &self.context,
+                field,
+                self.interface.status_lines.highlight_turn,
+            );
             if highlight_ended {
                 self.interface.status_lines.highlight_ends[field] = 0;
             }
