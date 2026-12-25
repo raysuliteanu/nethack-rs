@@ -111,6 +111,80 @@ pub struct DestinationArea {
     pub(crate) excluded_high_y: i16,
 }
 
+/// Which ways `Game::flip_level` flips the level, and the area that flips.
+#[derive(Clone, Copy)]
+struct LevelFlip {
+    flips_y: bool,
+    flips_x: bool,
+    min_x: i16,
+    min_y: i16,
+    max_x: i16,
+    max_y: i16,
+}
+
+impl LevelFlip {
+    fn flip_x(&self, v: i16) -> i16 {
+        self.max_x - v + self.min_x
+    }
+
+    fn flip_y(&self, v: i16) -> i16 {
+        self.max_y - v + self.min_y
+    }
+
+    fn in_area(&self, x: i16, y: i16) -> bool {
+        x >= self.min_x && x <= self.max_x && y >= self.min_y && y <= self.max_y
+    }
+
+    /// Flips `c` if it is set and in the area, as C's `Flip_coord()` does.
+    /// C: sp_lev.c:flip_level()
+    fn flip_coord(&self, c: &mut Coord) {
+        if c.x != 0 && self.in_area(c.x, c.y) {
+            if self.flips_y {
+                c.y = self.flip_y(c.y);
+            }
+            if self.flips_x {
+                c.x = self.flip_x(c.x);
+            }
+        }
+    }
+
+    /// Flips the rows `low` to `high`, keeping `low` the smaller.
+    fn flip_y_range(&self, low: &mut i16, high: &mut i16) {
+        flip_range(low, high, |v| self.flip_y(v));
+    }
+
+    /// Flips the columns `low` to `high`, keeping `low` the smaller.
+    fn flip_x_range(&self, low: &mut i16, high: &mut i16) {
+        flip_range(low, high, |v| self.flip_x(v));
+    }
+
+    /// The direction bits of a conjoined pit, flipped.
+    /// C: sp_lev.c:flip_encoded_dir_bits()
+    fn flip_encoded_dir_bits(&self, mut value: i32) -> i32 {
+        use nethack_data::support::util::swap_bits;
+        if self.flips_y {
+            value = swap_bits(value, 1, 7);
+            value = swap_bits(value, 2, 6);
+            value = swap_bits(value, 3, 5);
+        }
+        if self.flips_x {
+            value = swap_bits(value, 1, 3);
+            value = swap_bits(value, 0, 4);
+            value = swap_bits(value, 7, 5);
+        }
+        value
+    }
+}
+
+/// Flips `low` and `high` with `flip`, keeping `low` the smaller.
+fn flip_range(low: &mut i16, high: &mut i16, flip: impl Fn(i16) -> i16) {
+    *low = flip(*low);
+    *high = flip(*high);
+    if *low > *high {
+        std::mem::swap(low, high);
+    }
+}
+
 impl Game {
     /// The level script's coder, made on first use.
     /// C: sp_lev.c:create_des_coder()
@@ -482,13 +556,7 @@ impl Game {
     /// (bit 2) within its extent, as when a new special level is made, or with
     /// all that the hero and others know of a level `in_play`.
     /// C: sp_lev.c:flip_level()
-    /// C: sp_lev.c:flip_dbridge_horizontal()
-    /// C: sp_lev.c:flip_dbridge_vertical()
-    /// C: sp_lev.c:flip_encoded_dir_bits()
-    /// C: worm.c:flip_worm_segs_vertical()
-    /// C: worm.c:flip_worm_segs_horizontal()
     pub(crate) fn flip_level(&mut self, flips: i32, in_play: bool) {
-        use nethack_data::support::util::swap_bits;
         if flips & 3 == 0 {
             return;
         }
@@ -496,41 +564,52 @@ impl Game {
         let (min_x, min_y) = (min_x.max(1), min_y.max(0));
         let (max_x, max_y) = (max_x.min(COLNO as i16 - 1), max_y.min(ROWNO as i16 - 1));
         let (flips_y, flips_x) = (flips & 1 != 0, flips & 2 != 0);
-        let flip_x = |v: i16| max_x - v + min_x;
-        let flip_y = |v: i16| max_y - v + min_y;
-        let in_area = |x: i16, y: i16| x >= min_x && x <= max_x && y >= min_y && y <= max_y;
-        // C Flip_coord()
-        let flip_coord = |c: &mut Coord| {
-            if c.x != 0 && in_area(c.x, c.y) {
-                if flips_y {
-                    c.y = flip_y(c.y);
+        let flip = LevelFlip {
+            flips_y,
+            flips_x,
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+        };
+        let ball_lifted = self.lift_ball_across_flip_edge(&flip, in_play);
+        self.flip_stairs_and_traps(&flip);
+        self.flip_objects(&flip);
+        self.flip_monsters(&flip, in_play);
+        self.flip_engravings_and_regions(&flip);
+        self.flip_rooms_and_doors(&flip);
+        self.flip_map(&flip, in_play);
+        self.flip_timers_and_exclusion_zones(&flip);
+        if in_play {
+            let hero = self.hero.position;
+            if flip.in_area(hero.x, hero.y) {
+                flip.flip_coord(&mut self.hero.position);
+                self.hero.previous_position = self.hero.position;
+            }
+            if ball_lifted {
+                self.place_ball_and_chain();
+            }
+            flip.flip_coord(&mut self.options.instance_flags.travel_destination);
+            flip.flip_coord(&mut self.context.action.digging.position);
+        }
+        self.level
+            .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
+        if in_play {
+            self.level.set_wall_state();
+            for y in min_y..=max_y {
+                for x in min_x..=max_x {
+                    self.flip_remembered_look(x, y, flips);
                 }
-                if flips_x {
-                    c.x = flip_x(c.x);
-                }
             }
-        };
-        let flip_pair = |low: &mut i16, high: &mut i16, f: &dyn Fn(i16) -> i16| {
-            *low = f(*low);
-            *high = f(*high);
-            if *low > *high {
-                std::mem::swap(low, high);
-            }
-        };
-        let flip_encoded_dir_bits = |mut value: i32| {
-            if flips_y {
-                value = swap_bits(value, 1, 7);
-                value = swap_bits(value, 2, 6);
-                value = swap_bits(value, 3, 5);
-            }
-            if flips_x {
-                value = swap_bits(value, 1, 3);
-                value = swap_bits(value, 0, 4);
-                value = swap_bits(value, 7, 5);
-            }
-            value
-        };
-        // Someone punished stays attached, if need be by moving the ball.
+            self.vision_reset();
+        } // Else vision is reset on arrival.
+    }
+
+    /// Someone punished stays attached, if need be by moving the ball: lifts
+    /// the ball and chain of a level `in_play` when the flip would part them
+    /// from the hero; true if it did.
+    /// C: sp_lev.c:flip_level()
+    fn lift_ball_across_flip_edge(&mut self, flip: &LevelFlip, in_play: bool) -> bool {
         let mut ball_lifted = false;
         if in_play
             && let (Some(ball), Some(chain)) =
@@ -545,27 +624,34 @@ impl Game {
                     y: hero.y,
                 };
             }
-            let ball_inside = in_area(o.position.x, o.position.y);
+            let ball_inside = flip.in_area(o.position.x, o.position.y);
             let o = self.objects.get(chain);
-            if ball_inside != in_area(o.position.x, o.position.y)
-                || ball_inside != in_area(hero.x, hero.y)
+            if ball_inside != flip.in_area(o.position.x, o.position.y)
+                || ball_inside != flip.in_area(hero.x, hero.y)
             {
                 self.lift_ball_and_chain();
                 ball_lifted = true;
             }
         }
+        ball_lifted
+    }
+
+    /// Flips the stairs and ladders, and the traps with where a rolling
+    /// boulder starts and which way conjoined pits join.
+    /// C: sp_lev.c:flip_level()
+    fn flip_stairs_and_traps(&mut self, flip: &LevelFlip) {
         // Stairs and ladders.
         for stairway in &mut self.level.stairs {
-            if flips_y {
-                stairway.position.y = flip_y(stairway.position.y);
+            if flip.flips_y {
+                stairway.position.y = flip.flip_y(stairway.position.y);
             }
-            if flips_x {
-                stairway.position.x = flip_x(stairway.position.x);
+            if flip.flips_x {
+                stairway.position.x = flip.flip_x(stairway.position.x);
             }
         }
         // Traps.
         for t in &mut self.level.traps {
-            if !in_area(t.position.x, t.position.y) {
+            if !flip.in_area(t.position.x, t.position.y) {
                 continue;
             }
             let rolling = i32::from(t.kind) == nethack_data::tables::ids::ROLLING_BOULDER_TRAP;
@@ -575,56 +661,73 @@ impl Game {
                 x: i16::from_le_bytes([t.launch_info[0], t.launch_info[1]]),
                 y: i16::from_le_bytes([t.launch_info[2], t.launch_info[3]]),
             };
-            for (on, vertical) in [(flips_y, true), (flips_x, false)] {
+            for (on, vertical) in [(flip.flips_y, true), (flip.flips_x, false)] {
                 if !on {
                     continue;
                 }
                 if vertical {
-                    t.position.y = flip_y(t.position.y);
+                    t.position.y = flip.flip_y(t.position.y);
                 } else {
-                    t.position.x = flip_x(t.position.x);
+                    t.position.x = flip.flip_x(t.position.x);
                 }
                 if rolling {
                     if vertical {
-                        t.launch.y = flip_y(t.launch.y);
-                        launch2.y = flip_y(launch2.y);
+                        t.launch.y = flip.flip_y(t.launch.y);
+                        launch2.y = flip.flip_y(launch2.y);
                     } else {
-                        t.launch.x = flip_x(t.launch.x);
-                        launch2.x = flip_x(launch2.x);
+                        t.launch.x = flip.flip_x(t.launch.x);
+                        launch2.x = flip.flip_x(launch2.x);
                     }
                     t.launch_info[..2].copy_from_slice(&launch2.x.to_le_bytes());
                     t.launch_info[2..].copy_from_slice(&launch2.y.to_le_bytes());
                 } else if conjoined_pit {
                     // C flips the bits for both directions each time.
-                    t.launch_info[0] = flip_encoded_dir_bits(i32::from(t.launch_info[0])) as u8;
+                    t.launch_info[0] =
+                        flip.flip_encoded_dir_bits(i32::from(t.launch_info[0])) as u8;
                 }
             }
         }
+    }
+
+    /// Flips the objects on the floor, the buried ones, and those the level
+    /// script placed.
+    /// C: sp_lev.c:flip_level()
+    fn flip_objects(&mut self, flip: &LevelFlip) {
         // Objects on the floor and buried.
         for list in [self.level.floor_objects, self.level.buried_objects] {
             for o in self.objects.object_chain(list) {
                 let o = self.objects.get_mut(o);
-                if !in_area(o.position.x, o.position.y) {
+                if !flip.in_area(o.position.x, o.position.y) {
                     continue;
                 }
-                if flips_y {
-                    o.position.y = flip_y(o.position.y);
+                if flip.flips_y {
+                    o.position.y = flip.flip_y(o.position.y);
                 }
-                if flips_x {
-                    o.position.x = flip_x(o.position.x);
+                if flip.flips_x {
+                    o.position.x = flip.flip_x(o.position.x);
                 }
             }
         }
         for o in &mut self.level.objects {
-            if in_area(o.position.x, o.position.y) {
-                if flips_y {
-                    o.position.y = flip_y(o.position.y);
+            if flip.in_area(o.position.x, o.position.y) {
+                if flip.flips_y {
+                    o.position.y = flip.flip_y(o.position.y);
                 }
-                if flips_x {
-                    o.position.x = flip_x(o.position.x);
+                if flip.flips_x {
+                    o.position.x = flip.flip_x(o.position.x);
                 }
             }
         }
+    }
+
+    /// Flips the monsters with their goals, the places priests, shopkeepers
+    /// and guards remember, and long worms' tails; on a level `in_play`, also
+    /// what those away from it remember of it.
+    /// C: sp_lev.c:flip_level()
+    /// C: worm.c:flip_worm_segs_vertical()
+    /// C: worm.c:flip_worm_segs_horizontal()
+    fn flip_monsters(&mut self, flip: &LevelFlip, in_play: bool) {
+        let flip_coord = |c: &mut Coord| flip.flip_coord(c);
         // Monsters.
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get_mut(id);
@@ -635,14 +738,14 @@ impl Game {
                 continue;
             }
             // The occasional earth elemental outside the area stays.
-            if !in_area(m.position.x, m.position.y) {
+            if !flip.in_area(m.position.x, m.position.y) {
                 continue;
             }
-            if flips_y {
-                m.position.y = flip_y(m.position.y);
+            if flip.flips_y {
+                m.position.y = flip.flip_y(m.position.y);
             }
-            if flips_x {
-                m.position.x = flip_x(m.position.x);
+            if flip.flips_x {
+                m.position.x = flip.flip_x(m.position.x);
             }
             flip_coord(&mut m.goal);
             let worm_number = m.worm_number as usize;
@@ -662,11 +765,11 @@ impl Game {
                 && let Some(segs) = self.level.worms.segments[worm_number].as_mut()
             {
                 for segment in segs {
-                    if flips_y {
-                        segment.y = max_y - segment.y + min_y;
+                    if flip.flips_y {
+                        segment.y = flip.max_y - segment.y + flip.min_y;
                     }
-                    if flips_x {
-                        segment.x = max_x - segment.x + min_x;
+                    if flip.flips_x {
+                        segment.x = flip.max_x - segment.x + flip.min_x;
                     }
                 }
             }
@@ -699,48 +802,59 @@ impl Game {
                 }
             }
         }
+    }
+
+    /// Flips the engravings, the level (teleport) regions and the regions
+    /// such as gas clouds.
+    /// C: sp_lev.c:flip_level()
+    fn flip_engravings_and_regions(&mut self, flip: &LevelFlip) {
         // Engravings.
         for e in &mut self.level.engravings {
-            if flips_y {
-                e.position.y = flip_y(e.position.y);
+            if flip.flips_y {
+                e.position.y = flip.flip_y(e.position.y);
             }
-            if flips_x {
-                e.position.x = flip_x(e.position.x);
+            if flip.flips_x {
+                e.position.x = flip.flip_x(e.position.x);
             }
         }
         // Level (teleport) regions.
         for r in &mut self.level_generation.level_regions {
             for area in [&mut r.area, &mut r.excluded_area] {
                 let [x1, y1, x2, y2] = area;
-                if flips_y {
-                    flip_pair(y1, y2, &flip_y);
+                if flip.flips_y {
+                    flip.flip_y_range(y1, y2);
                 }
-                if flips_x {
-                    flip_pair(x1, x2, &flip_x);
+                if flip.flips_x {
+                    flip.flip_x_range(x1, x2);
                 }
             }
         }
         // Regions (gas clouds and the like).
         for region in &mut self.level.regions {
             for rect in std::iter::once(&mut region.bounding_box).chain(region.rects.iter_mut()) {
-                if flips_y {
-                    let (a, b) = (flip_y(rect.low_y), flip_y(rect.high_y));
+                if flip.flips_y {
+                    let (a, b) = (flip.flip_y(rect.low_y), flip.flip_y(rect.high_y));
                     (rect.low_y, rect.high_y) = (a.min(b), a.max(b));
                 }
-                if flips_x {
-                    let (a, b) = (flip_x(rect.low_x), flip_x(rect.high_x));
+                if flip.flips_x {
+                    let (a, b) = (flip.flip_x(rect.low_x), flip.flip_x(rect.high_x));
                     (rect.low_x, rect.high_x) = (a.min(b), a.max(b));
                 }
             }
         }
+    }
+
+    /// Flips the rooms, their subrooms, and the doors.
+    /// C: sp_lev.c:flip_level()
+    fn flip_rooms_and_doors(&mut self, flip: &LevelFlip) {
         // Rooms and their subrooms, but not the subrooms of those: UB-082
         // (docs/upstream-bugs.md), bug-compatible with C.
         let flip_room = |room: &mut crate::dungeon::level::Room| {
-            if flips_y {
-                flip_pair(&mut room.low_y, &mut room.high_y, &flip_y);
+            if flip.flips_y {
+                flip.flip_y_range(&mut room.low_y, &mut room.high_y);
             }
-            if flips_x {
-                flip_pair(&mut room.low_x, &mut room.high_x, &flip_x);
+            if flip.flips_x {
+                flip.flip_x_range(&mut room.low_x, &mut room.high_x);
             }
         };
         for room in &mut self.level.rooms {
@@ -751,9 +865,16 @@ impl Game {
         }
         // Doors.
         for d in &mut self.level.doors {
-            flip_coord(d);
+            flip.flip_coord(d);
         }
-        // The map, with what is on each spot.
+    }
+
+    /// Flips the map, with what is on each spot and, on a level `in_play`,
+    /// what the hero remembers of it; drawbridges turn to face the same way.
+    /// C: sp_lev.c:flip_level()
+    /// C: sp_lev.c:flip_dbridge_horizontal()
+    /// C: sp_lev.c:flip_dbridge_vertical()
+    fn flip_map(&mut self, flip: &LevelFlip, in_play: bool) {
         let flip_drawbridge = |cell: &mut crate::dungeon::level::Cell, vertical: bool| {
             use crate::dungeon::drawbridge::{DB_DIR, DB_EAST, DB_NORTH, DB_SOUTH, DB_WEST};
             if !matches!(
@@ -792,65 +913,54 @@ impl Game {
             level.objects_at.swap(i, j);
             level.monster_at.swap(i, j);
         };
-        if flips_y {
+        let LevelFlip {
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+            ..
+        } = *flip;
+        if flip.flips_y {
             for x in min_x..=max_x {
                 for y in min_y..min_y + (max_y - min_y + 1) / 2 {
-                    swap(&mut self.level, (x, y), (x, flip_y(y)), true);
+                    swap(&mut self.level, (x, y), (x, flip.flip_y(y)), true);
                 }
             }
         }
-        if flips_x {
+        if flip.flips_x {
             for x in min_x..min_x + (max_x - min_x + 1) / 2 {
                 for y in min_y..=max_y {
-                    swap(&mut self.level, (x, y), (flip_x(x), y), false);
+                    swap(&mut self.level, (x, y), (flip.flip_x(x), y), false);
                 }
             }
         }
+    }
+
+    /// Flips where ice melts away and the exclusion zones.
+    /// C: sp_lev.c:flip_level()
+    fn flip_timers_and_exclusion_zones(&mut self, flip: &LevelFlip) {
         // Timed effects.
         for t in &mut self.level_extras.timers {
             if t.function_index == crate::timer::MELT_ICE_AWAY
                 && let crate::timer::TimerArg::Location(c) = &mut t.argument
             {
-                if flips_y {
-                    c.y = flip_y(c.y);
+                if flip.flips_y {
+                    c.y = flip.flip_y(c.y);
                 }
-                if flips_x {
-                    c.x = flip_x(c.x);
+                if flip.flips_x {
+                    c.x = flip.flip_x(c.x);
                 }
             }
         }
         // Exclusion zones.
         for zone in &mut self.level.exclusion_zones {
-            if flips_y {
-                flip_pair(&mut zone.low_y, &mut zone.high_y, &flip_y);
+            if flip.flips_y {
+                flip.flip_y_range(&mut zone.low_y, &mut zone.high_y);
             }
-            if flips_x {
-                flip_pair(&mut zone.low_x, &mut zone.high_x, &flip_x);
+            if flip.flips_x {
+                flip.flip_x_range(&mut zone.low_x, &mut zone.high_x);
             }
         }
-        if in_play {
-            let hero = self.hero.position;
-            if in_area(hero.x, hero.y) {
-                flip_coord(&mut self.hero.position);
-                self.hero.previous_position = self.hero.position;
-            }
-            if ball_lifted {
-                self.place_ball_and_chain();
-            }
-            flip_coord(&mut self.options.instance_flags.travel_destination);
-            flip_coord(&mut self.context.action.digging.position);
-        }
-        self.level
-            .fix_wall_spines(1, 0, COLNO as i16 - 1, ROWNO as i16 - 1);
-        if in_play {
-            self.level.set_wall_state();
-            for y in min_y..=max_y {
-                for x in min_x..=max_x {
-                    self.flip_remembered_look(x, y, flips);
-                }
-            }
-            self.vision_reset();
-        } // Else vision is reset on arrival.
     }
 
     /// The hero remembers what they saw at (`x`, `y`) from the other side, and
