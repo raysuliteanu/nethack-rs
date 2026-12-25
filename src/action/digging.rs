@@ -15,7 +15,7 @@
 //! C: dig.c
 
 use crate::combat::monster_attacks_hero::RIGHT_SIDE;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, MV_WALK, direction_from_delta};
+use crate::command::{CommandResult, MV_WALK, direction_from_delta};
 use crate::display::DISP_BEAM;
 use crate::display::DISP_END;
 use crate::dungeon::level::{D_BROKEN, D_NODOOR, D_TRAPPED, Level};
@@ -192,7 +192,7 @@ impl Game {
     /// The hero applies pick or axe `tool`.
     /// C: dig.c:use_pick_axe()
     /// C: cmd.c:cmd_from_dir()
-    pub(super) fn apply_digging_tool(&mut self, tool: ObjectId) -> i32 {
+    pub(super) fn apply_digging_tool(&mut self, tool: ObjectId) -> CommandResult {
         if self.hero_extras.worn.weapon != Some(tool) {
             return self.wield_to_apply(tool, "swing");
         }
@@ -205,7 +205,7 @@ impl Game {
             self.print_message(&format!(
                 "Unfortunately, you can't {verb} while entangled in a web."
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // The directions to show the player as likely choices.
         let down_ok = self.can_reach_floor(false);
@@ -232,14 +232,14 @@ impl Game {
         }
         let query = format!("In what direction do you want to {verb}? [{directions}]");
         if !self.get_direction(Some(&query)) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         self.use_digging_tool(tool)
     }
 
     /// The hero uses pick or axe `tool` in the direction already chosen.
     /// C: dig.c:use_pick_axe2()
-    pub(crate) fn use_digging_tool(&mut self, tool: ObjectId) -> i32 {
+    pub(crate) fn use_digging_tool(&mut self, tool: ObjectId) -> CommandResult {
         let hero = self.hero.position;
         let pick = self.objects.is_pick(&self.catalog, tool);
         let digging_verb = if pick { "digging" } else { "chopping" };
@@ -278,7 +278,7 @@ impl Game {
         } else {
             self.dig_downward(tool, digging_verb);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: dig.c:use_pick_axe2(), within the plane of the level

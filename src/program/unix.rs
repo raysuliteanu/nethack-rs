@@ -22,7 +22,7 @@
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::command::ECMD_OK;
+use crate::command::CommandResult;
 use crate::game::{Game, HeroExtras, Options};
 use crate::options::environment_variable;
 
@@ -257,18 +257,18 @@ impl Game {
     /// The `#shell` command.
     /// C: cmd.c:dosh_core()
     /// C: unixunix.c:dosh()
-    pub(crate) fn shell_command(&mut self) -> i32 {
+    pub(crate) fn shell_command(&mut self) -> CommandResult {
         if !self.options.is_user_in(
             &self.hero_extras,
             self.options.system.shell_users.as_deref(),
         ) {
             self.message_no_repeat("Unavailable command '!'.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let shell = std::env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
         let failure = "sh: cannot execute.";
         self.run_child(std::process::Command::new(shell), false, failure);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Runs `command` with the player's rights in their home directory, with
@@ -324,17 +324,17 @@ impl Game {
     /// The `#suspend` command.
     /// C: cmd.c:dosuspend_core()
     /// C: ioctl.c:dosuspend()
-    pub(crate) fn suspend_command(&mut self) -> i32 {
+    pub(crate) fn suspend_command(&mut self) -> CommandResult {
         if !self.window.can_suspend() {
             self.message_no_repeat("'#suspend' command not available.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.options.is_user_in(
             &self.hero_extras,
             self.options.system.shell_users.as_deref(),
         ) {
             self.message_no_repeat("Suspend command not available.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // SAFETY: neither handler runs code of ours.
         if unsafe { libc::signal(libc::SIGTSTP, libc::SIG_IGN) } == libc::SIG_DFL {
@@ -351,7 +351,7 @@ impl Game {
         } else {
             self.print_message("I don't think your shell has job control.");
         }
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

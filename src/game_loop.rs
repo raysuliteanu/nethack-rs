@@ -957,8 +957,8 @@ impl Game {
     /// C: cmd.c:timed_occupation()
     fn run_occupation(&mut self, occupation: Occupation) -> i32 {
         let result = match occupation.action {
-            OccupationAction::Search => self.search_command(),
-            OccupationAction::Wait => self.wait_command(),
+            OccupationAction::Search => self.search_command().bits(),
+            OccupationAction::Wait => self.wait_command().bits(),
             OccupationAction::Engrave => self.engrave(),
             OccupationAction::Eat => self.eat_food(),
             OccupationAction::OpenTin => self.open_tin(),

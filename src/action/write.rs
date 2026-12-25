@@ -10,7 +10,7 @@
 //! C: write.c
 
 use crate::action::engrave::wipeout_text;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::game::{Catalog, Game, ObjectId};
 use crate::hero::new_hero::KEEN;
 use crate::object::inventory::{Chosen, ObjectSuitability};
@@ -48,21 +48,21 @@ impl Game {
     /// C: write.c:dowrite()
     /// C: spell.c:known_spell()
     /// C: write.c:new_book_description()
-    pub(super) fn write_command(&mut self, pen: ObjectId) -> i32 {
+    pub(super) fn write_command(&mut self, pen: ObjectId) -> CommandResult {
         if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("need hands to be able to write!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.glib() {
             let name = self.the_object_with_verb(pen, Some("slip"));
             let fingers = self.fingers_or_gloves(false);
             self.print_message(&format!("{name} from your {fingers}."));
             self.drop_carried(pen);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let Some(Chosen::Object(paper)) = self.get_object("write on", write_ok, false, false)
         else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         let p = self.objects.get(paper);
         let (pen_type, description_known) = (p.kind, p.description_known);
@@ -79,18 +79,18 @@ impl Game {
                 self.you(&format!(
                     "don't know whether that {type_word} is blank or not."
                 ));
-                return ECMD_OK;
+                return CommandResult::OK;
             } else if book {
                 let name = self.simple_object_names(pen);
                 self.print_message(&format!("Your {name} can't create braille text."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         self.observe_object(paper);
         if pen_type != SCR_BLANK_PAPER && pen_type != SPE_BLANK_PAPER {
             self.print_message(&format!("That {type_word} is not blank!"));
             self.exercise(A_WIS, false);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.make_known(SCR_BLANK_PAPER);
         let query = format!("What type of {type_word} do you want to write?");
@@ -98,7 +98,7 @@ impl Game {
         let name = nethack_data::support::util::collapse_spaces(answer.as_bytes());
         let name = String::from_utf8_lossy(&name).into_owned();
         if name.is_empty() || name.starts_with('\x1b') {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let mut scroll_name = strip_prefix_ignore_case(&name, "scroll ");
         if scroll_name.len() == name.len() {
@@ -118,13 +118,13 @@ impl Game {
                 .type_to_write(&mut self.rng, class, &scroll_name)
         else {
             self.there(&format!("is no such {type_word}!"));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         match object_type {
             SCR_BLANK_PAPER | SPE_BLANK_PAPER => {
                 self.you_cant("write that!");
                 self.print_message("It's obscene!");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             SPE_NOVEL => {
                 let fan_fiction = self.rng.below(3) == 0;
@@ -151,18 +151,18 @@ impl Game {
                 } else {
                     self.you("give up on the idea.");
                 }
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             SPE_BOOK_OF_THE_DEAD => {
                 self.print_message("No mere dungeon adventurer could write that.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             _ if by_description
                 && book
                 && !self.catalog.object_types.types[object_type.index()].name_known =>
             {
                 self.print_message("Unfortunately you don't have enough information to go on.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             _ => {}
         }
@@ -179,7 +179,7 @@ impl Game {
         if ink < base_cost / 2 {
             self.your("marker is too dry to write that!");
             self.delete_object(new_object, None);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let actual_cost = self.rng.range(base_cost / 2, base_cost / 2);
         let curse_value = self.objects.blessing_sign(pen) + self.objects.blessing_sign(paper);
@@ -195,7 +195,7 @@ impl Game {
                 self.use_up(paper);
             }
             self.delete_object(new_object, None);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.objects.get_mut(pen).special -= actual_cost as i8;
         let object_class = self.catalog.object_types.types[object_type.index()];
@@ -238,7 +238,7 @@ impl Game {
                     self.use_up(paper);
                 }
                 self.delete_object(new_object, None);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         let luck = self.luck();
@@ -246,7 +246,7 @@ impl Game {
             self.you("fail to write the scroll correctly and it disappears.");
             self.use_up(paper);
             self.delete_object(new_object, None);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.use_up(paper);
         if book {
@@ -280,7 +280,7 @@ impl Game {
             Some(&format!("Oops!  {name} out of your grasp!")),
             None,
         );
-        ECMD_TIME
+        CommandResult::TIME
     }
 }
 

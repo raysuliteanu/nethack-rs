@@ -252,11 +252,11 @@ impl Game {
 
     /// The `#attributes` command.
     /// C: insight.c:doattributes()
-    pub(super) fn attributes_command(&mut self) -> i32 {
+    pub(super) fn attributes_command(&mut self) -> crate::command::CommandResult {
         // Show more--as if final disclosure--for wizard and explore modes.
         let magic = self.options.wizard_mode || self.flags.explore;
         self.show_enlightenment(true, magic, LookedAt::Playing);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Shows what the hero is like: what they know anyway (`basic`), and with
@@ -2220,9 +2220,9 @@ impl Game {
 
     /// The `#conduct` command.
     /// C: insight.c:doconduct()
-    pub(super) fn conduct_command(&mut self) -> i32 {
+    pub(super) fn conduct_command(&mut self) -> crate::command::CommandResult {
         self.show_conduct(LookedAt::Playing);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Shows the challenges that the hero has kept to, and achievements.
@@ -2560,13 +2560,13 @@ impl Game {
 
     /// The `#vanquished` command.
     /// C: insight.c:dovanquished()
-    pub(super) fn vanquished_command(&mut self) -> i32 {
+    pub(super) fn vanquished_command(&mut self) -> crate::command::CommandResult {
         let sorts = std::mem::take(&mut self.options.instance_flags.menu_requested);
         if sorts {
             self.choose_creature_order(true);
         }
         self.list_vanquished(b'y', false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Lists the creatures that died, if the player wants to, asking
@@ -2696,10 +2696,10 @@ impl Game {
 
     /// The `#genocided` command.
     /// C: insight.c:dogenocided()
-    pub(super) fn genocided_command(&mut self) -> i32 {
+    pub(super) fn genocided_command(&mut self) -> crate::command::CommandResult {
         let sorts = self.options.instance_flags.menu_requested;
         self.list_wiped_out(if sorts { b'a' } else { b'y' }, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Lists the species that are no more, asking first if `ask`; `answer` is

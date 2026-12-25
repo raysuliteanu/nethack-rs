@@ -15,7 +15,7 @@ use crate::action::drop::Breaker;
 use crate::action::potion::thrown::PotionSource;
 use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_missiles::Volley;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, XDIR, YDIR};
+use crate::command::{CommandResult, XDIR, YDIR};
 use crate::display::{BACKTRACK, DISP_CHANGE, DISP_END, DISP_FLASH, DISP_TETHER};
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::{Death, Killer};
@@ -155,17 +155,17 @@ impl Game {
 
     /// The `t` command.
     /// C: dothrow.c:dothrow()
-    pub(crate) fn throw_command(&mut self) -> i32 {
+    pub(crate) fn throw_command(&mut self) -> CommandResult {
         // Since some characters shoot multiple missiles at one time, allow user
         // to specify a count prefix for 'f' or 't' to limit number of items
         // thrown (to avoid possibly hitting something behind target after
         // killing it, or perhaps to conserve ammo).
         let Some(limit) = self.may_throw() else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         match self.get_object("throw", throw_ok, true, true) {
             Some(Chosen::Object(object)) => self.throw_volley(object, limit),
-            _ => ECMD_CANCEL,
+            _ => CommandResult::CANCEL,
         }
     }
 
@@ -257,11 +257,11 @@ impl Game {
 
     /// The `f` command.
     /// C: dothrow.c:dofire()
-    pub(crate) fn fire_command(&mut self) -> i32 {
+    pub(crate) fn fire_command(&mut self) -> CommandResult {
         let Some(limit) = self.may_throw() else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
-        let mut result = ECMD_OK;
+        let mut result = CommandResult::OK;
         let mut skips_assistance = false;
         let wielded = self.hero_extras.worn.weapon;
         let mut object = self.hero_extras.worn.quiver;
@@ -303,7 +303,7 @@ impl Game {
                 // and retry.
                 self.context.queue_extended_command("swap");
                 self.context.queue_extended_command("fire");
-                return ECMD_OK; // Haven't taken any time yet.
+                return CommandResult::OK; // Haven't taken any time yet.
             } else {
                 self.you("have no ammunition readied.");
             }
@@ -315,7 +315,7 @@ impl Game {
             self.context.loop_state.repeating_command = false;
             // This gives its own feedback about populating the quiver slot.
             result = self.quiver_core("fire");
-            if result != ECMD_OK && result != ECMD_TIME {
+            if result != CommandResult::OK && result != CommandResult::TIME {
                 return result;
             }
             object = self.hero_extras.worn.quiver;
@@ -363,24 +363,28 @@ impl Game {
         }
         let thrown = match object {
             Some(object) => self.throw_volley(object, limit),
-            None => ECMD_CANCEL,
+            None => CommandResult::CANCEL,
         };
         // Fire can take time by filling quiver (if that causes something which
         // was wielded to be unwielded) even if the throw itself gets cancelled.
-        if result == ECMD_TIME { result } else { thrown }
+        if result == CommandResult::TIME {
+            result
+        } else {
+            thrown
+        }
     }
 
     /// Throws `object`, or some of the stack, at most `limit` unless that is 0.
     /// C: dothrow.c:throw_obj()
-    fn throw_volley(&mut self, object: ObjectId, limit: i32) -> i32 {
+    fn throw_volley(&mut self, object: ObjectId, limit: i32) -> CommandResult {
         let split = self.context.action.object_split.clone();
         let result = if self.get_direction(None) {
             match self.start_throwing(object, limit) {
-                Ok(()) => return ECMD_TIME,
+                Ok(()) => return CommandResult::TIME,
                 Err(result) => result,
             }
         } else {
-            ECMD_CANCEL // No direction specified, so cancel the throw.
+            CommandResult::CANCEL // No direction specified, so cancel the throw.
         };
         // Put a split-off part back.
         let id = self.objects.get(object).id;
@@ -396,7 +400,7 @@ impl Game {
     /// Throws `object` in the hero's direction, unless it must not be, when the
     /// command ends with a result and the stack stays whole.
     /// C: dothrow.c:throw_obj()
-    fn start_throwing(&mut self, object: ObjectId, limit: i32) -> Result<(), i32> {
+    fn start_throwing(&mut self, object: ObjectId, limit: i32) -> Result<(), CommandResult> {
         // Throwing gold is usually for getting rid of it when a leprechaun
         // approaches, or for bribing an oncoming angry monster. So throw the
         // whole object. If gold is in quiver, throw one coin at a time.
@@ -406,24 +410,24 @@ impl Game {
             return self.throw_gold(object);
         }
         if !self.can_let_go(object, "throw") {
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         let hammer = ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR;
         if hammer && self.hero_extras.worn.weapon != Some(object) {
             let name = self.object_name(object);
             let name = self.catalog.the_upper(&mut self.program, &name);
             self.print_message(&format!("{name} must be wielded before it can be thrown."));
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         if !self.can_throw_hammer(object)
             || (kind == BOULDER && !self.creature_type(Creature::Hero).throws_rocks())
         {
             self.print_message("It's too heavy.");
-            return Err(ECMD_TIME);
+            return Err(CommandResult::TIME);
         }
         if (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
             self.you("cannot throw an object at yourself.");
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         self.hero_wipe_engraving(2);
         if self.hero_extras.worn.gloves.is_none()
@@ -444,7 +448,7 @@ impl Game {
         }
         if self.welded(object) {
             self.weld_message(object);
-            return Err(ECMD_TIME);
+            return Err(CommandResult::TIME);
         }
         if kind == TOWEL && self.objects.get(object).special > 0 {
             self.dry_a_towel(object, -1, false);
@@ -1248,11 +1252,11 @@ impl Game {
 
     /// Throws coins: at a monster, which may take them, or on the floor.
     /// C: dothrow.c:throw_gold()
-    fn throw_gold(&mut self, gold: ObjectId) -> Result<(), i32> {
+    fn throw_gold(&mut self, gold: ObjectId) -> Result<(), CommandResult> {
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         if (dx, dy, dz) == (0, 0, 0) {
             self.you("cannot throw gold at yourself.");
-            return Err(ECMD_CANCEL);
+            return Err(CommandResult::CANCEL);
         }
         self.remove_from_inventory(gold);
         let hero = self.hero.position;

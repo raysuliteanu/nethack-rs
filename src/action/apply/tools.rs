@@ -27,7 +27,7 @@
 
 use super::{OBJ_COLORS, TrapSetting, grease_ok, is_gray_stone, jelly_ok, rub_ok, touchstone_ok};
 use crate::action::eat::{SICK_ALL, SICK_NONVOMITABLE};
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
@@ -46,10 +46,10 @@ use nethack_data::tables::ids::*;
 
 impl Game {
     /// C: apply.c:flip_through_book()
-    pub(super) fn flip_through_book(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn flip_through_book(&mut self, object: ObjectId) -> CommandResult {
         if self.underwater() {
             self.you("don't want to get the pages even more soggy, do you?");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let name = self.the_simple_object_name(object);
         self.you(&format!("flip through the pages of {name}."));
@@ -106,11 +106,11 @@ impl Game {
             };
             self.print_message(&format!("The{magical} ink in this spellbook is {fade}."));
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:flip_coin()
-    pub(super) fn flip_coin(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn flip_coin(&mut self, object: ObjectId) -> CommandResult {
         let name = an(&self.singular(object, Game::object_name));
         self.you(&format!("flip {name}."));
         let dexterity = i32::from(self.current_attribute(A_DEX));
@@ -149,12 +149,12 @@ impl Game {
             };
             self.print_message(&format!("It comes up {side}."));
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:use_cream_pie()
     /// C: mondata.c:can_blnd()
-    pub(super) fn use_cream_pie(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_cream_pie(&mut self, object: ObjectId) -> CommandResult {
         let was_blind = self.hero.blind();
         let was_creamed = self.hero.creamed != 0;
         let several = self.objects.get(object).quantity > 1;
@@ -192,13 +192,13 @@ impl Game {
         self.pay_for_alteration(object, crate::shop::goods::Alteration::Splatter);
         self.extract_object(object);
         self.destroy_object(object);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// C: apply.c:use_royal_jelly()
     /// C: invent.c:addinv_nomerge()
     /// C: timeout.c:kill_egg()
-    pub(super) fn use_royal_jelly(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_royal_jelly(&mut self, object: ObjectId) -> CommandResult {
         let split = self.objects.get(object).quantity > 1;
         let object = if split {
             self.split_object(object, 1)
@@ -218,7 +218,7 @@ impl Game {
                     let object = self.add_to_inventory(object);
                     self.objects.get_mut(object).no_merge = false;
                 }
-                return ECMD_CANCEL;
+                return CommandResult::CANCEL;
             }
         };
         let name = self.your_object_name(egg);
@@ -264,7 +264,7 @@ impl Game {
         }
         self.set_not_worn(Some(object));
         self.delete_object(object, None);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Makes monsters appear from bag `bag`, perhaps by `tipping` it: how many,
@@ -441,13 +441,13 @@ impl Game {
     }
 
     /// C: apply.c:use_grease()
-    pub(super) fn use_grease(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_grease(&mut self, object: ObjectId) -> CommandResult {
         let slips = |g: &mut Game| {
             let name = g.the_object_with_verb(object, Some("slip"));
             let what = g.fingers_or_gloves(false);
             g.print_message(&format!("{name} from your {what}."));
             g.drop_carried(object);
-            ECMD_TIME
+            CommandResult::TIME
         };
         if self.hero.glib() {
             return slips(self);
@@ -460,12 +460,12 @@ impl Game {
                 return slips(self);
             }
             let Some(chosen) = self.get_object("grease", grease_ok, false, true) else {
-                return ECMD_CANCEL;
+                return CommandResult::CANCEL;
             };
             if let Chosen::Object(o) = chosen
                 && self.refuse_inaccessible(o, "grease")
             {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.consume_object_charge(object);
             let old_slippery = self.hero.intrinsic_timeout_of(GLIB);
@@ -498,13 +498,13 @@ impl Game {
             self.print_message(&format!("{name} to be empty."));
         }
         self.update_inventory();
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Rubs something on stone `stone`.
     /// C: apply.c:use_stone()
     /// C macro: obj.h:is_flimsy()
-    pub(super) fn use_stone(&mut self, stone: ObjectId) -> i32 {
+    pub(super) fn use_stone(&mut self, stone: ObjectId) -> CommandResult {
         const SCRITCH: &str = "\"scritch, scritch\"";
         if !self.hero.blind() {
             self.observe_object(stone);
@@ -524,7 +524,7 @@ impl Game {
         let Some(Chosen::Object(object)) =
             self.get_object(&format!("rub on the {stones}"), ok, false, true)
         else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         let o = self.objects.get(object);
         let (object_type, class, quantity, object_known) = (o.kind, o.class, o.quantity, o.known);
@@ -532,7 +532,7 @@ impl Game {
             let name = self.object_name(object);
             let name = self.catalog.the(&mut self.program, &name);
             self.you_cant(&format!("rub {name} on itself."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if touchstone
             && cursed
@@ -553,14 +553,14 @@ impl Game {
                 self.print_message(&format!("A sharp crack shatters {one}{name}."));
             }
             self.use_up(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.blind() {
             self.print_message(SCRITCH);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         } else if self.hero.hallucination() {
             self.print_message("Oh wow, man: Fractals!");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let object_class = self.catalog.object_types.types[object_type.index()];
         let color = OBJ_COLORS[object_class.color as usize];
@@ -578,7 +578,7 @@ impl Game {
                 self.make_known(TOUCHSTONE);
                 self.make_known(object_type);
                 self.print_inventory_item("", object, 0);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             } else if object_class.material == GLASS {
                 (true, None)
             } else {
@@ -589,7 +589,7 @@ impl Game {
                 CLOTH => {
                     let name = self.the_object_with_verb(stone, Some("look"));
                     self.print_message(&format!("{name} a little more polished now."));
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 LIQUID => {
                     if object_known {
@@ -598,7 +598,7 @@ impl Game {
                     } else {
                         self.you("must think this is a wetstone, do you?");
                     }
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 WAX => (false, Some("waxy")),
                 WOOD => (false, Some("wooden")),
@@ -616,7 +616,7 @@ impl Game {
             (false, Some(color)) => self.you_see(&format!("{color} streaks on the {stones}.")),
             (false, None) => self.print_message(SCRITCH),
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:use_tinning_kit()
@@ -753,7 +753,7 @@ impl Game {
     }
 
     /// C: apply.c:use_stethoscope()
-    pub(super) fn use_stethoscope(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_stethoscope(&mut self, object: ObjectId) -> CommandResult {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let interferes =
             engulfer.filter(|&m| self.monsters.monster_type_of(&self.catalog, m).is_whirly());
@@ -765,25 +765,25 @@ impl Game {
         let interferes = interferes.filter(|_| self.rng.below(odds) == 0);
         if self.creature_type(Creature::Hero).has_no_hands() {
             self.you("have no hands!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.deaf() {
             self.you_cant("hear anything!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.freehand() {
             let hand = self.hero.body_part(&self.catalog, HAND);
             self.you(&format!("have no free {hand}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let mut result =
             if self.context.loop_state.hero_sequence == self.context.action.stethoscope_sequence {
-                ECMD_TIME
+                CommandResult::TIME
             } else {
-                ECMD_OK
+                CommandResult::OK
             };
         self.context.action.stethoscope_sequence = self.context.loop_state.hero_sequence;
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -840,7 +840,7 @@ impl Game {
         let (target_x, target_y) = (hero_x + self.hero.dx as i16, hero_y + self.hero.dy as i16);
         if !crate::dungeon::level::is_on_map(target_x, target_y) {
             self.you_hear("a faint typing noise.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if let Some(monster) = self.level.monster_at_position(target_x, target_y) {
             self.listen_to_monster(monster, target_x, target_y);
@@ -881,7 +881,7 @@ impl Game {
     /// Whether there is a corpse or statue to listen to at (`target_x`, `target_y`),
     /// which the hero does.
     /// C: apply.c:its_dead()
-    fn its_dead(&mut self, target_x: i16, target_y: i16, result: &mut i32) -> bool {
+    fn its_dead(&mut self, target_x: i16, target_y: i16, result: &mut CommandResult) -> bool {
         let pile = self.objects.next_here_chain(
             self.level.objects_at[crate::dungeon::level::cell_index(target_x, target_y)],
         );
@@ -924,7 +924,7 @@ impl Game {
                 "It's dead"
             };
             self.you_hear(&format!("a voice say, \"{who}, Jim.\""));
-            *result = ECMD_TIME;
+            *result = CommandResult::TIME;
         } else if is_corpse {
             let glyph = self.object_to_glyph(object);
             if self.hero.blind() && self.glyph_at(target_x, target_y) != glyph {
@@ -985,9 +985,9 @@ impl Game {
     }
 
     /// C: apply.c:use_mirror()
-    pub(super) fn use_mirror(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_mirror(&mut self, object: ObjectId) -> CommandResult {
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let hero_sees_it =
             !self.hero.blind() && (!self.hero.invisible() || self.hero.see_invisible());
@@ -999,7 +999,7 @@ impl Game {
             } else {
                 self.print_message_the(&format!("{mirror} fogs up and doesn't reflect!"));
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
@@ -1064,7 +1064,7 @@ impl Game {
         } else {
             self.mirror_faces_monster(object, &mirror);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// A floating eye hero gazes at itself.
@@ -1089,17 +1089,17 @@ impl Game {
     }
 
     /// C: apply.c:use_camera()
-    pub(super) fn use_camera(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_camera(&mut self, object: ObjectId) -> CommandResult {
         if self.underwater() {
             self.print_message("Using your camera underwater would void the warranty.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if self.objects.get(object).special <= 0 {
             self.print_message("Nothing happens.");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.consume_object_charge(object);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -1129,7 +1129,7 @@ impl Game {
         } else {
             self.camera_flashes(object);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:use_bell()
@@ -1201,13 +1201,13 @@ impl Game {
 
     /// The `#rub` command.
     /// C: apply.c:dorub()
-    pub(crate) fn rub_command(&mut self) -> i32 {
+    pub(crate) fn rub_command(&mut self) -> CommandResult {
         if self.creature_type(Creature::Hero).has_no_hands() {
             self.you("aren't able to rub anything without hands.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(Chosen::Object(object)) = self.get_object("rub", rub_ok, false, false) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         let o = self.objects.get(object);
         let (object_type, special) = (o.kind, o.special);
@@ -1218,16 +1218,16 @@ impl Game {
                 return self.use_royal_jelly(object);
             }
             self.print_message("Sorry, I don't know how to use that.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if Some(object) != self.hero_extras.worn.weapon {
             if !self.wield_tool(object, "rub") {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             let letter = self.objects.get(object).inventory_letter as u8;
             self.context.queue_extended_command("rub");
             self.context.queue_key(letter);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if object_type == MAGIC_LAMP {
             if special > 0 && self.rng.below(3) == 0 {
@@ -1259,7 +1259,7 @@ impl Game {
         } else {
             self.print_message("Nothing happens.");
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Cures some of the hero's timed troubles with horn `object`, or causes
@@ -1364,25 +1364,25 @@ impl Game {
     }
 
     /// C: apply.c:use_figurine()
-    pub(super) fn use_figurine(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_figurine(&mut self, object: ObjectId) -> CommandResult {
         if self.hero.swallowed {
             let hero = self.hero.position;
             if let Some(msg) = self.figurine_obstacle(object, hero.x, hero.y) {
                 self.you(msg);
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         if !self.get_direction(None) {
             self.context.action.hero_moved = false;
             self.context.multi_turn = 0;
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let (x, y) = (hero_x + dx, hero_y + dy);
         if let Some(msg) = self.figurine_obstacle(object, x, y) {
             self.you(msg);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let hero_level = self.hero.level;
         let afloat = self.topology.is_named(hero_level, "air")
@@ -1405,7 +1405,7 @@ impl Game {
         if self.hero.blind() {
             self.map_invisible(x, y);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Why figurine `object` cannot go at (`x`, `y`).
@@ -1642,24 +1642,24 @@ impl Game {
     }
 
     /// C: apply.c:use_towel()
-    pub(super) fn use_towel(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_towel(&mut self, object: ObjectId) -> CommandResult {
         let face = self.hero.body_part(&self.catalog, FACE);
         let hands = plural(self.hero.body_part(&self.catalog, HAND));
         if !self.freehand() {
             let hand = self.hero.body_part(&self.catalog, HAND);
             self.you(&format!("have no free {hand}!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if Some(object) == self.hero_extras.worn.blindfold {
             self.you("cannot use it while you're wearing it!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let dry = |g: &mut Game| {
             if g.objects.get(object).special > 0 {
                 let feedback = Some(object) == g.hero_extras.worn.weapon;
                 g.dry_a_towel(object, -1, feedback);
             }
-            ECMD_TIME
+            CommandResult::TIME
         };
         if self.objects.get(object).cursed {
             match self.rng.below(3) {
@@ -1734,7 +1734,7 @@ impl Game {
             return dry(self);
         }
         self.your(&format!("{face} and {hands} are already clean."));
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The hero's face is clean, and they can see.
@@ -1748,7 +1748,7 @@ impl Game {
 
     /// The `#wipe` command.
     /// C: do.c:dowipe()
-    pub(crate) fn wipe_command(&mut self) -> i32 {
+    pub(crate) fn wipe_command(&mut self) -> CommandResult {
         let face = self.hero.body_part(&self.catalog, FACE);
         if self.hero.creamed != 0 {
             let text = format!("wiping off your {face}");
@@ -1757,7 +1757,7 @@ impl Game {
         } else {
             self.your(&format!("{face} is already clean."));
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero goes on wiping their face: 0 when done.

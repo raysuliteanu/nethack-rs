@@ -11,7 +11,7 @@
 //!
 //! C: eat.c
 
-use crate::command::ECMD_TIME;
+use crate::command::CommandResult;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
@@ -80,7 +80,7 @@ impl Game {
     /// The hero eats `object`, which takes one move: coping with partly eaten
     /// plate mail would be ridiculous.
     /// C: eat.c:doeat_nonfood()
-    pub(super) fn eat_non_food(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn eat_non_food(&mut self, object: ObjectId) -> CommandResult {
         let o = self.objects.get(object);
         let (class, kind, quantity) = (o.class, o.kind, o.quantity);
         let (id, cursed, poisoned) = (o.id, o.cursed, o.poisoned());
@@ -157,7 +157,7 @@ impl Game {
             self.print_message(&format!("{this}{name} is delicious!"));
         }
         self.digest_non_food(object);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// What eating `object` gives, and does.

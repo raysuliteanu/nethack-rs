@@ -10,8 +10,8 @@
 //! Hunger and eating (`eat.c`).
 //! C: eat.c
 
+use crate::command::CommandResult;
 use crate::command::chronicle::LOG_CONDUCT;
-use crate::command::{ECMD_OK, ECMD_TIME};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::{AfterMove, OccupationAction};
@@ -885,16 +885,16 @@ impl Game {
 
     /// The `e` command.
     /// C: eat.c:doeat()
-    pub(crate) fn eat_command(&mut self) -> i32 {
+    pub(crate) fn eat_command(&mut self) -> CommandResult {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.print_message("If you can't breathe air, how can you consume solids?");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.eats_iron_bars = false;
         let food = self.floor_food("eat");
         let eats_bars = std::mem::take(&mut self.context.loop_state.eats_iron_bars);
         if (food.is_none() && !eats_bars) || self.check_capacity(None) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(object) = food else {
             let hero = self.hero.position;
@@ -903,7 +903,7 @@ impl Game {
             {
                 self.you("pause to swallow.");
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         if self.hero.senses_edibility
             && let Some(eat) = self.edibility_prompts(object)
@@ -911,12 +911,12 @@ impl Game {
             self.your("nose stops tingling and your sense of smell returns to normal.");
             self.hero.senses_edibility = false;
             if !eat {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         if !self.is_edible(object) {
             self.you("cannot eat that!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self
             .objects
@@ -925,17 +925,17 @@ impl Game {
             .intersects(W_ARMOR | W_TOOL | W_AMUL | W_SADDLE)
         {
             self.you_cant("eat something you're wearing.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.may_eat_artifact(object) {
-            return ECMD_TIME; // Got blasted so use a turn.
+            return CommandResult::TIME; // Got blasted so use a turn.
         }
         if self.objects.is_metallic(&self.catalog, object)
             && self.hero.current_species == PM_RUST_MONSTER
             && self.objects.get(object).erosion_proof
         {
             self.spit_out_rustproof_object(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.objects.get(object).class != FOOD_CLASS {
             return self.eat_non_food(object);
@@ -964,11 +964,11 @@ impl Game {
             if let Some(o) = object {
                 self.start_eating(o, false);
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.objects.get(object).kind == TIN {
             self.start_tin(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let logged = self.hero.first_breach(|c| &mut c.food);
         if logged {
@@ -978,7 +978,7 @@ impl Game {
         let already_partly_eaten = self.objects.get(object).nutrition_left != 0;
         let Some(object) = self.touch_food(object) else {
             self.do_reset_eat();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         self.context.action.meal.piece = Some(object);
         self.context.action.meal.piece_id = self.objects.get(object).id;
@@ -989,14 +989,14 @@ impl Game {
             match self.eat_corpse(object) {
                 2 => {
                     self.context.clear_victual();
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 0 => {}
                 _ => dont_start = true,
             }
         } else if !self.start_on_food(object, already_partly_eaten, logged, &mut dont_start) {
             self.do_reset_eat();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let object = self.context.action.meal.piece.unwrap_or(object);
         let base_nutrition = self.objects.object_nutrition(&self.catalog, object) as i32;
@@ -1023,7 +1023,7 @@ impl Game {
         } else {
             self.start_eating(object, already_partly_eaten);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Starts on food `object`, not a corpse: false to stop.

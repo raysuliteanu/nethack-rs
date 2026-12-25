@@ -11,7 +11,7 @@
 //!
 //! C: polyself.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT};
 use crate::end_of_game::{Death, Killer};
@@ -31,7 +31,7 @@ const SHOP_WEB_COST: i64 = 30;
 impl Game {
     /// The `#monster` command: the hero uses a special ability of their form.
     /// C: cmd.c:domonability()
-    pub(crate) fn monster_ability_command(&mut self) -> i32 {
+    pub(crate) fn monster_ability_command(&mut self) -> CommandResult {
         let you = self.creature_type(Creature::Hero);
         let mut might_hide = you.is_hider() || you.hides_under();
         let mut might_spin = you.webmaker();
@@ -39,7 +39,7 @@ impl Game {
             match self.ask_yes_no("Hide [h] or spin a web [s]?", "hsq", b'q', true) {
                 b'h' => might_spin = false,
                 b's' => might_hide = false,
-                _ => return ECMD_OK,
+                _ => return CommandResult::OK,
             }
         }
         if you.can_breathe() {
@@ -62,7 +62,7 @@ impl Game {
             self.multiply_as_gremlin();
         } else if you.is_unicorn() {
             self.use_unicorn_horn(None);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         } else if you.sound == MS_SHRIEK {
             self.you("shriek.");
             if self.hero.buried {
@@ -78,13 +78,13 @@ impl Game {
                 .can_breathe()
         }) {
             self.pet_attacks_from_afar(steed, true);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         } else if self.hero.is_polymorphed() {
             self.print_message("Any special ability you may have is purely reflexive.");
         } else {
             self.you("don't have a special ability in your normal form!");
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     fn multiply_as_gremlin(&mut self) {
@@ -101,19 +101,19 @@ impl Game {
     }
 
     /// C: polyself.c:dobreathe()
-    fn breathe_as_monster(&mut self) -> i32 {
+    fn breathe_as_monster(&mut self) -> CommandResult {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.you_cant("breathe.  Sorry.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.energy < 15 {
             self.you("don't have enough energy to breathe!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.hero.energy -= 15;
         self.display.state.update_status = true;
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let you = self.creature_type(Creature::Hero);
         let breath = *you
@@ -125,13 +125,13 @@ impl Game {
             let ray = crate::combat::rays::ray_of_damage(breath.damage_type);
             self.hero_buzz(20 + ray, breath.dice_count.into());
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: polyself.c:dospit()
-    fn spit_as_monster(&mut self) -> i32 {
+    fn spit_as_monster(&mut self) -> CommandResult {
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let you = self.creature_type(Creature::Hero);
         let spit = you
@@ -142,14 +142,14 @@ impl Game {
         let venom = self.make_object(kind, true, false);
         self.objects.get_mut(venom).special = 1; // To indicate it's yours.
         self.throw_new_object(venom);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: polyself.c:doremove()
-    fn remove_chain_as_nymph(&mut self) -> i32 {
+    fn remove_chain_as_nymph(&mut self) -> CommandResult {
         if self.hero_extras.worn.ball.is_some() {
             self.unpunish();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
             let surface = self.surface(self.hero.position.x, self.hero.position.y);
@@ -159,11 +159,11 @@ impl Game {
         } else {
             self.you("are not chained to anything!");
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// C: polyself.c:dospinweb()
-    fn spin_web(&mut self) -> i32 {
+    fn spin_web(&mut self) -> CommandResult {
         let here = self.hero.position;
         let Coord { x, y } = here;
         let terrain = self.level.terrain_at(x, y);
@@ -174,15 +174,15 @@ impl Game {
         if self.hero.levitation() || unsuitable {
             let what = if unsuitable { "solid" } else { "the" };
             self.you(&format!("must be on {what} ground to spin a web."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             self.spin_web_inside(engulfer);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.trap_turns != 0 {
             self.you("cannot spin webs while stuck in a trap.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.exercise(A_DEX, true);
         if let Some(trap) = self.level.trap_at(here) {
@@ -196,7 +196,7 @@ impl Game {
                 "ladder"
             };
             self.your(&format!("web fails to impede access to the {what}."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if let Some(web) = self.make_trap(here, WEB) {
             self.you("spin a web.");
@@ -206,7 +206,7 @@ impl Game {
                 self.add_damage(x, y, SHOP_WEB_COST);
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero releases web fluid inside `engulfer`.
@@ -237,7 +237,7 @@ impl Game {
 
     /// The hero spins a web over `trap`.
     /// C: polyself.c:dospinweb()
-    fn spin_web_over(&mut self, trap: usize) -> i32 {
+    fn spin_web_over(&mut self, trap: usize) -> CommandResult {
         let Coord { x, y } = self.hero.position;
         let kind = i32::from(self.level.traps[trap].kind);
         match kind {
@@ -252,11 +252,11 @@ impl Game {
             }
             TELEP_TRAP | LEVEL_TELEP | MAGIC_PORTAL | VIBRATING_SQUARE => {
                 self.your("webbing vanishes!");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             WEB => {
                 self.you("make the web thicker.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             HOLE | TRAPDOOR => {
                 let what = if kind == TRAPDOOR {
@@ -274,18 +274,18 @@ impl Game {
             _ => {
                 self.you("have triggered a trap!");
                 self.trigger_trap(trap, 0);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         self.update_location(x, y);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: polyself.c:dosummon()
-    fn summon_as_were(&mut self) -> i32 {
+    fn summon_as_were(&mut self) -> CommandResult {
         if self.hero.energy < 10 {
             self.you("lack the energy to send forth a call for help!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.hero.energy -= 10;
         self.display.state.update_status = true;
@@ -294,29 +294,29 @@ impl Game {
         if self.summon_for_were(self.hero.current_species, true).0 == 0 {
             self.print_message("But none arrive.");
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: polyself.c:dogaze()
-    fn gaze_as_monster(&mut self) -> i32 {
+    fn gaze_as_monster(&mut self) -> CommandResult {
         let you = self.creature_type(Creature::Hero);
         let damage_type = you
             .attack_for_damage_type(AT_GAZE, None)
             .map_or(DamageType(0), |a| a.damage_type);
         if damage_type != AD_CONF && damage_type != AD_FIRE {
             self.impossible(&format!("gaze attack {}?", damage_type.0));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.blind() {
             self.you_cant("see anything to gaze at.");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if self.hero.hallucination() {
             self.you_cant("gaze at anything you can see.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.energy < 15 {
             self.you("lack the energy to use your special gaze!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.hero.energy -= 15;
         self.display.state.update_status = true;
@@ -365,14 +365,14 @@ impl Game {
                     continue;
                 }
                 if !self.gaze_at(monster, damage_type) {
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
             }
         }
         if looked == 0 {
             self.you("gaze at no place in particular.");
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero's gaze does its `damage_type` to `monster`, which may gaze
@@ -464,7 +464,7 @@ impl Game {
     }
 
     /// C: polyself.c:dohide()
-    fn hide_as_monster(&mut self) -> i32 {
+    fn hide_as_monster(&mut self) -> CommandResult {
         let you = self.creature_type(Creature::Hero);
         let Coord { x, y } = self.hero.position;
         let is_mimic = you.symbol == S_MIMIC;
@@ -497,7 +497,7 @@ impl Game {
             if hidden {
                 self.stop_hiding();
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // The hero who fails to hide comes out, but C does not redraw them.
         if you.symbol == S_EEL && !self.is_pool(x, y) {
@@ -510,7 +510,7 @@ impl Game {
                 self.there(&format!("is no {water} to hide in here."));
             }
             self.hero.undetected = false;
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if you.hides_under()
             && let Some(result) = self.cannot_hide_under_pile()
@@ -522,7 +522,7 @@ impl Game {
         if on_ceiling && !self.topology.has_ceiling(self.hero.level) {
             self.there("is nowhere to hide above you.");
             self.hero.undetected = false;
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if you.is_hider()
             && !self.flying()
@@ -531,12 +531,12 @@ impl Game {
         {
             self.there("is nowhere to hide beneath you.");
             self.hero.undetected = false;
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if hidden {
             let how = self.hiding_description();
             self.you(&format!("are already {how}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if is_mimic {
             // Should bring up a dialog "what would you like to imitate?".
@@ -548,17 +548,17 @@ impl Game {
         self.update_location(x, y);
         let how = self.hiding_description();
         self.you(&format!("are now {how}."));
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The result of trying to hide under what is here, if that can't be done.
     /// C: polyself.c:dohide()
-    fn cannot_hide_under_pile(&mut self) -> Option<i32> {
+    fn cannot_hide_under_pile(&mut self) -> Option<CommandResult> {
         let Coord { x, y } = self.hero.position;
         let top = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
         let Some(top) = top else {
             self.there("is nothing to hide under here.");
-            return Some(ECMD_OK);
+            return Some(CommandResult::OK);
         };
         let pile = self.objects.next_here_chain(Some(top));
         let mut count = 0;
@@ -584,11 +584,11 @@ impl Game {
         self.print_message(&format!("Hiding under {name} is a fatal mistake..."));
         self.petrify_hero(&format!("hiding under {name}"));
         // Only reach here if life-saved.
-        Some(ECMD_TIME)
+        Some(CommandResult::TIME)
     }
 
     /// C: polyself.c:dopoly()
-    fn change_shape_as_vampire(&mut self) -> i32 {
+    fn change_shape_as_vampire(&mut self) -> CommandResult {
         let before = self.hero.current_species;
         self.polymorph_hero(crate::hero::polymorph::PolymorphOptions {
             monster: true,
@@ -600,14 +600,14 @@ impl Game {
             self.you(&format!("transform into {}.", an(name)));
             self.update_location(self.hero.position.x, self.hero.position.y);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: polyself.c:domindblast()
-    fn blast_minds(&mut self) -> i32 {
+    fn blast_minds(&mut self) -> CommandResult {
         if self.hero.energy < 10 {
             self.you("concentrate but lack the energy to maintain doing so.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.hero.energy -= 10;
         self.display.state.update_status = true;
@@ -644,6 +644,6 @@ impl Game {
                 }
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 }

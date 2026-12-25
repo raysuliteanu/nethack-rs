@@ -187,9 +187,9 @@ impl Game {
 
     /// The `^R` command.
     /// C: display.c:doredraw()
-    pub(crate) fn redraw_command(&mut self) -> i32 {
+    pub(crate) fn redraw_command(&mut self) -> crate::command::CommandResult {
         self.redraw_screen();
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Redraws the whole map from memory, then what the hero now sees.

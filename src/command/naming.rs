@@ -14,7 +14,7 @@
 //! C: do_name.c
 
 use crate::action::engrave::wipeout_text;
-use crate::command::{ECMD_OK, QueuedCommand};
+use crate::command::{CommandResult, QueuedCommand};
 use crate::game::{Catalog, Game, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{
@@ -341,7 +341,7 @@ impl Game {
 
     /// The `C` command: names a monster, an object or a type of object.
     /// C: do_name.c:docallcmd()
-    pub(crate) fn call_command(&mut self) -> i32 {
+    pub(crate) fn call_command(&mut self) -> CommandResult {
         let ch = match self.context.pop_queued_command() {
             Some(QueuedCommand::Key(key)) => key,
             Some(_) => {
@@ -377,7 +377,7 @@ impl Game {
             }
             _ => {}
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Asks what the `C` command is to name, as a key in "miofda".

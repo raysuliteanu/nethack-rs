@@ -405,20 +405,20 @@ impl Game {
 
     /// The `#overview` command.
     /// C: dungeon.c:dooverview()
-    pub(crate) fn overview_command(&mut self) -> i32 {
+    pub(crate) fn overview_command(&mut self) -> crate::command::CommandResult {
         let picks = std::mem::take(&mut self.options.instance_flags.menu_requested);
         self.list_seen_levels(None, picks);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#annotate` command.
     /// C: dungeon.c:donamelevel()
-    pub(crate) fn annotate_command(&mut self) -> i32 {
+    pub(crate) fn annotate_command(&mut self) -> crate::command::CommandResult {
         if self.options.instance_flags.menu_requested {
             return self.overview_command();
         }
         self.ask_for_annotation(self.hero.level);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Asks what to call `level`.

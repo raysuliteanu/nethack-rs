@@ -12,7 +12,7 @@
 //! menus of objects that other commands share.
 //! C: pickup.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::flags::Flags;
 use crate::game::Catalog;
@@ -140,20 +140,20 @@ fn load_prefix(load: i32) -> Option<&'static str> {
 impl Game {
     /// The `,` command.
     /// C: hack.c:dopickup()
-    pub(crate) fn pickup_command(&mut self) -> i32 {
+    pub(crate) fn pickup_command(&mut self) -> CommandResult {
         let count = self.context.command_count;
         self.context.multi_turn = 0;
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if !self.engulfer_has_things(engulfer) {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         } else if !self.pickup_checks() {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.pickup(-count) != 0 {
-            ECMD_TIME
+            CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 
@@ -161,7 +161,7 @@ impl Game {
     /// C: options.c:dotogglepickup()
     /// C: options.c:oc_to_str()
     /// C: options.c:count_apes()
-    pub(crate) fn toggle_autopickup_command(&mut self) -> i32 {
+    pub(crate) fn toggle_autopickup_command(&mut self) -> CommandResult {
         self.flags.autopickup = !self.flags.autopickup;
         if self.flags.autopickup {
             let types: String = self
@@ -182,7 +182,7 @@ impl Game {
         } else {
             self.print_message("Autopickup: OFF.");
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Whether the hero can pick things up inside monster `engulfer`, saying

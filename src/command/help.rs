@@ -15,8 +15,8 @@
 //! C: options.c
 
 use crate::command::{
-    CMD_M_PREFIX, CMD_NOT_AVAILABLE, ECMD_OK, ESC, GENERALCMD, INTERNALCMD, MOVE_CMDS, MOVEMENTCMD,
-    MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
+    CMD_M_PREFIX, CMD_NOT_AVAILABLE, CommandResult, ESC, GENERALCMD, INTERNALCMD, MOVE_CMDS,
+    MOVEMENTCMD, MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
 };
 use crate::display::NO_GLYPH;
 use crate::flags::Flags;
@@ -148,7 +148,7 @@ impl Game {
     /// C: pager.c:dispfile_license()
     /// C: pager.c:dispfile_debughelp()
     /// C: pager.c:dispfile_usagehelp()
-    pub(super) fn help_command(&mut self) -> i32 {
+    pub(super) fn help_command(&mut self) -> CommandResult {
         let window = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut topics = Vec::new();
@@ -168,7 +168,7 @@ impl Game {
         let picks = self.select_menu(window, PICK_ONE);
         self.destroy_window(window);
         let Some(pick) = picks.and_then(|p| p.first().copied()) else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         match topics[pick.line] {
             HelpTopic::Version => {
@@ -194,14 +194,14 @@ impl Game {
             }
             HelpTopic::Contact => self.show_contact(),
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#history` command.
     /// C: pager.c:dohistory()
-    pub(super) fn history_command(&mut self) -> i32 {
+    pub(super) fn history_command(&mut self) -> CommandResult {
         self.show_file("history");
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Whom to ask for support: first the local one, if the system configuration
@@ -329,7 +329,7 @@ impl Game {
 
     /// The `#whatdoes` command: what a key does.
     /// C: pager.c:dowhatdoes()
-    pub(super) fn what_does_command(&mut self) -> i32 {
+    pub(super) fn what_does_command(&mut self) -> CommandResult {
         if !self.context.loop_state.explained_key_help {
             self.print_message("Ask about '&' or '?' to get more info.");
             self.context.loop_state.explained_key_help = true;
@@ -340,7 +340,7 @@ impl Game {
                 "No such command '{}', char code {key} (0{key:03o} or 0x{key:02x}).",
                 visible_control(key)
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         if key == b'&' || key == b'?' {
             self.explain_keys();
@@ -354,7 +354,7 @@ impl Game {
                 self.print_message(&format!("{key}{second}"));
             }
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Shows the file that explains how keys are written.
@@ -464,7 +464,7 @@ impl Game {
     /// C: cmd.c:doextlist()
     /// C: cmd.c:doc_extcmd_flagstr()
     /// C: cmd.c:accept_menu_prefix()
-    pub(super) fn extended_command_list(&mut self) -> i32 {
+    pub(super) fn extended_command_list(&mut self) -> CommandResult {
         /// What a line of the menu does.
         #[derive(Clone, Copy)]
         enum Choice {
@@ -619,7 +619,7 @@ impl Game {
             }
         }
         self.destroy_window(window);
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

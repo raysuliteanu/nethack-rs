@@ -12,7 +12,7 @@
 //! C: do.c
 
 use super::display_positions;
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::D_ISOPEN;
 use crate::dungeon::level::Terrain;
 use crate::game::Game;
@@ -42,7 +42,7 @@ impl Game {
     /// Jumps: by magic of skill level `magic`, unless it is 0.
     /// C: apply.c:jump()
     /// C: apply.c:dojump()
-    pub(crate) fn jump(&mut self, magic: i32) -> i32 {
+    pub(crate) fn jump(&mut self, magic: i32) -> CommandResult {
         let jumping = self.hero.has_property(JUMPING);
         let physical = magic == 0;
         if physical
@@ -59,26 +59,26 @@ impl Game {
         let t = self.creature_type(Creature::Hero);
         if physical && (t.has_no_limbs() || t.slithy()) {
             self.you_cant("jump; you have no legs!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if physical && !jumping {
             self.you_cant("jump very far.");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if self.hero.swallowed {
             if !physical {
                 self.you("bounce around a little.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.print_message("You've got to be kidding!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if self.hero.underwater {
             if !physical {
                 self.you("swish around a little.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.print_message("This calls for swimming, not jumping!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if physical && self.steed_is_stuck(false) {
-            return ECMD_OK; // The steed cannot jump.
+            return CommandResult::OK; // The steed cannot jump.
         } else if let Some(holder) = self.hero.stuck_to {
             let m = self.monsters.get(holder);
             let lets_go = m.tameness != 0 && !self.hero.conflict() && !m.confused;
@@ -86,59 +86,59 @@ impl Game {
                 self.hero.set_stuck_to(&mut self.display, None);
                 let name = self.monster_name(holder);
                 self.you(&format!("pull free from {name}."));
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             let name = self.monster_name(holder);
             if !physical {
                 self.you(&format!("writhe a little in the grasp of {name}!"));
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.you(&format!("cannot escape from {name}!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if self.hero.levitation()
             || self.topology.is_named(hero_level, "air")
             || self.topology.is_named(hero_level, "water")
         {
             if !physical {
                 self.you("flail around a little.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.you("don't have enough traction to jump.");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if physical && self.near_capacity() > 0 {
             self.you("are carrying too much to jump!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if physical && (self.hero.nutrition <= 100 || self.current_attribute(A_STR) < 6) {
             self.you("lack the strength to jump!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if physical && self.hero.has_property(WOUNDED_LEGS) {
             self.legs_in_no_shape("jumping", true);
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if let Some(steed) = self.hero.steed.filter(|_| self.hero.trap_turns != 0) {
             let name = self.monster_name_upper(steed);
             self.print_message(&format!("{name} is stuck in a trap."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.print_message("Where do you want to jump?");
         let mut spot = self.hero.position;
         self.context.loop_state.jumping_is_magic = magic;
         self.set_position_highlight(Some(display_jump_positions), Some(is_valid_jump_position));
         if self.get_position(&mut spot, true, Some("the desired position")) < 0 {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if let Some(msg) = self.jump_obstacle(spot, magic) {
             self.print_message(msg);
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         if let Some(steed) = self.hero.steed.filter(|_| self.hero.is_at(spot.x, spot.y)) {
             let name = self.monster_name_your_upper(steed);
             self.print_message(&format!("{name} isn't capable of jumping in place."));
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         let was_trapped = self.hero.trap_turns != 0;
         if was_trapped {
             if !self.jump_out_of_trap() {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             if self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
                 spot = self.hero.position;
@@ -150,7 +150,7 @@ impl Game {
             if was_trapped {
                 let hunger = self.rng.roll(10);
                 self.more_hungry(hunger);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             // Jumping in place on a trap will trigger it.
             if let Some(trap) = self.level.trap_at(spot) {
@@ -161,14 +161,14 @@ impl Game {
                     crate::monster::trap_effects::FORCETRAP
                         | crate::monster::trap_effects::TOOKPLUNGE,
                 );
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.you(if self.hero.hallucination() {
                 "hop up and down a bit."
             } else {
                 "decide not to jump after all."
             });
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let source = self.hero.position;
         let mut range = i32::from((spot.x - source.x).abs().max((spot.y - source.y).abs()));
@@ -183,7 +183,7 @@ impl Game {
         self.context.loop_state.can_move_message = Some(String::new());
         let n = self.rng.roll(25);
         self.more_hungry(n);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero jumps out of the trap they are in; false if it holds.

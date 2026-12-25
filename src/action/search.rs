@@ -13,7 +13,7 @@
 //! C: detect.c
 //! C: do.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::game::{Game, Hero, MonsterId};
@@ -207,7 +207,7 @@ impl Game {
 
     /// The `s` command.
     /// C: detect.c:dosearch()
-    pub(crate) fn search_command(&mut self) -> i32 {
+    pub(crate) fn search_command(&mut self) -> CommandResult {
         let mut flag = self.context.loop_state.already_found_count;
         let prevented = self.command_safety_prevention(
             "Searching",
@@ -217,12 +217,12 @@ impl Game {
         );
         self.context.loop_state.already_found_count = flag;
         if prevented {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.search(false) != 0 {
-            ECMD_TIME
+            CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 
@@ -322,7 +322,7 @@ impl Game {
 
     /// The `.` command: rest a move.
     /// C: do.c:donull()
-    pub(crate) fn wait_command(&mut self) -> i32 {
+    pub(crate) fn wait_command(&mut self) -> CommandResult {
         let mut flag = self.context.loop_state.did_nothing_count;
         let prevented = self.command_safety_prevention(
             "Waiting",
@@ -332,9 +332,9 @@ impl Game {
         );
         self.context.loop_state.did_nothing_count = flag;
         if prevented {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 }
 

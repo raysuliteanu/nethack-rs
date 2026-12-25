@@ -19,7 +19,7 @@
 //! C: invent.c
 //! C: hack.c
 
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK};
+use crate::command::CommandResult;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::ROWNO;
@@ -123,7 +123,7 @@ fn adjust_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// The `#perminv` command.
     /// C: invent.c:doperminv()
-    pub(crate) fn permanent_inventory_command(&mut self) -> i32 {
+    pub(crate) fn permanent_inventory_command(&mut self) -> CommandResult {
         let (capabilities, _) = self.window.capabilities();
         if capabilities & crate::options::capabilities::PERMANENT_INVENTORY == 0 {
             let name = self.window.name();
@@ -139,7 +139,7 @@ impl Game {
         } else {
             self.window.update_inventory();
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// What `object` sorts by: class, subclass and discovery state.
@@ -889,7 +889,7 @@ impl Game {
         lets: &[u8],
         in_use: bool,
         label: Option<&'static str>,
-    ) -> i32 {
+    ) -> CommandResult {
         let menu_mode = lets.len() != 1 || self.options.instance_flags.menu_requested;
         let saved_force_menu = std::mem::take(&mut self.options.instance_flags.force_invmenu);
         let saved_sort_order = self.flags.sortloot;
@@ -907,24 +907,24 @@ impl Game {
                 return self.item_actions(object);
             }
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `i` command.
     /// C: invent.c:ddoinv()
-    pub(crate) fn inventory_command(&mut self) -> i32 {
+    pub(crate) fn inventory_command(&mut self) -> CommandResult {
         self.display_inventory_with_action(&[], false, None)
     }
 
     /// The `"` command: the hero's amulet.
     /// C: invent.c:dopramulet()
-    pub(crate) fn print_amulet_command(&mut self) -> i32 {
+    pub(crate) fn print_amulet_command(&mut self) -> CommandResult {
         let lets = self
             .objects
             .inventory_letters(&[self.hero_extras.worn.amulet]);
         if lets.is_empty() {
             self.you("are not wearing an amulet.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.display_inventory_with_action(&lets, true, Some("Amulet"))
     }
@@ -932,7 +932,7 @@ impl Game {
     /// The `[` command: the hero's armor.
     /// C: invent.c:doprarm()
     /// C: invent.c:noarmor()
-    pub(crate) fn print_armor_command(&mut self) -> i32 {
+    pub(crate) fn print_armor_command(&mut self) -> CommandResult {
         let w = &self.hero_extras.worn;
         let lets = self.objects.inventory_letters(&[
             w.body_armor,
@@ -946,7 +946,7 @@ impl Game {
         if lets.is_empty() {
             let Some(skin) = self.hero_extras.worn.skin else {
                 self.you("are not wearing any armor.");
-                return ECMD_OK;
+                return CommandResult::OK;
             };
             // "Set of <color> dragon scales" is "<color> scales", and "<color>
             // dragon scale mail" is "<color> scale mail".
@@ -956,14 +956,14 @@ impl Game {
             self.you(&format!(
                 "are not wearing armor but have {name} embedded in your skin."
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.display_inventory_with_action(&lets, true, None)
     }
 
     /// The `$` command: the hero's gold.
     /// C: invent.c:doprgold()
-    pub(crate) fn print_gold_command(&mut self) -> i32 {
+    pub(crate) fn print_gold_command(&mut self) -> CommandResult {
         let hero_money = self.hero_extras.money_count(&self.objects);
         let hidden_money = self.hero_extras.hidden_gold(&self.objects, false);
         if self.flags.verbose {
@@ -997,12 +997,12 @@ impl Game {
         if hero_money != 0 && self.options.instance_flags.menu_requested {
             self.display_inventory_with_action(b"$", false, None);
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `=` command: the hero's rings.
     /// C: invent.c:doprring()
-    pub(crate) fn print_rings_command(&mut self) -> i32 {
+    pub(crate) fn print_rings_command(&mut self) -> CommandResult {
         let rings = [
             self.hero_extras.worn.right_ring,
             self.hero_extras.worn.left_ring,
@@ -1010,7 +1010,7 @@ impl Game {
         let lets = self.objects.inventory_letters(&rings);
         if lets.is_empty() {
             self.you("are not wearing any rings.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let odd = rings
             .iter()
@@ -1023,7 +1023,7 @@ impl Game {
 
     /// The `(` command: the tools the hero is using.
     /// C: invent.c:doprtool()
-    pub(crate) fn print_tools_command(&mut self) -> i32 {
+    pub(crate) fn print_tools_command(&mut self) -> CommandResult {
         let tools: Vec<_> = self
             .objects
             .object_chain(self.hero_extras.inventory)
@@ -1034,7 +1034,7 @@ impl Game {
             .collect();
         if tools.is_empty() {
             self.you("are not using any tools.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let lets = self.objects.inventory_letters(&tools);
         self.display_inventory_with_action(&lets, true, None)
@@ -1042,7 +1042,7 @@ impl Game {
 
     /// The `)` command: what the hero wields.
     /// C: invent.c:doprwep()
-    pub(crate) fn print_weapon_command(&mut self) -> i32 {
+    pub(crate) fn print_weapon_command(&mut self) -> CommandResult {
         let w = [
             self.hero_extras.worn.weapon,
             self.hero_extras.worn.swap_weapon,
@@ -1051,14 +1051,14 @@ impl Game {
         let Some(weapon) = w[0] else {
             let how = self.empty_handed();
             self.you(&format!("are {how}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         if !self.options.instance_flags.menu_requested {
             self.print_inventory_item("", weapon, 0);
             if let Some(swap) = w[1].filter(|_| self.hero.two_weapon) {
                 self.print_inventory_item("", swap, 0);
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let lets = self.objects.inventory_letters(&w);
         self.display_inventory_with_action(&lets, true, None)
@@ -1078,14 +1078,14 @@ impl Game {
 
     /// The `*` command: everything the hero is using.
     /// C: invent.c:doprinuse()
-    pub(crate) fn print_in_use_command(&mut self) -> i32 {
+    pub(crate) fn print_in_use_command(&mut self) -> CommandResult {
         let invent = self.objects.object_chain(self.hero_extras.inventory);
         if !invent
             .into_iter()
             .any(|o| self.objects.is_in_use(&self.hero_extras, o))
         {
             self.you("are not wearing or wielding anything.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.display_inventory_with_action(&[], true, None)
     }
@@ -1276,11 +1276,11 @@ impl Game {
     /// C: invent.c:dotypeinv()
     /// C: invent.c:this_type_only()
     /// C: invent.c:tally_BUCX()
-    pub(crate) fn type_inventory_command(&mut self) -> i32 {
+    pub(crate) fn type_inventory_command(&mut self) -> CommandResult {
         let billed = self.hero.shops[0] != 0 && self.owes_for_used_up();
         if self.hero_extras.inventory.is_none() && !billed {
             self.you("aren't carrying anything.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let query = "What type of object do you want an inventory of?";
         let kind = if matches!(self.flags.menu_style, MENU_FULL | MENU_PARTIAL) {
@@ -1293,21 +1293,21 @@ impl Game {
             };
             let picks = self.query_category(query, self.hero_extras.inventory, flags, PICK_ONE);
             let Some(&(kind, _)) = picks.first() else {
-                return ECMD_OK;
+                return CommandResult::OK;
             };
             kind
         } else {
             match self.ask_inventory_type(query, billed) {
                 Some(kind) => kind,
-                None => return ECMD_OK,
+                None => return CommandResult::OK,
             }
         };
         if kind == i32::from(b'x') {
             self.show_used_up_bill();
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if kind == i32::from(b'u') {
             self.show_unpaid();
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let letter = u8::try_from(kind).ok().filter(|c| b"BUCXP".contains(c));
         let title = letter.map(|c| match c {
@@ -1338,12 +1338,12 @@ impl Game {
         if let Some(&(object, _)) = picks.as_ref().and_then(|p| p.first()) {
             self.item_actions(object);
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#adjust` command: moves an object to another letter.
     /// C: invent.c:doorganize()
-    pub(crate) fn organize_command(&mut self) -> i32 {
+    pub(crate) fn organize_command(&mut self) -> CommandResult {
         let invent = self.objects.object_chain(self.hero_extras.inventory);
         let only_gold = match invent[..] {
             [only] => self.objects.get(only).class == COIN_CLASS,
@@ -1352,7 +1352,7 @@ impl Game {
         if invent.is_empty() || only_gold {
             let what = if only_gold { "adjustable" } else { "to adjust" };
             self.you(&format!("aren't carrying anything {what}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.flags.invlet_constant {
             self.hero_extras
@@ -1361,20 +1361,20 @@ impl Game {
         // C checks that gold is in its slot, or it can be adjusted.
         match self.get_object("adjust", adjust_ok, true, true) {
             Some(Chosen::Object(object)) => self.organize_core(object),
-            _ => ECMD_CANCEL,
+            _ => CommandResult::CANCEL,
         }
     }
 
     /// Splits a stack picked from the inventory menu, to another letter.
     /// C: invent.c:adjust_split()
-    pub(crate) fn adjust_split(&mut self) -> i32 {
+    pub(crate) fn adjust_split(&mut self) -> CommandResult {
         use crate::command::{GC_CONDHIST, GC_ECHOFIRST};
         let Some(Chosen::Object(object)) = self.get_object("split", adjust_ok, false, false) else {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         };
         let quantity = self.objects.get(object).quantity;
         if quantity < 2 || self.objects.get(object).kind == GOLD_PIECE {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         let amount = if quantity == 2 {
             1
@@ -1382,12 +1382,12 @@ impl Game {
             let dig = self.ask_yes_no("Split off how many?", "", 0, true);
             if !dig.is_ascii_digit() {
                 self.print_message("Never mind.");
-                return ECMD_CANCEL;
+                return CommandResult::CANCEL;
             }
             let (let_, n) = self.get_count(None, dig, 0, GC_ECHOFIRST | GC_CONDHIST);
             if !matches!(let_, b' ' | b'\r' | b'\n') {
                 self.print_message("Never mind.");
-                return ECMD_CANCEL;
+                return CommandResult::CANCEL;
             }
             i64::from(n)
         };
@@ -1400,7 +1400,7 @@ impl Game {
             self.print_message(&format!(
                 "Amount to split from current stack must be {what}."
             ));
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let object = self.split_object(object, amount);
         self.organize_core(object)
@@ -1410,7 +1410,7 @@ impl Game {
     /// swapping with what is there.
     /// C: invent.c:doorganize_core()
     /// C: mkobj.c:clear_splitobjs()
-    fn organize_core(&mut self, item: ObjectId) -> i32 {
+    fn organize_core(&mut self, item: ObjectId) -> CommandResult {
         let mut item = item;
         let letter = self.objects.get(item).inventory_letter;
         // The stack it was split from comes before it, if it was.
@@ -1489,7 +1489,7 @@ impl Game {
             if !ever_mind {
                 self.print_message("Never mind.");
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         };
 
         let collect = let_ == letter;
@@ -1552,7 +1552,7 @@ impl Game {
                 // Undo the split.
                 self.merged(splitting, item);
                 self.your("pack is too full.");
-                return ECMD_OK;
+                return CommandResult::OK;
             } else {
                 bumped = Some(object);
                 extract(self, object);
@@ -1583,7 +1583,7 @@ impl Game {
             self.context.action.object_split.child_id = 0;
         }
         self.update_inventory();
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Shows the letters in use but `avoided_letter`, to pick one: 0 if none,
@@ -1713,7 +1713,7 @@ impl Game {
     /// Looks at what is at the hero's spot. `object_count` above 0 means
     /// autopickup is running; `flags` are C's `LOOKHERE_*`.
     /// C: invent.c:look_here()
-    pub(super) fn look_here(&mut self, object_count: i32, flags: u32) -> i32 {
+    pub(super) fn look_here(&mut self, object_count: i32, flags: u32) -> CommandResult {
         const LOOKHERE_PICKED_SOME: u32 = 1;
         let blind = self.hero.blind();
         let verb = if blind { "feel" } else { "see" };
@@ -1796,13 +1796,13 @@ impl Game {
                 .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
             if !self.can_reach_floor(pit) {
                 self.print_message("But you can't reach it!");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         let result = if blind {
-            crate::command::ECMD_TIME
+            crate::command::CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         };
 
         let mut feature_message = String::new();
@@ -2001,7 +2001,7 @@ impl Game {
     /// Looks around inside `engulfer`.
     /// C: invent.c:look_here()
     /// C: invent.c:display_minventory()
-    fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> i32 {
+    fn look_inside_engulfer(&mut self, engulfer: crate::game::MonsterId) -> CommandResult {
         use crate::monster::body_parts::STOMACH;
         let verb = if self.hero.blind() { "feel" } else { "see" };
         let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
@@ -2041,15 +2041,15 @@ impl Game {
             self.you(&format!("{verb} no objects here."));
         }
         if self.hero.blind() {
-            crate::command::ECMD_TIME
+            crate::command::CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 
     /// The `:` command.
     /// C: invent.c:dolook()
-    pub(crate) fn look_here_command(&mut self) -> i32 {
+    pub(crate) fn look_here_command(&mut self) -> CommandResult {
         // The player asked, so show even what rules for messages hide.
         use crate::interface::message::{MSGTYP_NOREP, MSGTYP_NOSHOW};
         const HIDING: u32 = 1 << MSGTYP_NOREP | 1 << MSGTYP_NOSHOW;

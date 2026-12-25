@@ -12,7 +12,7 @@
 //!
 //! C: steed.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME, N_DIRS, XDIR, YDIR, direction_from_delta};
+use crate::command::{CommandResult, N_DIRS, XDIR, YDIR, direction_from_delta};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
@@ -69,18 +69,18 @@ impl Game {
 
     /// The hero applies saddle `saddle`.
     /// C: steed.c:use_saddle()
-    pub(crate) fn use_saddle(&mut self, saddle: ObjectId) -> i32 {
+    pub(crate) fn use_saddle(&mut self, saddle: ObjectId) -> CommandResult {
         if !self.hero_has_hands() {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // Select an animal.
         if self.hero.swallowed || self.underwater() || !self.get_direction(None) {
             self.print_message("Never mind.");
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if self.hero.dx == 0 && self.hero.dy == 0 {
             self.print_message("Saddle yourself?  Very funny...");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let (x, y) = self.hero.spot_ahead();
         let Some(monster) = Some((x, y))
@@ -89,7 +89,7 @@ impl Game {
             .filter(|&m| self.can_spot_monster(m))
         else {
             self.print_message("I see nobody there.");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         // Is this a valid monster?
         if self.monsters.get(monster).worn_mask.contains(W_SADDLE)
@@ -100,7 +100,7 @@ impl Game {
         {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} doesn't need another one."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.touch_petrifies()
@@ -120,17 +120,17 @@ impl Game {
         if self.monsters.get(monster).species == PM_AMOROUS_DEMON {
             self.print_message("Shame on you!");
             self.exercise(A_WIS, false);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let m = self.monsters.get(monster);
         if m.is_minion || m.is_shopkeeper || m.is_priest || m.is_guard || m.is_wizard {
             let name = self.monster_name(monster);
             self.print_message(&format!("I think {name} would mind."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if !self.monsters.can_saddle(&self.catalog, monster) {
             self.you_cant("saddle such a creature.");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let chance = self.saddling_chance(saddle, monster);
         self.wake_possible_steed(monster);
@@ -147,7 +147,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} resists!"));
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The chance, in percent, to put `saddle` on `monster`.
@@ -208,25 +208,25 @@ impl Game {
 
     /// The `#ride` command.
     /// C: steed.c:doride()
-    pub(crate) fn ride_command(&mut self) -> i32 {
+    pub(crate) fn ride_command(&mut self) -> CommandResult {
         if self.hero.steed.is_some() {
             self.dismount(DismountReason::ByChoice);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let (x, y) = self.hero.spot_ahead();
         if !is_on_map(x, y) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let force =
             self.options.wizard_mode && self.ask_yes_or_no("Force the mount to succeed?") == b'y';
         let monster = self.level.monster_at_position(x, y);
         if self.mount_steed(monster, force) {
-            ECMD_TIME
+            CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 

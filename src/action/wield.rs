@@ -10,7 +10,7 @@
 //! Wielding things (`wield.c`): the `w`, `x`, `Q` and `X` commands.
 //! C: wield.c
 
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::game::Catalog;
 use crate::game::{Context, Game, ObjectId};
 use crate::object::ObjectStore;
@@ -74,7 +74,7 @@ fn ready_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// Wields `new_weapon`, or nothing.
     /// C: wield.c:ready_weapon()
-    fn ready_weapon(&mut self, new_weapon: Option<ObjectId>) -> i32 {
+    fn ready_weapon(&mut self, new_weapon: Option<ObjectId>) -> CommandResult {
         let had_weapon = self.hero_extras.worn.weapon.is_some();
         let result = self.ready_weapon_in_hand(new_weapon);
         let bare_handed = crate::interface::status_line::conditions::BARE_HANDED;
@@ -88,17 +88,17 @@ impl Game {
 
     /// Wields `new_weapon`, or nothing.
     /// C: wield.c:ready_weapon()
-    fn ready_weapon_in_hand(&mut self, new_weapon: Option<ObjectId>) -> i32 {
+    fn ready_weapon_in_hand(&mut self, new_weapon: Option<ObjectId>) -> CommandResult {
         let was_two_weapon = self.hero.two_weapon;
         let Some(new_weapon) = new_weapon else {
             let how = self.empty_handed();
             if self.hero_extras.worn.weapon.is_none() {
                 self.you(&format!("are already {how}."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.you(&format!("are {how}."));
             self.set_weapon(None);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         self.wield_corpse_bare_handed(new_weapon);
         if self.hero_extras.worn.shield.is_some()
@@ -108,10 +108,10 @@ impl Game {
             self.you(&format!(
                 "cannot wield a two-handed {what} while wearing a shield."
             ));
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         if !self.retouch_object(new_weapon, false) {
-            return ECMD_TIME; // Takes a turn even though it doesn't get wielded.
+            return CommandResult::TIME; // Takes a turn even though it doesn't get wielded.
         }
         if self.objects.will_weld(&self.catalog, new_weapon) {
             let name = self.object_name(new_weapon);
@@ -194,7 +194,7 @@ impl Game {
                 }
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Gives `object`, just split off a stack, its own inventory letter.
@@ -221,15 +221,15 @@ impl Game {
 
     /// The `w` command.
     /// C: wield.c:dowield()
-    pub(crate) fn wield_command(&mut self) -> i32 {
+    pub(crate) fn wield_command(&mut self) -> CommandResult {
         self.context.multi_turn = 0;
         if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         self.context.clear_split_objects();
         let new_weapon = match self.get_object("wield", wield_ok, true, true) {
-            None => return ECMD_CANCEL,
+            None => return CommandResult::CANCEL,
             Some(Chosen::Hands) => None,
             Some(Chosen::Object(new_weapon)) => Some(new_weapon),
         };
@@ -247,7 +247,7 @@ impl Game {
             if let Some(w) = new_weapon.filter(|&w| self.objects.just_split(&self.context, w)) {
                 self.unsplit_object(w);
             }
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         if let Some(w) = new_weapon
             && self.objects.just_split(&self.context, w)
@@ -271,7 +271,7 @@ impl Game {
                 let name = self.simple_object_names(w);
                 match self.yes_no_quit(&format!("You have {quantity} {name} readied.  Wield one?"))
                 {
-                    b'q' => return ECMD_OK,
+                    b'q' => return CommandResult::OK,
                     b'y' => {
                         let one = self.split_object(w, 1);
                         self.finish_splitting(one);
@@ -286,7 +286,7 @@ impl Game {
             };
             if self.yes_no_quit(&query) != b'y' {
                 self.remains(w, "readied");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.set_quiver(None);
         } else if self
@@ -296,7 +296,7 @@ impl Game {
             .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE)
         {
             self.you("cannot wield that!");
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         self.wield_it(new_weapon)
     }
@@ -310,7 +310,7 @@ impl Game {
     }
 
     /// The end of [`Game::wield_command`] for what is wielded already.
-    fn already_wielding(&mut self, new_weapon: ObjectId) -> i32 {
+    fn already_wielding(&mut self, new_weapon: ObjectId) -> CommandResult {
         self.you("are already wielding that!");
         let o = self.objects.get(new_weapon);
         if self.objects.is_weapon_tool(&self.catalog, new_weapon)
@@ -318,11 +318,11 @@ impl Game {
         {
             self.hero_extras.wielding_non_weapon = false;
         }
-        ECMD_FAIL
+        CommandResult::FAIL
     }
 
     /// The end of [`Game::wield_command`]: wields `new_weapon`.
-    fn wield_it(&mut self, new_weapon: Option<ObjectId>) -> i32 {
+    fn wield_it(&mut self, new_weapon: Option<ObjectId>) -> CommandResult {
         let old_weapon = self.hero_extras.worn.weapon;
         let result = self.ready_weapon(new_weapon);
         if self.flags.pushweapon
@@ -337,17 +337,17 @@ impl Game {
 
     /// The `x` command: swaps the primary and alternate weapons.
     /// C: wield.c:doswapweapon()
-    pub(crate) fn swap_weapon_command(&mut self) -> i32 {
+    pub(crate) fn swap_weapon_command(&mut self) -> CommandResult {
         self.context.multi_turn = 0;
         if self.catalog.monster_types[self.hero.current_species.index()].cant_wield() {
             self.print_message("Don't be ridiculous!");
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         if let Some(u) = self.hero_extras.worn.weapon
             && self.welded(u)
         {
             self.weld_message(u);
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         let old_weapon = self.hero_extras.worn.weapon;
         let old_swap = self.hero_extras.worn.swap_weapon;
@@ -371,22 +371,22 @@ impl Game {
 
     /// The `Q` command.
     /// C: wield.c:dowieldquiver()
-    pub(crate) fn quiver_command(&mut self) -> i32 {
+    pub(crate) fn quiver_command(&mut self) -> CommandResult {
         self.quiver_core("ready")
     }
 
     /// Puts something in the quiver, to `verb` ("ready" or "fire") it.
     /// C: wield.c:doquiver_core()
-    pub(crate) fn quiver_core(&mut self, verb: &str) -> i32 {
+    pub(crate) fn quiver_core(&mut self, verb: &str) -> CommandResult {
         let was_two_weapon = self.hero.two_weapon;
         self.context.multi_turn = 0;
         if self.hero_extras.inventory.is_none() {
             self.you("have nothing to ready for firing.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.clear_split_objects();
         let mut new = match self.get_object(verb, ready_ok, true, true) {
-            None => return ECMD_CANCEL,
+            None => return CommandResult::CANCEL,
             Some(Chosen::Hands) => {
                 if self.hero_extras.worn.quiver.is_some() {
                     self.you("now have no ammunition readied.");
@@ -394,7 +394,7 @@ impl Game {
                 } else {
                     self.you("already have no ammunition readied!");
                 }
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             Some(Chosen::Object(new)) => new,
         };
@@ -404,16 +404,16 @@ impl Game {
             if self.objects.split_from(&self.context, w.quiver) {
                 self.unsplit_object(new);
                 self.print_message("That ammunition is already readied!");
-                return ECMD_OK;
+                return CommandResult::OK;
             } else if self.objects.get(new).class == COIN_CLASS {
                 self.you("can't ready only part of your gold.");
                 self.unsplit_object(new);
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.finish_splitting(new);
         } else if Some(new) == w.quiver {
             self.print_message("That ammunition is already readied!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if self
             .objects
             .get(new)
@@ -421,7 +421,7 @@ impl Game {
             .intersects(W_ARMOR | W_ACCESSORY | W_SADDLE)
         {
             self.you(&format!("cannot {verb} that!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if Some(new) == w.weapon || Some(new) == w.swap_weapon {
             let primary = Some(new) == w.weapon;
             if primary {
@@ -429,7 +429,11 @@ impl Game {
                 if self.welded(new) {
                     self.weld_message(new);
                     self.context.reset_take_off();
-                    return if learned_weld { ECMD_TIME } else { ECMD_OK };
+                    return if learned_weld {
+                        CommandResult::TIME
+                    } else {
+                        CommandResult::OK
+                    };
                 }
             }
             let two_weapon = self.hero.two_weapon;
@@ -447,7 +451,7 @@ impl Game {
                 let rest = quantity - 1;
                 match self.yes_no_quit(&format!("{what} {quantity} {name}.  Ready {rest} of them?"))
                 {
-                    b'q' => return ECMD_OK,
+                    b'q' => return CommandResult::OK,
                     b'y' => {
                         new = self.split_object(new, rest);
                         self.finish_splitting(new);
@@ -474,7 +478,7 @@ impl Game {
                         "as secondary weapon"
                     };
                     self.remains(new, how);
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 if primary {
                     self.set_weapon(None);
@@ -495,12 +499,12 @@ impl Game {
         if was_wielded {
             let how = self.empty_handed();
             self.you(&format!("are now {how}."));
-            ECMD_TIME
+            CommandResult::TIME
         } else if was_two_weapon && !self.hero.two_weapon {
             self.you(&format!("{ARE_NO_LONGER_TWOWEAP}."));
-            ECMD_TIME
+            CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 
@@ -704,22 +708,22 @@ impl Game {
 
     /// The `X` command: starts or stops fighting with two weapons.
     /// C: wield.c:dotwoweapon()
-    pub(crate) fn two_weapon_command(&mut self) -> i32 {
+    pub(crate) fn two_weapon_command(&mut self) -> CommandResult {
         if self.hero.two_weapon {
             self.you("switch to your primary weapon.");
             self.set_two_weapon(false);
             self.update_inventory();
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.can_two_weapon() {
             self.you("begin two-weapon combat.");
             self.set_two_weapon(true);
             self.update_inventory();
             if self.rng.roll(20) > i32::from(self.current_attribute(A_DEX)) {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Stops fighting with two weapons, if the hero was.

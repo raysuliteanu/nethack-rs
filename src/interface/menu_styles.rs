@@ -384,7 +384,7 @@ impl Game {
     /// Does `task` with `object`, as that counts it.
     fn do_task(&mut self, task: Task, object: ObjectId) -> i32 {
         match task {
-            Task::Drop => self.drop_object(object),
+            Task::Drop => self.drop_object(object).bits(),
             Task::TakeOff => {
                 self.select_off(object);
                 0

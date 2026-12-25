@@ -13,7 +13,7 @@
 //!
 //! C: pray.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::display::{AM_SANCTUM, AM_SHRINE};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain, cell_index};
@@ -1689,16 +1689,16 @@ impl Game {
 
     /// The `#pray` command.
     /// C: pray.c:dopray()
-    pub(crate) fn pray_command(&mut self) -> i32 {
+    pub(crate) fn pray_command(&mut self) -> CommandResult {
         use crate::flags::{PARANOID_CONFIRM, PARANOID_PRAY};
         let confirms = self.flags.is_careful(PARANOID_PRAY);
         if confirms && !self.ask_if(PARANOID_CONFIRM, "Are you sure you want to pray?") {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.turns_to_gods("rejected atheism with a prayer");
         // Set up the prayer.
         if !self.hero_can_pray(true) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.options.wizard_mode
             && !matches!(
@@ -1731,7 +1731,7 @@ impl Game {
             }
             self.hero.invulnerable = true;
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero's prayer ends.
@@ -2167,7 +2167,7 @@ impl Game {
 
     /// The `#offer` command.
     /// C: pray.c:dosacrifice()
-    pub(crate) fn offer_command(&mut self) -> i32 {
+    pub(crate) fn offer_command(&mut self) -> CommandResult {
         if !self.hero.is_at_altar(&self.level) || self.hero.swallowed {
             let place = if self.hero.levitation() || self.flying() {
                 "over"
@@ -2175,17 +2175,17 @@ impl Game {
                 "on"
             };
             self.you(&format!("are not {place} an altar."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.confusion() || self.hero.stunned() {
             self.you("are too impaired to perform the rite.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let hero = self.hero.position;
         let alignment = self.level.altar_alignment_at(hero);
         let high = self.level.altar_flags(&self.hero) & AM_SANCTUM != 0;
         let Some(offering) = self.floor_food("sacrifice") else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         match self.objects.get(offering).kind {
             AMULET_OF_YENDOR if high => self.offer_real_amulet(offering, alignment),
@@ -2194,7 +2194,7 @@ impl Game {
             CORPSE => self.offer_corpse(offering, high, alignment),
             _ => self.print_message("Nothing happens."),
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// What corpse `offering` is worth as a sacrifice.
@@ -2679,7 +2679,7 @@ impl Game {
 impl Game {
     /// The `#turn` command.
     /// C: pray.c:doturn()
-    pub(crate) fn turn_undead_command(&mut self) -> i32 {
+    pub(crate) fn turn_undead_command(&mut self) -> CommandResult {
         const BOLT_LIM: i32 = 8;
         // Knights & Priest(esse)s only please.
         if !matches!(self.hero_extras.role.species, PM_CLERIC | PM_KNIGHT) {
@@ -2689,7 +2689,7 @@ impl Game {
                 return self.spell_effects(SPE_TURN_UNDEAD, false);
             }
             self.you("don't know how to turn undead!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.turns_to_gods("rejected atheism by turning undead");
         let own = self.hero.alignment.kind;
@@ -2707,9 +2707,9 @@ impl Game {
             self.you(&format!("are {how} upon {god} to turn aside evilness."));
             // Violating agnosticism conduct takes a turn.
             return if self.hero.conduct.gnostic == 1 {
-                ECMD_TIME
+                CommandResult::TIME
             } else {
-                ECMD_OK
+                CommandResult::OK
             };
         }
         let t = self.creature_type(Creature::Hero);
@@ -2721,13 +2721,13 @@ impl Game {
             self.print_message(&format!("For some reason, {god} seems to ignore you."));
             self.aggravate();
             self.exercise(A_WIS, false);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.is_in_gehennom(&self.topology) {
             let how = if god == "Moloch" { "won't" } else { "can't" };
             self.print_message(&format!("Since you are in Gehennom, {god} {how} help you."));
             self.aggravate();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.print_message(&format!("Calling upon {god}, you chant an arcane formula."));
         self.exercise(A_WIS, true);
@@ -2743,7 +2743,7 @@ impl Game {
         self.set_multi_turn(-(5 - (self.hero.experience_level - 1) / 6));
         self.context.loop_state.multi_reason = Some("trying to turn the monsters".to_owned());
         self.context.loop_state.can_move_message = Some("You can move again.".to_owned());
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero turns `monster`, if it is near enough (`range` is squared) and

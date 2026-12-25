@@ -22,7 +22,7 @@
 
 use super::drink_ok;
 use crate::action::eat::SICK_ALL;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::game::Catalog;
 use crate::game::Context;
@@ -50,10 +50,10 @@ struct PotionFeedback {
 impl Game {
     /// The `q` command.
     /// C: potion.c:dodrink()
-    pub(crate) fn drink_command(&mut self) -> i32 {
+    pub(crate) fn drink_command(&mut self) -> CommandResult {
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.print_message("If you can't breathe air, how can you drink liquid?");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.allow_other_choice = false;
         if !self.options.instance_flags.menu_requested {
@@ -65,14 +65,14 @@ impl Game {
             if here == Terrain::Fountain && self.can_reach_floor(false) {
                 if self.ask_yes_or_no("Drink from the fountain?") == b'y' {
                     self.drink_from_fountain();
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 self.context.loop_state.allow_other_choice = true;
             }
             if here == Terrain::Sink && self.can_reach_floor(false) {
                 if self.ask_yes_or_no("Drink from the sink?") == b'y' {
                     self.drink_from_sink();
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 self.context.loop_state.allow_other_choice = true;
             }
@@ -80,7 +80,7 @@ impl Game {
             if self.underwater() && !self.hero.swallowed {
                 if self.ask_yes_or_no("Drink the water around you?") == b'y' {
                     self.print_message("Do you know what lives in this water?");
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 self.context.loop_state.allow_other_choice = true;
             }
@@ -88,7 +88,7 @@ impl Game {
         let chosen = self.get_object("drink", drink_ok, false, false);
         self.context.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(mut object)) = chosen else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         if !self.objects.get(object).worn_mask.is_empty() {
             if self.objects.get(object).quantity > 1 {
@@ -116,7 +116,7 @@ impl Game {
                     self.djinni_appears(object);
                 }
                 self.use_up(object);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         self.drink_potion(object)
@@ -124,11 +124,11 @@ impl Game {
 
     /// The hero drinks potion `object`.
     /// C: potion.c:dopotion()
-    pub(in crate::action) fn drink_potion(&mut self, object: ObjectId) -> i32 {
+    pub(in crate::action) fn drink_potion(&mut self, object: ObjectId) -> CommandResult {
         self.objects.get_mut(object).in_use = true;
         let mut feedback = PotionFeedback::default();
         if self.potion_effects(object, &mut feedback) {
-            return ECMD_TIME; // Nothing detected.
+            return CommandResult::TIME; // Nothing detected.
         }
         if feedback.nothing != 0 {
             feedback.unidentified += 1;
@@ -152,7 +152,7 @@ impl Game {
             }
         }
         self.use_up(object);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// What spell `object`, which works as a potion does, does to the hero.

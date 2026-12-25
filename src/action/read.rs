@@ -16,7 +16,7 @@
 //! C: read.c
 
 use crate::action::engrave::wipeout_text;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Level, Terrain};
 use crate::game::Clock;
@@ -300,13 +300,13 @@ impl Game {
 
     /// The `r` command.
     /// C: read.c:doread()
-    pub(crate) fn read_command(&mut self) -> i32 {
+    pub(crate) fn read_command(&mut self) -> CommandResult {
         self.context.loop_state.effect_known = false;
         if self.check_capacity(None) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(Chosen::Object(scroll)) = self.get_object("read", read_ok, false, true) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         self.objects.get_mut(scroll).previously_picked_up = false;
         let o = self.objects.get(scroll);
@@ -326,7 +326,7 @@ impl Game {
             };
             if !what.is_empty() {
                 self.print_message(&format!("Being blind, you cannot read the {what}."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         if object_type == SCR_MAIL
@@ -335,7 +335,7 @@ impl Game {
             && self.ask_yes_or_no("Reading mail will violate \"illiterate\" conduct.  Read anyway?")
                 != b'y'
         {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !matches!(
             object_type,
@@ -349,9 +349,9 @@ impl Game {
         }
         if class == SPBOOK_CLASS {
             return if self.study_book(scroll) {
-                ECMD_TIME
+                CommandResult::TIME
             } else {
-                ECMD_OK
+                CommandResult::OK
             };
         }
         let confused = self.hero.confusion() && object_type != SCR_MAIL;
@@ -400,12 +400,12 @@ impl Game {
                 self.use_up(scroll);
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Reads `object`, which is neither a scroll nor a book.
     /// C: read.c:doread()
-    fn read_thing(&mut self, object: ObjectId) -> i32 {
+    fn read_thing(&mut self, object: ObjectId) -> CommandResult {
         const FIND_ANY_BRAILLE: &str = "feel any Braille writing.";
         let o = self.objects.get(object);
         let (object_type, o_id) = (o.kind, o.id);
@@ -422,25 +422,25 @@ impl Game {
                     self.becomes_literate("reading a fortune cookie");
                 }
                 self.use_up(object);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             T_SHIRT | ALCHEMY_SMOCK | HAWAIIAN_SHIRT => {
                 if blind {
                     self.you_cant(FIND_ANY_BRAILLE);
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 if self.hero_extras.worn.shirt == Some(object)
                     && let Some(suit) = self.hero_extras.worn.body_armor
                 {
                     let suit = self.armor_simple_name(suit);
                     self.your(&format!("shirt is obscured by your {suit}."));
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 if object_type == HAWAIIAN_SHIRT {
                     let what = if verbose { "The design" } else { "It" };
                     let design = self.objects.hawaiian_design(&self.clock, object);
                     self.print_message(&format!("{what} features {design}."));
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 let what = if object_type == T_SHIRT {
                     "a T-shirt"
@@ -467,7 +467,7 @@ impl Game {
                 let name = self.simple_object_names(object);
                 if !o_id.is_multiple_of(3) {
                     self.you_cant(&format!("find anything to read on this {name}."));
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 let what = if blind {
                     "You feel lettering"
@@ -517,12 +517,12 @@ impl Game {
             CAN_OF_GREASE => {
                 let name = self.singular(object, Game::object_name);
                 self.print_message(&format!("This {name} has no label."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             MAGIC_MARKER => {
                 if blind {
                     self.you_cant(FIND_ANY_BRAILLE);
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 if verbose {
                     self.print_message("It reads:");
@@ -540,12 +540,12 @@ impl Game {
             CANDY_BAR => {
                 if blind {
                     self.you_cant(FIND_ANY_BRAILLE);
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 let wrapper = self.objects.candy_wrapper_text(object);
                 if wrapper.is_empty() {
                     self.print_message("The candy bar's wrapper is blank.");
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 self.print_message(&format!("The wrapper reads: \"{wrapper}\"."));
                 self.becomes_literate("reading a candy bar wrapper");
@@ -572,10 +572,10 @@ impl Game {
             }
             _ => {
                 self.print_message("That is a silly thing to read.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// `object` loses its charges.

@@ -11,7 +11,7 @@
 //!
 //! C: artifact.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, ObjectId};
 use crate::hero::attributes::TIMEOUT;
@@ -65,12 +65,12 @@ fn invoke_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// The `#invoke` command.
     /// C: artifact.c:doinvoke()
-    pub(crate) fn invoke_command(&mut self) -> i32 {
+    pub(crate) fn invoke_command(&mut self) -> CommandResult {
         let Some(Chosen::Object(object)) = self.get_object("invoke", invoke_ok, false, true) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         if !self.retouch_object(object, false) {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.invoke_artifact(object)
     }
@@ -86,7 +86,7 @@ impl Game {
     /// Uses the power of `object`, if it has one.
     /// C: artifact.c:arti_invoke()
     /// C: artifact.c:invoke_untrap()
-    pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn invoke_artifact(&mut self, object: ObjectId) -> CommandResult {
         let power = if self.objects.is_artifact(object) {
             self.objects
                 .artifact_entry(&self.catalog, object)
@@ -100,15 +100,15 @@ impl Game {
             } else {
                 self.print_message(NOTHING_HAPPENS);
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if power <= LAST_PROP {
             self.toggle_invoked_property(object, power);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // It's a special power, not "just" a property.
         if !self.pay_invoke_cost(object, power) {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         match power {
             TAMING => self.invoke_taming(),
@@ -118,7 +118,7 @@ impl Game {
                 if !self.untrap(true) {
                     // Don't charge for changing their mind.
                     self.objects.get_mut(object).age = 0;
-                    return ECMD_CANCEL;
+                    return CommandResult::CANCEL;
                 }
             }
             CHARGE_OBJECT => return self.invoke_charging(object),
@@ -139,10 +139,10 @@ impl Game {
             BLINDING_RAY => return self.invoke_blinding_ray(object),
             _ => {
                 self.impossible(&format!("Unknown invoke power {power}."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Tells that `object` is tired, and makes it more so; patience is
@@ -311,20 +311,20 @@ impl Game {
     }
 
     /// C: artifact.c:invoke_charge_obj()
-    fn invoke_charging(&mut self, object: ObjectId) -> i32 {
+    fn invoke_charging(&mut self, object: ObjectId) -> CommandResult {
         let role = self.objects.artifact_entry(&self.catalog, object).role;
         let Some(Chosen::Object(charged)) =
             self.get_object("charge", crate::action::read::charge_ok, true, true)
         else {
             self.objects.get_mut(object).age = 0;
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         let o = self.objects.get(object);
         let blessed = o.blessed && (role == self.hero_extras.role.species || role == NON_PM);
         let curse_bless = if blessed { 1 } else { -i32::from(o.cursed) };
         self.recharge(charged, curse_bless);
         self.update_inventory();
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Takes the hero to another dungeon that they have been to.
@@ -487,14 +487,14 @@ impl Game {
     }
 
     /// No direction was picked for the power of `object`.
-    fn invoke_nowhere(&mut self, object: ObjectId) -> i32 {
+    fn invoke_nowhere(&mut self, object: ObjectId) -> CommandResult {
         self.print_message("Never mind.");
         self.objects.get_mut(object).age = self.clock.moves;
-        ECMD_CANCEL
+        CommandResult::CANCEL
     }
 
     /// C: artifact.c:invoke_fling_poison()
-    fn invoke_poison(&mut self, object: ObjectId) -> i32 {
+    fn invoke_poison(&mut self, object: ObjectId) -> CommandResult {
         if !self.get_direction(None) {
             return self.invoke_nowhere(object);
         }
@@ -506,7 +506,7 @@ impl Game {
         let venom = self.make_object(kind, true, false);
         self.objects.get_mut(venom).special = 1; // The poison is yours.
         self.throw_new_object(venom);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Casts `spell`, as an expert does.
@@ -520,7 +520,7 @@ impl Game {
     }
 
     /// C: artifact.c:invoke_blinding_ray()
-    fn invoke_blinding_ray(&mut self, object: ObjectId) -> i32 {
+    fn invoke_blinding_ray(&mut self, object: ObjectId) -> CommandResult {
         if !self.get_direction(None) {
             return self.invoke_nowhere(object);
         }
@@ -556,7 +556,7 @@ impl Game {
                 self.print_message(NOTHING_SEEMS_TO_HAPPEN);
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Whether the hero, who floats, would come down if they dropped `object`,

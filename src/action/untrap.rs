@@ -10,7 +10,7 @@
 //!
 //! C: trap.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR, D_TRAPPED, Terrain};
 use crate::dungeon::trap::is_pit;
@@ -58,11 +58,11 @@ impl Attempt {
 impl Game {
     /// The `#untrap` command.
     /// C: trap.c:dountrap()
-    pub(crate) fn untrap_command(&mut self) -> i32 {
+    pub(crate) fn untrap_command(&mut self) -> CommandResult {
         if self.could_untrap(true, false) && self.untrap(false) {
-            ECMD_TIME
+            CommandResult::TIME
         } else {
-            ECMD_OK
+            CommandResult::OK
         }
     }
 

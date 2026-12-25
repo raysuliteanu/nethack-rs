@@ -11,7 +11,7 @@
 //!
 //! C: o_init.c
 
-use crate::command::ECMD_OK;
+use crate::command::CommandResult;
 use crate::flags::{Flags, MENU_COMBINATION, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::{Catalog, Game, HeroExtras};
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -210,10 +210,10 @@ impl Game {
 
     /// The `\` command: lists all that the hero has discovered.
     /// C: o_init.c:dodiscovered()
-    pub(crate) fn discoveries_command(&mut self) -> i32 {
+    pub(crate) fn discoveries_command(&mut self) -> CommandResult {
         self.flags.discoveries_order();
         if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(false) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let order = self.flags.discoveries_order();
         let by_loot = order == b's';
@@ -268,7 +268,7 @@ impl Game {
             self.window.display_window(window, true);
         }
         self.destroy_window(window);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Asks for a sort of discoveries to view.
@@ -361,14 +361,14 @@ impl Game {
 
     /// The `` ` `` command: lists the discoveries of one class.
     /// C: o_init.c:doclassdisco()
-    pub(crate) fn class_discoveries_command(&mut self) -> i32 {
+    pub(crate) fn class_discoveries_command(&mut self) -> CommandResult {
         self.flags.discoveries_order();
         if self.options.instance_flags.menu_requested && !self.choose_discoveries_order(true) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let order = self.flags.discoveries_order();
         let Some(choice) = self.choose_discoveries() else {
-            return ECMD_OK; // Player declined to make a selection.
+            return CommandResult::OK; // Player declined to make a selection.
         };
         // What there turns out to be none of.
         let mut missing = None;
@@ -425,7 +425,7 @@ impl Game {
             None => self.window.display_window(window, true),
         }
         self.destroy_window(window);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Lists what became of every artifact in `window`, for wizard mode.

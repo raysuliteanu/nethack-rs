@@ -13,7 +13,7 @@
 //! C: cmd.c
 
 use crate::command::{
-    ECMD_CANCEL, ECMD_OK, MOVE_CMDS, MV_WALK, QueuedCommand, XDIR, YDIR, direction_from_delta,
+    CommandResult, MOVE_CMDS, MV_WALK, QueuedCommand, XDIR, YDIR, direction_from_delta,
 };
 use crate::display::{GLYPH_UNEXPLORED, object_glyph};
 use crate::dungeon::level::is_on_map;
@@ -91,15 +91,15 @@ impl Game {
     /// The `#herecmdmenu` command. It takes no time itself.
     /// C: cmd.c:doherecmdmenu()
     /// C: cmd.c:here_cmd_menu()
-    pub(super) fn here_menu_command(&mut self) -> i32 {
+    pub(super) fn here_menu_command(&mut self) -> CommandResult {
         let hero = self.hero.position;
         self.spot_menu(hero, CLICK_1);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#therecmdmenu` command.
     /// C: cmd.c:dotherecmdmenu()
-    pub(super) fn there_menu_command(&mut self) -> i32 {
+    pub(super) fn there_menu_command(&mut self) -> CommandResult {
         let hero = self.hero.position;
         let looked_at = self.context.loop_state.click_position;
         let click = self.options.instance_flags.get_direction_click;
@@ -108,7 +108,7 @@ impl Game {
                 self.here_menu_command()
             } else {
                 self.spot_menu(looked_at, click);
-                ECMD_OK
+                CommandResult::OK
             };
             self.options.instance_flags.get_direction_click = 0;
             return result;
@@ -120,13 +120,13 @@ impl Game {
         self.context.loop_state.click_position = Coord { x: -1, y: -1 };
         let (x, y) = (hero.x + self.hero.dx as i16, hero.y + self.hero.dy as i16);
         if !given || !is_on_map(x, y) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if (x, y) == (hero.x, hero.y) {
             return self.here_menu_command();
         }
         self.spot_menu(Coord { x, y }, click);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Asks what to do at `at`, clicked with mouse button `click`, and
@@ -531,19 +531,19 @@ impl Game {
 
     /// Describes the spot last clicked or looked at through a menu.
     /// C: cmd.c:doclicklook()
-    pub(super) fn look_at_click_command(&mut self) -> i32 {
+    pub(super) fn look_at_click_command(&mut self) -> CommandResult {
         let Coord { x, y } = self.context.loop_state.click_position;
         if is_on_map(x, y) {
             self.context.action.hero_moved = false;
             self.auto_describe(x, y);
             self.context.loop_state.click_position = Coord { x: -1, y: -1 };
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#lookaround` command: describes the surroundings in words.
     /// C: cmd.c:dolookaround()
-    pub(crate) fn look_around_command(&mut self) -> i32 {
+    pub(crate) fn look_around_command(&mut self) -> CommandResult {
         use crate::display::{glyph_is_map_symbol, glyph_map_symbol};
         use nethack_data::tables::ids::{S_corr as DARK_CORRIDOR, S_litcorr as LIT_CORRIDOR};
         let hero = self.hero.position;
@@ -583,7 +583,7 @@ impl Game {
         }
         self.options.instance_flags.location_filter = old_filter;
         self.interface.message_state.tells_locations = old_locations;
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Says how big the area around `at` is, as far as it is known.
@@ -659,10 +659,10 @@ impl Game {
 
     /// The `#exploremode` command.
     /// C: cmd.c:enter_explore_mode()
-    pub(crate) fn explore_mode_command(&mut self) -> i32 {
+    pub(crate) fn explore_mode_command(&mut self) -> CommandResult {
         if self.flags.explore {
             self.you("are already in explore mode.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let old_mode = if self.options.wizard_mode {
             "debug mode"
@@ -672,7 +672,7 @@ impl Game {
         if !self.options.may_use_explore_mode(&self.hero_extras) {
             if !self.options.wizard_mode {
                 self.you("cannot access explore mode.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.print_message("Note: normally you wouldn't be allowed into explore mode.");
         }
@@ -693,7 +693,7 @@ impl Game {
             self.clear_window(window);
             self.print_message(&format!("Continuing with {old_mode}."));
         }
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

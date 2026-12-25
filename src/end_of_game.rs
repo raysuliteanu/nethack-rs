@@ -499,7 +499,7 @@ impl Game {
 
     /// The `#quit` command, which can also be a way out of the tutorial.
     /// C: end.c:done2()
-    pub(crate) fn quit_command(&mut self) -> i32 {
+    pub(crate) fn quit_command(&mut self) -> crate::command::CommandResult {
         let resumes_play = self.hero.level.dungeon == self.topology.special_dungeons.tutorial
             && self.ask_yes_or_no("Switch from the tutorial back to regular play?") == b'y';
         if resumes_play || !self.ask_if(PARANOID_QUIT, "Really quit without saving?") {
@@ -526,7 +526,7 @@ impl Game {
                     None,
                 );
             }
-            return crate::command::ECMD_OK;
+            return crate::command::CommandResult::OK;
         }
         if self.options.wizard_mode {
             match self.ask_yes_no("Dump core?", "ynq", b'q', true) {

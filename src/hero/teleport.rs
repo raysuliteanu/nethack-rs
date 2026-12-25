@@ -218,8 +218,8 @@ impl Game {
 
     /// The ^T command: teleports at will.
     /// C: teleport.c:dotelecmd()
-    pub(crate) fn teleport_command(&mut self) -> i32 {
-        use crate::command::ECMD_OK;
+    pub(crate) fn teleport_command(&mut self) -> crate::command::CommandResult {
+        use crate::command::CommandResult;
         if !self.options.wizard_mode {
             return self.teleport_at_will(false); // Ignore the `m` prefix.
         }
@@ -227,7 +227,7 @@ impl Game {
             return self.teleport_at_will(true);
         }
         let Some(way) = self.ask_how_to_teleport() else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         if way == b'w' {
             return self.teleport_at_will(true);
@@ -313,8 +313,11 @@ impl Game {
     /// The hero teleports at will, whether or not they can if
     /// `break_the_rules`.
     /// C: teleport.c:dotele()
-    pub(super) fn teleport_at_will(&mut self, break_the_rules: bool) -> i32 {
-        use crate::command::{ECMD_OK, ECMD_TIME};
+    pub(super) fn teleport_at_will(
+        &mut self,
+        break_the_rules: bool,
+    ) -> crate::command::CommandResult {
+        use crate::command::CommandResult;
         let hero = self.hero.position;
         let mut trap = self
             .level
@@ -326,7 +329,7 @@ impl Game {
                 LEVEL_TELEP => {
                     if self.ask_yes_or_no("There is a level teleporter here. Trigger it?") == b'y' {
                         self.level_teleporter_moves_hero(t, FORCETRAP);
-                        return ECMD_TIME;
+                        return CommandResult::TIME;
                     }
                     trap = None;
                 }
@@ -359,7 +362,7 @@ impl Game {
         }
         if self.leashed_pet_is_away() {
             self.you(SHUDDER);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let fixed = trap
             .filter(|_| !once)
@@ -377,14 +380,14 @@ impl Game {
         if trap.is_none() {
             self.more_hungry(100);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero gathers what it takes to teleport at will, or to cast the
     /// spell: the command's result if it ends there.
     /// C: teleport.c:dotele()
-    fn prepare_teleport_at_will(&mut self) -> Option<i32> {
-        use crate::command::{ECMD_OK, ECMD_TIME};
+    fn prepare_teleport_at_will(&mut self) -> Option<crate::command::CommandResult> {
+        use crate::command::CommandResult;
         let mut casts = false;
         let able = self.hero.teleportation();
         let wizard = self.hero_extras.role.species == PM_WIZARD;
@@ -405,7 +408,7 @@ impl Game {
                 } else {
                     "don't know that spell."
                 });
-                return Some(ECMD_OK);
+                return Some(CommandResult::OK);
             }
         }
         let spell_level = self.catalog.object_types.types[SPE_TELEPORT_AWAY.index()].spell_level();
@@ -426,18 +429,21 @@ impl Game {
                 "to teleport"
             };
             self.you(&format!("{trouble} {what}."));
-            return Some(ECMD_OK);
+            return Some(CommandResult::OK);
         }
         if self.check_capacity(Some("Your concentration falters from carrying so much.")) {
-            return Some(ECMD_TIME); // This counts as a move.
+            return Some(CommandResult::TIME); // This counts as a move.
         }
         if casts {
             // Energy cost is deducted in spelleffects().
             self.exercise(A_WIS, true);
-            if self.spell_effects(SPE_TELEPORT_AWAY, true) & ECMD_TIME != 0 {
-                return Some(ECMD_TIME);
+            if self
+                .spell_effects(SPE_TELEPORT_AWAY, true)
+                .contains(CommandResult::TIME)
+            {
+                return Some(CommandResult::TIME);
             }
-            return Some(ECMD_OK);
+            return Some(CommandResult::OK);
         }
         // Bypassing spelleffects(); apply energy cost directly.
         self.hero.energy -= energy;

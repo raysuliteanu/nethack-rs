@@ -15,7 +15,7 @@
 use crate::combat::hero_throwing::Flight;
 use crate::combat::monster_attacks_hero::RIGHT_SIDE;
 use crate::combat::monster_attacks_monster::AttackOutcome;
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level};
 use crate::dungeon::level::{LA_DOWN, Terrain};
 use crate::end_of_game::Killer;
@@ -120,28 +120,28 @@ impl Game {
 
     /// The `^D` command.
     /// C: dokick.c:dokick()
-    pub(crate) fn kick_command(&mut self) -> i32 {
+    pub(crate) fn kick_command(&mut self) -> CommandResult {
         match self.cannot_kick() {
             None => {
                 let steed = self.hero.steed.expect("the hero rides");
                 if self.ask_yes_no("Kick your steed?", "yn", b'y', true) != b'y' {
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 let name = self.monster_name(steed);
                 self.you(&format!("kick {name}."));
                 self.kick_steed();
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             Some(true) => {
                 // Ignore direction typed before player notices kick failed.
                 let messages = self.interface.windows.message;
                 self.window.display_window(messages, true); // --More--
-                return ECMD_FAIL;
+                return CommandResult::FAIL;
             }
             Some(false) => {}
         }
         if !self.get_direction(None) || (self.hero.dx == 0 && self.hero.dy == 0) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         let hero = self.hero.position;
@@ -169,12 +169,12 @@ impl Game {
                 }
                 _ => self.your("feeble kick has no effect."),
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             // Must pass through walls.
             self.you("kick at the side of the pit.");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let in_air = self.topology.is_air_plane(self.hero.level);
         if self.hero.levitation() {
@@ -190,7 +190,7 @@ impl Game {
                     && (!in_air || pile.is_none())
                 {
                     self.you("have nothing to brace yourself against.");
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
             }
         }
@@ -205,9 +205,9 @@ impl Game {
             shown = self.glyph_at(x, y);
             if !self.may_kick_monster(monster, Coord { x, y }) {
                 return if self.context.action.hero_moved {
-                    ECMD_TIME
+                    CommandResult::TIME
                 } else {
-                    ECMD_OK
+                    CommandResult::OK
                 };
             }
         }
@@ -215,11 +215,11 @@ impl Game {
         self.hero_wipe_engraving(2);
         if !on_map {
             self.kick_hurts(x, y, "");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if let Some(monster) = monster {
             self.kick_monster_at(monster, x, y, shown);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.unmap_invisible(x, y);
         let (pool, terrain) = (self.is_pool(x, y), self.level.terrain_at(x, y));
@@ -232,7 +232,7 @@ impl Game {
             );
             // Pretend the kick is fast enough for lava not to burn.
             self.you(&format!("splash some {liquid} around."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if let Some(object) = self.level.objects_at[crate::dungeon::level::cell_index(x, y)]
             && (!self.hero.levitation()
@@ -250,14 +250,14 @@ impl Game {
             } else if in_air {
                 self.hurtle(-self.hero.dx, -self.hero.dy, 1, true); // Assume it's light.
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if terrain == Terrain::Door {
             self.kick_door(x, y, power);
         } else {
             self.kick_terrain(x, y, terrain, power);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Whether the hero goes on to kick `monster` at `at`.

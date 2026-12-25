@@ -827,7 +827,7 @@ impl Game {
 
     /// The `#save` command.
     /// C: save.c:dosave()
-    pub(crate) fn save_command(&mut self) -> i32 {
+    pub(crate) fn save_command(&mut self) -> crate::command::CommandResult {
         let messages = self.interface.windows.message;
         self.clear_window(messages);
         if self.ask_yes_no("Really save?", "yn", b'n', true) == b'n' {
@@ -835,7 +835,7 @@ impl Game {
             if self.context.multi_turn > 0 {
                 self.set_multi_turn(0);
             }
-            return crate::command::ECMD_OK;
+            return crate::command::CommandResult::OK;
         }
         self.clear_window(messages);
         self.print_message("Saving...");
@@ -847,7 +847,7 @@ impl Game {
             self.leave_program();
         }
         self.redraw_screen();
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// Writes the save file, which takes the place of the level files, and

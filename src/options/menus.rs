@@ -11,7 +11,7 @@
 //! C: options.c
 
 use super::{ChangedBy, OPTIONS, OptionId, OptionKind, OptionPhase, Section, Term};
-use crate::command::{ECMD_FAIL, ECMD_OK};
+use crate::command::CommandResult;
 use crate::game::{Game, Options};
 use crate::interface::message::BUFSZ;
 use crate::interface::window_helpers::{MENU_ITEMFLAGS_SKIPINVERT, MenuChoice, PICK_ANY, PICK_ONE};
@@ -176,7 +176,7 @@ impl Game {
     /// The `#options` command: changes one option at a time from a short list;
     /// after the menu prefix, from the full one.
     /// C: options.c:doset_simple()
-    pub(crate) fn options_command(&mut self) -> i32 {
+    pub(crate) fn options_command(&mut self) -> CommandResult {
         if self.options.instance_flags.menu_requested {
             self.options.instance_flags.menu_requested = false;
             return self.all_options_command();
@@ -195,13 +195,13 @@ impl Game {
             }
         }
         self.options.state.tells_changes = true;
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#optionsfull` command: changes any options from a list of all.
     /// C: options.c:doset()
     /// C: options.c:enhance_menu_text()
-    pub(crate) fn all_options_command(&mut self) -> i32 {
+    pub(crate) fn all_options_command(&mut self) -> CommandResult {
         if self.options.instance_flags.menu_requested {
             self.options.instance_flags.menu_requested = false;
             return self.options_command();
@@ -217,7 +217,7 @@ impl Game {
             skip_help = true;
         }
         self.reset_needed_visuals();
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Shows the full menu and changes what is picked: whether that was also
@@ -392,8 +392,8 @@ impl Game {
     /// Toggles the boolean options whose names start with `name`, as commands
     /// that toggle an option do.
     /// C: options.c:toggle_bool_option()
-    pub(crate) fn toggle_option(&mut self, name: &str) -> i32 {
-        let mut result = ECMD_FAIL;
+    pub(crate) fn toggle_option(&mut self, name: &str) -> CommandResult {
+        let mut result = CommandResult::FAIL;
         for (at, info) in OPTIONS.iter().enumerate() {
             if super::abbreviates(name, info.name)
                 && info.kind == OptionKind::Boolean
@@ -402,7 +402,7 @@ impl Game {
             {
                 let not = if on { "!" } else { "" };
                 if self.parse_options(&format!("{not}{}", info.name), false, false) {
-                    result = ECMD_OK;
+                    result = CommandResult::OK;
                 }
                 self.reset_needed_visuals();
             }

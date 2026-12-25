@@ -14,7 +14,7 @@
 //!
 //! C: pager.c
 
-use crate::command::ECMD_OK;
+use crate::command::CommandResult;
 use crate::display::NO_GLYPH;
 use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
@@ -1399,7 +1399,7 @@ impl Game {
     /// Farlook: picks spots on the map and describes them; with `quick`, as
     /// `;` does, one spot and no more. Mouse clicks are not ported.
     /// C: pager.c:do_look()
-    fn do_look(&mut self, quick: bool) -> i32 {
+    fn do_look(&mut self, quick: bool) -> CommandResult {
         let queued = self.context.pop_queued_command();
         let choice = match queued {
             Some(crate::command::QueuedCommand::Key(key)) => Some(key),
@@ -1411,7 +1411,7 @@ impl Game {
             None => self.ask_what_to_look_at(),
         };
         let Some(symbol) = choice.and_then(|choice| self.look_elsewhere(choice)) else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         let from_screen = symbol == 0;
         let mut at = self.hero.position;
@@ -1470,18 +1470,18 @@ impl Game {
             }
         }
         self.flags.verbose = save_verbose;
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `;` command.
     /// C: pager.c:doquickwhatis()
-    pub(super) fn quick_what_is_command(&mut self) -> i32 {
+    pub(super) fn quick_what_is_command(&mut self) -> CommandResult {
         self.do_look(true)
     }
 
     /// The `/` command.
     /// C: pager.c:dowhatis()
-    pub(super) fn what_is_command(&mut self) -> i32 {
+    pub(super) fn what_is_command(&mut self) -> CommandResult {
         self.do_look(false)
     }
 

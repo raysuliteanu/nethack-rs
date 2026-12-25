@@ -366,8 +366,11 @@ impl Game {
 
     /// The hero consults the Oracle.
     /// C: rumors.c:doconsult()
-    pub(crate) fn consult_oracle(&mut self, oracle: crate::game::MonsterId) -> i32 {
-        use crate::command::{ECMD_OK, ECMD_TIME};
+    pub(crate) fn consult_oracle(
+        &mut self,
+        oracle: crate::game::MonsterId,
+    ) -> crate::command::CommandResult {
+        use crate::command::CommandResult;
         const ACH_ORCL: i8 = 19;
         const MINOR_COST: i64 = 50;
         let major_cost = 500 + 50 * i64::from(self.hero.experience_level);
@@ -376,11 +379,11 @@ impl Game {
         if !self.monsters.get(oracle).peaceful {
             let name = self.monster_name_upper(oracle);
             self.print_message(&format!("{name} is in no mood for consultations."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if money == 0 {
             self.you("have no gold.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let zorkmids = self.hero.currency(&mut self.rng, MINOR_COST);
         let query =
@@ -388,24 +391,24 @@ impl Game {
         let payment = match self.ask_yes_no_quit(&query) {
             b'y' if money < MINOR_COST => {
                 self.you("don't even have enough gold for that!");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             b'y' => MINOR_COST,
             b'n' => {
                 // Don't even ask if it can't be paid, or none is left.
                 let left = self.dungeon_state.oracle_offsets.0.as_ref().map(Vec::len);
                 if money <= MINOR_COST || left == Some(1) {
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 let zorkmids = self.hero.currency(&mut self.rng, major_cost);
                 let query =
                     format!("\"Then dost thou desire a major one?\" ({major_cost} {zorkmids})");
                 if self.ask_yes_or_no(&query) != b'y' {
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 money.min(major_cost)
             }
-            _ => return ECMD_OK,
+            _ => return CommandResult::OK,
         };
         self.pay_monster(oracle, payment);
         self.display.state.update_status = true;
@@ -435,7 +438,7 @@ impl Game {
             self.more_experienced(experience as i32, (payment / 50) as i32);
             self.check_new_experience_level();
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The Oracle tells a true rumor.

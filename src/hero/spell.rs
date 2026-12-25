@@ -10,7 +10,7 @@
 //! Spells (`spell.c`): studying spellbooks, and casting.
 //! C: spell.c
 
-use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
+use crate::command::{CommandResult, QueuedCommand};
 use crate::dungeon::level::Terrain;
 use crate::game::Hero;
 use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
@@ -709,9 +709,9 @@ impl Game {
 
     /// The `Z` command.
     /// C: spell.c:docast()
-    pub(crate) fn cast_command(&mut self) -> i32 {
+    pub(crate) fn cast_command(&mut self) -> CommandResult {
         let Some(spell) = self.get_spell() else {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         };
         self.context
             .loop_state
@@ -833,10 +833,10 @@ impl Game {
     /// the failed attempt comes to (C `ECMD_*`).
     /// C: spell.c:spelleffects_check()
     /// C macro: spell.h:SPELL_LEV_PW()
-    fn spell_effects_check(&mut self, spell: usize) -> Result<i32, i32> {
+    fn spell_effects_check(&mut self, spell: usize) -> Result<i32, CommandResult> {
         let confused = self.hero.confusion();
         if self.reject_casting() {
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         let KnownSpell {
             id: sp_id,
@@ -851,7 +851,7 @@ impl Game {
             let n = self.rng.roll(energy);
             self.hero.energy = (self.hero.energy - n).max(0);
             self.display.state.update_status = true;
-            return Err(ECMD_TIME);
+            return Err(CommandResult::TIME);
         } else if sp_know <= KEEN / 200 {
             self.you("strain to recall the spell.");
         } else if sp_know <= KEEN / 40 {
@@ -863,25 +863,25 @@ impl Game {
         }
         if self.hero.nutrition <= 10 && sp_id != SPE_DETECT_FOOD {
             self.you("are too hungry to cast that spell.");
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         if self.current_attribute(A_STR) < 4 && sp_id != SPE_RESTORE_ABILITY {
             self.you("lack the strength to cast spells.");
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         if self.check_capacity(Some(
             "Your concentration falters while carrying so much stuff.",
         )) {
-            return Err(ECMD_TIME);
+            return Err(CommandResult::TIME);
         }
         // With the Amulet, time is used even if the spell isn't cast.
-        let mut result = ECMD_OK;
+        let mut result = CommandResult::OK;
         if self.hero.special_items.amulet && self.hero.energy >= energy {
             self.you_feel("the amulet draining your energy away.");
             let drained = self.rng.roll(2 * energy);
             self.hero.energy = (self.hero.energy - drained).max(0);
             self.display.state.update_status = true;
-            result = ECMD_TIME;
+            result = CommandResult::TIME;
         }
         if energy > self.hero.energy {
             let when = if self.hero.energy < self.hero.max_energy {
@@ -916,7 +916,7 @@ impl Game {
             self.you("fail to cast the spell correctly.");
             self.hero.energy -= energy / 2;
             self.display.state.update_status = true;
-            return Err(ECMD_TIME);
+            return Err(CommandResult::TIME);
         }
         Ok(energy)
     }
@@ -1056,9 +1056,13 @@ impl Game {
     /// Casts spell type `object_type`, which the hero knows, at themselves if
     /// `at_hero`.
     /// C: spell.c:spelleffects()
-    pub(crate) fn spell_effects(&mut self, object_type: ObjectTypeId, at_hero: bool) -> i32 {
+    pub(crate) fn spell_effects(
+        &mut self,
+        object_type: ObjectTypeId,
+        at_hero: bool,
+    ) -> CommandResult {
         let Some(spell) = self.hero_extras.spell_index(object_type) else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         let energy = match self.spell_effects_check(spell) {
             Ok(energy) => energy,
@@ -1080,7 +1084,7 @@ impl Game {
         object_type: ObjectTypeId,
         at_hero: bool,
         energy: i32,
-    ) -> i32 {
+    ) -> CommandResult {
         self.hero.energy -= energy;
         self.display.state.update_status = true;
         self.exercise(A_WIS, true);
@@ -1156,7 +1160,7 @@ impl Game {
             }
             SPE_PROTECTION => self.cast_protection(),
             SPE_JUMPING => {
-                if self.jump(role_skill.max(1)) & ECMD_TIME == 0 {
+                if !self.jump(role_skill.max(1)).contains(CommandResult::TIME) {
                     self.print_message("Nothing happens.");
                 }
             }
@@ -1164,7 +1168,7 @@ impl Game {
             _ => panic!("Unknown spell {} attempted.", object_type.0),
         }
         self.delete_object(pseudo, None);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Chain lightning spreads from the hero.
@@ -1331,10 +1335,10 @@ impl Game {
 
     /// The `+` command.
     /// C: spell.c:dovspell()
-    pub(crate) fn view_spells_command(&mut self) -> i32 {
+    pub(crate) fn view_spells_command(&mut self) -> CommandResult {
         if self.hero_extras.spell_count() == 0 {
             self.you("don't know any spells right now.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // C's gs.spl_orderindx and gs.spl_sortmode, which only last as
         // long as this command.
@@ -1361,7 +1365,7 @@ impl Game {
                 }
             }
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Asks how to sort the spells, now in order `sort_mode`.

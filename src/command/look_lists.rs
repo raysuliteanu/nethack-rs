@@ -12,7 +12,7 @@
 //!
 //! C: pager.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK};
+use crate::command::CommandResult;
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_is_monster, glyph_is_trap};
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::game::{Game, Hero, Options};
@@ -246,9 +246,9 @@ impl Game {
 
     /// The `^` command.
     /// C: pager.c:doidtrap()
-    pub(super) fn identify_trap_command(&mut self) -> i32 {
+    pub(super) fn identify_trap_command(&mut self) -> CommandResult {
         if !self.get_direction(Some("^")) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let at = Coord {
             x: self.hero.position.x + self.hero.dx as i16,
@@ -263,7 +263,7 @@ impl Game {
                 if chest || self.trapped_door_at(kind, at) {
                     let what = if chest { "chest" } else { "door" };
                     self.print_message(&format!("That is a trapped {what}."));
-                    return ECMD_OK; // Trap ID'd, but no time elapses.
+                    return CommandResult::OK; // Trap ID'd, but no time elapses.
                 }
             }
         }
@@ -282,7 +282,7 @@ impl Game {
             });
         let Some((kind, trap)) = trap else {
             self.print_message("I can't see a trap there.");
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         let by_hero = self.level.traps[trap].made_by_hero;
         let name = an(&self.trap_name(kind as u8, false));
@@ -295,12 +295,12 @@ impl Game {
             _ => " set by you",
         };
         self.print_message(&format!("That is {name}{made}."));
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#terrain` command.
     /// C: cmd.c:doterrain()
-    pub(super) fn terrain_command(&mut self) -> i32 {
+    pub(super) fn terrain_command(&mut self) -> CommandResult {
         use crate::action::detection::{TER_FULL, TER_MAP, TER_OBJ, TER_TRP};
         use crate::interface::window_helpers::{
             MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SELECTED, NO_COLOR, PICK_ONE,
@@ -342,7 +342,7 @@ impl Game {
         let picks = self.select_menu(window, PICK_ONE);
         self.destroy_window(window);
         let Some(picks) = picks else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         // Pick the preselected entry if none is, and the other one if two are.
         let which = match picks[..] {
@@ -358,7 +358,7 @@ impl Game {
             4 => self.show_terrain_codes(),
             _ => self.show_terrain_code_legend(),
         }
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

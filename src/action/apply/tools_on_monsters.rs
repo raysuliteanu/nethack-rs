@@ -12,7 +12,7 @@
 //!
 //! C: apply.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG, RLOC_NONE};
 use crate::game::HeroExtras;
@@ -195,7 +195,7 @@ impl Game {
     /// The hero applies `leash`.
     /// C: apply.c:use_leash()
     /// C: cmd.c:get_adjacent_loc()
-    pub(super) fn use_leash(&mut self, leash: ObjectId) -> i32 {
+    pub(super) fn use_leash(&mut self, leash: ObjectId) -> CommandResult {
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let name = self.monster_name_never_it(engulfer);
             let id = self.monsters.get(engulfer).id;
@@ -207,38 +207,38 @@ impl Game {
             } else {
                 format!("unleash anything from inside {name}.")
             });
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.objects.leash_in_use(leash)
             && self.hero_extras.leashes_in_use(&self.objects).len() >= MOST_LEASHED
         {
             self.you("cannot leash any more pets.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.get_direction(None) {
             self.print_message("Never mind.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
         if !is_on_map(x, y) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.is_at(x, y) {
             if let Some(steed) = self.hero.steed.filter(|_| self.hero.dz > 0) {
                 self.use_leash_on(leash, steed, x, y);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.print_message("Leash yourself?  Very funny...");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(monster) = self.level.monster_at_position(x, y) else {
             self.print_message("There is no creature there.");
             self.unmap_invisible(x, y);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         self.use_leash_on(leash, monster, x, y);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero puts `leash` on `monster` at (`x`, `y`), or takes it off.

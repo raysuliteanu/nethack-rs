@@ -15,7 +15,7 @@
 //!
 //! C: do.c
 
-use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
@@ -86,18 +86,18 @@ pub(super) fn any_object_ok(_: &Game, object: Option<ObjectId>) -> ObjectSuitabi
 impl Game {
     /// The `d` command.
     /// C: do.c:dodrop()
-    pub(crate) fn drop_command(&mut self) -> i32 {
+    pub(crate) fn drop_command(&mut self) -> CommandResult {
         if self.hero.shops[0] != 0 {
             self.context.set_sell_mode(SellMode::Deliberate);
         }
         let result = match self.get_object("drop", any_object_ok, true, true) {
             Some(Chosen::Object(object)) => self.drop_object(object),
-            _ => ECMD_FAIL,
+            _ => CommandResult::FAIL,
         };
         if self.hero.shops[0] != 0 {
             self.context.set_sell_mode(SellMode::Normal);
         }
-        if result != 0 {
+        if result != CommandResult::OK {
             self.context.reset_occupations();
         }
         result
@@ -173,9 +173,9 @@ impl Game {
     /// Drops `object`.
     /// C: do.c:drop()
     /// C: do.c:better_not_try_to_drop_that()
-    pub(crate) fn drop_object(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn drop_object(&mut self, object: ObjectId) -> CommandResult {
         if !self.can_let_go(object, "drop") {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         let o = self.objects.get(object);
         let (object_type, class) = (o.kind, o.class);
@@ -186,7 +186,7 @@ impl Game {
                 .body_part(&self.catalog, crate::monster::body_parts::HAND);
             let query = format!("Drop the {name} corpse without {hand} protection on?");
             if !self.ask_carefully(true, &query) {
-                return ECMD_FAIL;
+                return CommandResult::FAIL;
             }
         }
         // C checks for a welded weapon again, which canletgo() refused.
@@ -219,7 +219,7 @@ impl Game {
             }
             self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_DROPPED;
             self.drop_carried(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let terrain = self
             .level
@@ -228,7 +228,7 @@ impl Game {
             .terrain;
         if (class == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink {
             self.drop_ring_down_sink(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if !self.can_reach_floor(true) {
             // The hero might be levitating due to #invoke Heart of Ahriman; if
@@ -248,7 +248,7 @@ impl Game {
             if keeps_afloat {
                 self.float_down(I_SPECIAL | crate::hero::attributes::TIMEOUT, W_ARTI | W_ART);
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if terrain != Terrain::Altar && self.flags.verbose {
             let name = self.full_object_name(object);
@@ -256,7 +256,7 @@ impl Game {
         }
         self.objects.get_mut(object).how_lost = nethack_data::tables::ids::LOST_DROPPED;
         self.drop_carried(object);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Takes `object` out of the hero's hands and quiver.
@@ -1256,10 +1256,10 @@ impl Game {
 
     /// The `D` command.
     /// C: do.c:doddrop()
-    pub(crate) fn multi_drop_command(&mut self) -> i32 {
+    pub(crate) fn multi_drop_command(&mut self) -> CommandResult {
         if self.hero_extras.inventory.is_none() {
             self.you("have nothing to drop.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.menu_classes.add(0);
         if self.hero.shops[0] != 0 {
@@ -1272,7 +1272,9 @@ impl Game {
                 // with C, which takes the number of objects for flags, so that
                 // dropping an even number takes no time.
                 ClassChoice::Done(count) | ClassChoice::Finished(count) => {
-                    return self.context.finish_multi_drop(&self.hero, count);
+                    return self
+                        .context
+                        .finish_multi_drop(&self.hero, CommandResult::from_bits_retain(count));
                 }
             }
         } else {
@@ -1284,7 +1286,7 @@ impl Game {
 
     /// Drops `count` (all if 0) of `object`.
     /// C: do.c:menudrop_split()
-    fn menu_drop_split(&mut self, object: ObjectId, count: i64) -> i32 {
+    fn menu_drop_split(&mut self, object: ObjectId, count: i64) -> CommandResult {
         let mut object = object;
         if count != 0 && count < self.objects.get(object).quantity && !self.welded(object) {
             let o = self.objects.get_mut(object);
@@ -1304,14 +1306,18 @@ impl Game {
     /// C: pickup.c:allow_all()
     /// C: pickup.c:count_justpicked()
     /// C: pickup.c:find_justpicked()
-    fn menu_drop(&mut self, earlier: Option<bool>) -> i32 {
+    fn menu_drop(&mut self, earlier: Option<bool>) -> CommandResult {
         let mut all_categories = earlier.unwrap_or(self.flags.menu_style == MENU_PARTIAL);
         let mut picks = Vec::new();
         if earlier.is_none() && self.flags.menu_style == MENU_COMBINATION {
             match self.act_on_classes(Task::Drop, 0, true) {
                 ClassChoice::Menu { everything } => all_categories = everything,
                 ClassChoice::Finished(count) => {
-                    return if count != 0 { ECMD_TIME } else { ECMD_OK };
+                    return if count != 0 {
+                        CommandResult::TIME
+                    } else {
+                        CommandResult::OK
+                    };
                 }
                 ClassChoice::Done(_) => {}
             }
@@ -1333,7 +1339,7 @@ impl Game {
                 PICK_ANY,
             );
             if picks.is_empty() {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         let mut drop_everything = false;
@@ -1368,13 +1374,16 @@ impl Game {
                 .next_unbypassed_object(&mut self.context, self.hero_extras.inventory)
             {
                 if drop_everything || all_categories || self.allow_category(object) {
-                    n_dropped += self.drop_object(object) & ECMD_TIME;
+                    n_dropped += i32::from(self.drop_object(object).contains(CommandResult::TIME));
                 }
             }
             self.objects
                 .bypass_object_list(&mut self.context, self.hero_extras.inventory, false);
         } else if let (Some(quantity), [only]) = (picked_before, &just[..]) {
-            n_dropped += self.menu_drop_split(*only, quantity) & ECMD_TIME;
+            n_dropped += i32::from(
+                self.menu_drop_split(*only, quantity)
+                    .contains(CommandResult::TIME),
+            );
         } else {
             let mut allowed = Vec::new();
             for object in invent {
@@ -1405,7 +1414,10 @@ impl Game {
                         .contains(&object)
                         && self.objects.get(object).bypass;
                     if still {
-                        n_dropped += self.menu_drop_split(object, count) & ECMD_TIME;
+                        n_dropped += i32::from(
+                            self.menu_drop_split(object, count)
+                                .contains(CommandResult::TIME),
+                        );
                     }
                 }
                 self.objects.bypass_object_list(
@@ -1415,7 +1427,11 @@ impl Game {
                 );
             }
         }
-        if n_dropped != 0 { ECMD_TIME } else { ECMD_OK }
+        if n_dropped != 0 {
+            CommandResult::TIME
+        } else {
+            CommandResult::OK
+        }
     }
 
     // dokick.c: things falling to another level.
@@ -1968,11 +1984,11 @@ impl Game {
 
 impl Context {
     /// C: do.c:doddrop()
-    fn finish_multi_drop(&mut self, hero: &Hero, result: i32) -> i32 {
+    fn finish_multi_drop(&mut self, hero: &Hero, result: CommandResult) -> CommandResult {
         if hero.shops[0] != 0 {
             self.set_sell_mode(SellMode::Normal);
         }
-        if result != 0 {
+        if result != CommandResult::OK {
             self.reset_occupations();
         }
         result

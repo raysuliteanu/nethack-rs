@@ -18,7 +18,7 @@
 //! C: date.c
 //! C: mdlib.c
 
-use crate::command::ECMD_OK;
+use crate::command::CommandResult;
 use crate::dungeon::level::COLNO;
 use crate::flags::Flags;
 use crate::game::Game;
@@ -180,17 +180,17 @@ fn build_option_lines(text: &str) -> Vec<String> {
 impl Game {
     /// The `#versionshort` command.
     /// C: version.c:doversion()
-    pub(crate) fn version_command(&mut self) -> i32 {
+    pub(crate) fn version_command(&mut self) -> CommandResult {
         if self.options.instance_flags.menu_requested {
             return self.build_options_command();
         }
         self.print_message(&full_version());
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#version` command: shows what the game was built with.
     /// C: version.c:doextversion()
-    pub(crate) fn build_options_command(&mut self) -> i32 {
+    pub(crate) fn build_options_command(&mut self) -> CommandResult {
         let window = self.window.create_window(WindowKind::Text);
         let version = full_version();
         let mut lines = vec![version.clone()];
@@ -213,31 +213,31 @@ impl Game {
         }
         self.window.display_window(window, false);
         self.destroy_window(window);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#wizshownhuuid` command.
     /// C: wizcmds.c:wiz_show_nhuuid()
-    pub(crate) fn show_game_id_command(&mut self) -> i32 {
+    pub(crate) fn show_game_id_command(&mut self) -> CommandResult {
         let text = format!(
             "The NHUUID for this game is {{ {} }}.",
             self.program.game_id
         );
         self.print_message(&text);
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The `#bugreport` command. C opens a form for its developers, which is
     /// not for mistakes of this port, so here it always says that it cannot.
     /// C: report.c:dobugreport()
-    pub(crate) fn report_bug_command(&mut self) -> i32 {
+    pub(crate) fn report_bug_command(&mut self) -> CommandResult {
         let place = self.options.system.crash_report_url.as_deref();
         let place = place
             .filter(|place| !place.is_empty())
             .unwrap_or("https://www.nethack.org/");
         let text = format!("Unable to send bug report.  Please visit {place} instead.");
         self.print_message(&text);
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

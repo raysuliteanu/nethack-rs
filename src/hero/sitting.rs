@@ -11,7 +11,7 @@
 //!
 //! C: sit.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{
     TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole,
@@ -384,7 +384,7 @@ impl Game {
 
     /// The hero lays an egg, if they can.
     /// C: sit.c:lay_an_egg()
-    fn lay_egg(&mut self) -> i32 {
+    fn lay_egg(&mut self) -> CommandResult {
         let nutrition = i32::from(self.catalog.object_types.types[EGG.index()].nutrition);
         let in_water = self.creature_type(Creature::Hero).eggs_in_water();
         if !self.flags.female {
@@ -394,22 +394,22 @@ impl Game {
                 "Males"
             };
             self.print_message(&format!("{who} can't lay eggs!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.nutrition < nutrition {
             self.you("don't have enough energy to lay an egg.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if in_water {
             if !self.underwater() && !self.topology.is_water_plane(self.hero.level) {
                 self.print_message("A splash tetra you are not.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             if self.hero.is_polymorphed()
                 && matches!(self.hero.current_species, PM_GIANT_EEL | PM_ELECTRIC_EEL)
             {
                 self.you("yearn for the Sargasso Sea.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         let egg = self.make_object(EGG, false, false);
@@ -428,16 +428,16 @@ impl Game {
         self.drop_free(egg, false);
         self.stack_object(egg);
         self.more_hungry(nutrition);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The `#sit` command.
     /// C: sit.c:dosit()
-    pub(crate) fn sit_command(&mut self) -> i32 {
+    pub(crate) fn sit_command(&mut self) -> CommandResult {
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
             self.you(&format!("are already sitting on {name}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let t = self.creature_type(Creature::Hero);
         let species = self.hero.current_species;
@@ -454,7 +454,7 @@ impl Game {
             } else {
                 self.you("are sitting on air.");
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if let Some(holder) = self.hero.stuck_to.filter(|_| !t.sticks()) {
             // Holding monster is next to hero rather than beneath, but hero is
@@ -470,7 +470,7 @@ impl Game {
             } else {
                 self.print_message(&format!("{name} has no lap."));
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let terrain = self.level.terrain_at(x, y);
         let gremlin = self.hero.is_polymorphed() && species == PM_GREMLIN;
@@ -479,7 +479,7 @@ impl Game {
         {
             // Water walking.
             self.sit_in_water();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let trap = self.level.trap_at(self.hero.position);
         // Ensure we're not standing on the precipice.
@@ -506,7 +506,7 @@ impl Game {
         } else {
             return self.sit_on_terrain(terrain);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: sit.c:dosit()
@@ -644,7 +644,7 @@ impl Game {
     }
 
     /// C: sit.c:dosit()
-    fn sit_on_terrain(&mut self, terrain: Terrain) -> i32 {
+    fn sit_on_terrain(&mut self, terrain: Terrain) -> CommandResult {
         let Coord { x, y } = self.hero.position;
         let t = self.creature_type(Creature::Hero);
         let sit_on = |g: &mut Self, what: &str| g.you(&format!("sit on the {what}."));
@@ -673,7 +673,7 @@ impl Game {
                     .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 if t.likes_lava() {
                     self.print_message_the(&format!("{lava} feels warm."));
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 self.print_message_the(&format!("{lava} burns you!"));
                 let dice = if self.hero.has_property(FIRE_RES) {
@@ -701,6 +701,6 @@ impl Game {
                 self.print_message(&format!("Having fun sitting on the {surface}?"));
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 }

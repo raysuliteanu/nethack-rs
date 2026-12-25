@@ -15,7 +15,7 @@
 //! C: iactions.c
 
 use crate::command::naming::{call_ok, name_ok};
-use crate::command::{ECMD_OK, QueuedCommand};
+use crate::command::{CommandResult, QueuedCommand};
 use crate::dungeon::level::Terrain;
 use crate::game::Catalog;
 use crate::game::{Context, Game, ObjectId};
@@ -260,7 +260,7 @@ impl Game {
     /// C: worn.c:armcat_to_wornmask()
     /// C: worn.c:wearmask_to_obj()
     /// C: pager.c:ia_checkfile()
-    pub(crate) fn item_actions(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn item_actions(&mut self, object: ObjectId) -> CommandResult {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let mut lines: Vec<Keys> = Vec::new();
@@ -637,7 +637,7 @@ impl Game {
             }
         }
         self.destroy_window(win);
-        ECMD_OK
+        CommandResult::OK
     }
 }
 

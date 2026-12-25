@@ -10,7 +10,7 @@
 //!
 //! C: music.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::Level;
@@ -663,18 +663,18 @@ impl Game {
 
     /// The hero plays `instrument`.
     /// C: music.c:do_play_instrument()
-    pub(super) fn play_instrument(&mut self, instrument: ObjectId) -> i32 {
+    pub(super) fn play_instrument(&mut self, instrument: ObjectId) -> CommandResult {
         let kind = self.objects.get(instrument).kind;
         let drum = matches!(kind, LEATHER_DRUM | DRUM_OF_EARTHQUAKE);
         let harp = matches!(kind, WOODEN_HARP | MAGIC_HARP);
         if self.underwater() {
             self.you_cant("play music underwater!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !drum && !harp && !self.can_blow(Creature::Hero) {
             let name = self.the_simple_object_name(instrument);
             self.you(&format!("are incapable of playing {name}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let muddled =
             self.hero.stunned() || self.hero.has_property(CONFUSION) || self.hero.hallucination();
@@ -683,16 +683,16 @@ impl Game {
             answer = self.ask_yes_no_quit("Improvise?");
             if answer == b'q' {
                 self.print_message("Never mind.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         if answer != b'n' {
             self.improvise(instrument);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let Some(tune) = self.ask_for_tune() else {
             self.print_message("Never mind.");
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         let name = self.object_name(instrument);
         let name = self.catalog.the(&mut self.program, &name);
@@ -707,7 +707,7 @@ impl Game {
             self.exercise(A_WIS, true); // Just for trying.
             self.play_for_drawbridge(&tune);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The tune that the player wants to play, unless they change their mind.

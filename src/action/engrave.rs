@@ -12,7 +12,7 @@
 //! the `E` command.
 //! C: engrave.c
 
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::{Level, Terrain};
 use crate::game::Catalog;
 use crate::game::{Game, ObjectId};
@@ -547,7 +547,7 @@ struct EngravingAttempt {
     post_engrave_text: String,
     frosted: bool,
     /// C: ret
-    result: i32,
+    result: CommandResult,
 }
 
 // The `E` command.
@@ -778,7 +778,7 @@ impl Game {
                             == 0
                     {
                         self.wand_explode(object, 0);
-                        attempt.result = ECMD_TIME;
+                        attempt.result = CommandResult::TIME;
                         return false;
                     }
                     attempt.zapping_wand = true;
@@ -815,7 +815,7 @@ impl Game {
             }
             TOOL_CLASS if Some(object) == self.hero_extras.worn.blindfold => {
                 self.print_message("That is a bit difficult to engrave with, don't you think?");
-                attempt.result = ECMD_FAIL;
+                attempt.result = CommandResult::FAIL;
                 return false;
             }
             TOOL_CLASS if object_type == MAGIC_MARKER => {
@@ -903,9 +903,9 @@ impl Game {
     /// The `E` command.
     /// C: engrave.c:doengrave()
     /// C: engrave.c:doengrave_ctx_init()
-    pub(crate) fn engrave_command(&mut self) -> i32 {
+    pub(crate) fn engrave_command(&mut self) -> CommandResult {
         if !self.hero_can_engrave() {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
@@ -914,13 +914,13 @@ impl Game {
             can_write: true,
             kind: if writes_in_blood { ENGR_BLOOD } else { DUST },
             frosted: self.level.is_ice(x, y),
-            result: ECMD_OK,
+            result: CommandResult::OK,
             ..EngravingAttempt::default()
         };
         self.context.multi_turn = 0;
         self.context.loop_state.can_move_message = None;
         let Some(stylus) = self.get_object("write with", stylus_ok, false, true) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         self.engrave_with(&mut attempt, stylus);
         if attempt.refresh_display {
@@ -1101,7 +1101,7 @@ impl Game {
             {
                 self.cant_reach_floor(x, y, true, true);
             }
-            attempt.result = ECMD_TIME;
+            attempt.result = CommandResult::TIME;
             return;
         }
         // Something is written here already.
@@ -1149,7 +1149,7 @@ impl Game {
                     self.you(&format!(
                         "cannot wipe out the message that is {how} the {what} here."
                     ));
-                    attempt.result = ECMD_TIME;
+                    attempt.result = CommandResult::TIME;
                     return;
                 } else if attempt.kind != kind || c == b'n' {
                     if !self.hero.blind() || self.can_reach_floor(true) {
@@ -1159,7 +1159,7 @@ impl Game {
                 }
             } else if len >= BUFSZ - 1 {
                 self.there("is no room to add anything else here.");
-                attempt.result = ECMD_TIME;
+                attempt.result = CommandResult::TIME;
                 return;
             }
         }
@@ -1214,7 +1214,7 @@ impl Game {
                         let fade = self.objects.object_tense(&self.catalog, o, "fade");
                         self.print_message(&format!("{name}, then {fade}."));
                     }
-                    attempt.result = ECMD_TIME;
+                    attempt.result = CommandResult::TIME;
                 }
                 _ => self.print_message("Never mind."),
             }

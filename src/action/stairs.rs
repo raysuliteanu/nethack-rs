@@ -23,8 +23,7 @@
 //! C: questpgr.c
 //! C: stairs.c
 
-use crate::command::ECMD_OK;
-use crate::command::ECMD_TIME;
+use crate::command::CommandResult;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Level, Terrain};
@@ -98,13 +97,13 @@ impl Game {
     /// The `>` command.
     /// C: do.c:dodown()
     /// C: fountain.c:floating_above()
-    pub(crate) fn down_command(&mut self) -> i32 {
+    pub(crate) fn down_command(&mut self) -> CommandResult {
         self.set_move_command(crate::command::DIR_DOWN, 0);
         if self.hero_is_rooted() {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.steed_is_stuck(true) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (mut stairs_down, mut ladder_down) = (false, false);
@@ -122,12 +121,12 @@ impl Game {
                     self.tire_floating_artifacts();
                 }
                 if self.float_down(I_SPECIAL | crate::hero::attributes::TIMEOUT, W_ARTI) {
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
                 let level = self.hero.properties[LEVITATION];
                 if level.intrinsic == 0 && level.extrinsic.is_empty() {
                     self.your("latent levitation ceases.");
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
             }
             if level.blocked.is_empty() && self.hero.blind() {
@@ -158,7 +157,7 @@ impl Game {
                 };
                 self.report_floating_above(what);
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if self.hero.is_polymorphed() && you.ceiling_hider() && self.hero.undetected {
@@ -180,10 +179,10 @@ impl Game {
                     }
                 }
             }
-            return ECMD_TIME; // Came out of hiding; need '>' again to go down.
+            return CommandResult::TIME; // Came out of hiding; need '>' again to go down.
         }
         if self.hero_stuck_cannot_go("down") {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if !stairs_down && !ladder_down {
             let trap = self.level.trap_at(nethack_data::support::coord::Coord {
@@ -194,7 +193,7 @@ impl Game {
                 self.hero.teeters_at_pit(&self.level, t) || self.hero.escaped_shaft(&self.level, t)
             }) {
                 self.trigger_trap(trap, crate::monster::trap_effects::TOOKPLUNGE);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             // C goes on for a known hole that can be fallen through, but the
             // hero has escaped that one above.
@@ -214,51 +213,51 @@ impl Game {
             } else {
                 "go down here."
             });
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.topology.is_named(self.hero.level, "valley") && !self.hero.events.gehennom_entered {
             self.you("are standing at the gate to Gehennom.");
             self.print_message("Unspeakable cruelty and harm lurk down there.");
             if self.ask_yes_or_no("Are you sure you want to enter?") != b'y' {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.print_message("So be it.");
             self.hero.events.gehennom_entered = true; // Don't ask again.
         }
         if self.leashed_pet_is_away() {
             self.you("are held back by your pet!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.at_ladder =
             self.level.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_next_level(true);
         self.context.loop_state.at_ladder = false;
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The `<` command.
     /// C: do.c:doup()
-    pub(crate) fn up_command(&mut self) -> i32 {
+    pub(crate) fn up_command(&mut self) -> CommandResult {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let stairway = self.level.stairway_at(hero_x, hero_y);
         self.set_move_command(crate::command::DIR_UP, 0);
         if self.hero_is_rooted() {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // "Up" to get out of a pit...
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             self.climb_out_of_pit();
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if stairway.is_none_or(|s| !self.level.stairs[s].up) {
             self.you_cant("go up here.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.steed_is_stuck(true) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero_stuck_cannot_go("up") {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.near_capacity() > crate::hero::movement::SLT_ENCUMBER {
             let what = if self.level.terrain_at(hero_x, hero_y) == Terrain::Stairs {
@@ -267,7 +266,7 @@ impl Game {
                 "ladder"
             };
             self.your(&format!("load is too heavy to climb the {what}."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.topology.ledger_no(self.hero.level) == 1 {
             assert!(
@@ -281,18 +280,18 @@ impl Game {
                 true,
             ) != b'y'
             {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         if self.leashed_pet_is_away() {
             self.you("are held back by your pet!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.at_ladder =
             self.level.terrain_at(hero_x, hero_y) == Terrain::Ladder;
         self.go_to_previous_level(true);
         self.context.loop_state.at_ladder = false;
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Goes to the next level down, or where the stairs lead.

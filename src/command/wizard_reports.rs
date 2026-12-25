@@ -205,7 +205,7 @@ impl Game {
 
     /// The `#wizseenv` command: from which angles the hero has seen the map.
     /// C: wizcmds.c:wiz_show_seenv()
-    pub(super) fn show_seen_angles_command(&mut self) -> i32 {
+    pub(super) fn show_seen_angles_command(&mut self) -> crate::command::CommandResult {
         let hero = self.hero.position;
         let columns = COLNO as i16;
         let mut start = (hero.x - columns / 4).max(1);
@@ -227,13 +227,13 @@ impl Game {
             })
             .collect();
         self.show_report(WindowKind::Text, &lines, true);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#vision` command: what the hero could see, sees, and what is lit
     /// for now.
     /// C: wizcmds.c:wiz_show_vision()
-    pub(super) fn show_vision_command(&mut self) -> i32 {
+    pub(super) fn show_vision_command(&mut self) -> crate::command::CommandResult {
         let mut lines = vec![
             format!(
                 "Flags: 0x{COULD_SEE:x} could see, 0x{IN_SIGHT:x} in sight, 0x{TEMP_LIT:x} temp lit"
@@ -251,12 +251,12 @@ impl Game {
             lines.push(row.trim_end_matches(' ').to_owned());
         }
         self.show_report(WindowKind::Text, &lines, true);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wmode` command: how each wall is drawn.
     /// C: wizcmds.c:wiz_show_wmodes()
-    pub(super) fn show_wall_modes_command(&mut self) -> i32 {
+    pub(super) fn show_wall_modes_command(&mut self) -> crate::command::CommandResult {
         let lines: Vec<String> = (0..ROWNO as i16)
             .map(|y| {
                 (1..COLNO as i16)
@@ -278,12 +278,12 @@ impl Game {
             })
             .collect();
         self.show_report(WindowKind::Text, &lines, true);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizborn` command: the kinds of monsters made, dead and gone.
     /// C: insight.c:doborn()
-    pub(super) fn show_births_command(&mut self) -> i32 {
+    pub(super) fn show_births_command(&mut self) -> crate::command::CommandResult {
         let mut lines = vec!["died born".to_owned()];
         for (species, vitals) in self.catalog.monster_vitals.iter().enumerate() {
             let gone = vitals.flags & (G_GENOD | G_EXTINCT);
@@ -306,12 +306,12 @@ impl Game {
         // UB-065, bug-compatible with C: the totals are left out.
         lines.push(String::new());
         self.show_report(WindowKind::Text, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizobjprobs` command: how often each kind of object is made.
     /// C: wizcmds.c:wiz_objprobs()
-    pub(super) fn show_object_odds_command(&mut self) -> i32 {
+    pub(super) fn show_object_odds_command(&mut self) -> crate::command::CommandResult {
         let types = &self.catalog.object_types.types[FIRST_OBJECT.index()..];
         let mut sums = std::collections::HashMap::new();
         for t in types {
@@ -337,13 +337,13 @@ impl Game {
             lines.push(format!("{odds:4} / {sum:4} ({percent}%): {name}"));
         }
         self.show_report(WindowKind::Text, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizmondiff` command: monsters whose difficulty in the table is not
     /// what it would be by the formula.
     /// C: wizcmds.c:wiz_mon_diff()
-    pub(super) fn show_monster_difficulties_command(&mut self) -> i32 {
+    pub(super) fn show_monster_difficulties_command(&mut self) -> crate::command::CommandResult {
         let mut lines = Vec::new();
         for (species, t) in self.catalog.monster_types.iter().enumerate() {
             if t.symbol == 0 {
@@ -368,13 +368,13 @@ impl Game {
             lines.push("No monster difficulty discrepancies were detected.".to_owned());
         }
         self.show_report(WindowKind::Text, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizdispmacros` command, which looks for glyphs that the display
     /// takes for something they are not.
     /// C: wizcmds.c:wiz_display_macros()
-    pub(super) fn check_glyphs_command(&mut self) -> i32 {
+    pub(super) fn check_glyphs_command(&mut self) -> crate::command::CommandResult {
         use crate::display::{
             glyph_is_map_symbol, glyph_is_monster, glyph_map_symbol, glyph_species,
         };
@@ -402,13 +402,13 @@ impl Game {
             lines.insert(0, "Display macro issues:".to_owned());
         }
         self.show_report(WindowKind::Text, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizthrowranges` command: how far the hero would throw one of
     /// each kind of object, and how far they would recoil.
     /// C: wizcmds.c:wiz_throwranges()
-    pub(super) fn show_throw_ranges_command(&mut self) -> i32 {
+    pub(super) fn show_throw_ranges_command(&mut self) -> crate::command::CommandResult {
         use crate::combat::hero_throwing::Toss;
         let recoils = self.topology.is_air_plane(self.hero.level) || self.hero.levitation();
         let mut lines = vec![
@@ -498,14 +498,14 @@ impl Game {
             ));
         }
         self.show_report(WindowKind::Text, &lines, true);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizcustom` command: the glyphs with symbols of the player's own.
     /// C: wizcmds.c:wiz_custom()
     /// C: wizcmds.c:wizcustom_callback()
     /// C: glyphs.c:wizcustom_glyphnames()
-    pub(super) fn show_custom_glyphs_command(&mut self) -> i32 {
+    pub(super) fn show_custom_glyphs_command(&mut self) -> crate::command::CommandResult {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         let tabs = self.options.instance_flags.menu_tab_sep;
@@ -562,14 +562,14 @@ impl Game {
         self.select_menu(win, PICK_NONE);
         self.destroy_window(win);
         self.redraw_screen();
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#timeout` command: what will happen when.
     /// C: timeout.c:wiz_timeout_queue()
     /// C: timeout.c:print_queue()
     /// C: timeout.c:kind_name()
-    pub(super) fn show_timers_command(&mut self) -> i32 {
+    pub(super) fn show_timers_command(&mut self) -> crate::command::CommandResult {
         let mut lines = vec![
             format!("Current time = {}.", self.clock.moves),
             String::new(),
@@ -638,12 +638,12 @@ impl Game {
             lines.push(format!("Level is no-teleport for {} {turns}.", left + 1));
         }
         self.show_report(WindowKind::Menu, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#lightsources` command.
     /// C: light.c:wiz_light_sources()
-    pub(super) fn show_lights_command(&mut self) -> i32 {
+    pub(super) fn show_lights_command(&mut self) -> crate::command::CommandResult {
         let hero = self.hero.position;
         let mut lines = vec![
             format!("Mobile light sources: hero @ ({:2},{:2})", hero.x, hero.y),
@@ -680,13 +680,13 @@ impl Game {
             ));
         }
         self.show_report(WindowKind::Menu, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#wizwhere` command: the special levels and branches.
     /// C: wizcmds.c:wiz_where()
     /// C: dungeon.c:print_dungeon()
-    pub(super) fn show_dungeon_command(&mut self) -> i32 {
+    pub(super) fn show_dungeon_command(&mut self) -> crate::command::CommandResult {
         let win = self.window.create_window(WindowKind::Menu);
         self.list_dungeon(win, None);
         let mut lines = Vec::new();
@@ -735,7 +735,7 @@ impl Game {
         }
         self.window.display_window(win, true);
         self.destroy_window(win);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The player picks a level from a menu of special ones and those with
@@ -903,7 +903,7 @@ impl Game {
     /// random texts.
     /// C: wizcmds.c:wiz_rumor_check()
     /// C: rumors.c:rumor_check()
-    pub(super) fn check_rumors_command(&mut self) -> i32 {
+    pub(super) fn check_rumors_command(&mut self) -> crate::command::CommandResult {
         let mut lines = self.program.rumor_file_report();
         for (what, file) in [
             ("Engravings:", "engrave"),
@@ -915,13 +915,13 @@ impl Game {
             lines.extend(self.program.text_file_report(file));
         }
         self.show_report(WindowKind::Text, &lines, true);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The `#stats` command: how much memory C would use for this game.
     /// C: wizcmds.c:wiz_show_stats()
     /// C: dungeon.c:overview_stats()
-    pub(super) fn show_memory_command(&mut self) -> i32 {
+    pub(super) fn show_memory_command(&mut self) -> crate::command::CommandResult {
         const HEADER: &str = "                             count  bytes";
         const SEPARATOR: &str = "---------------------------  ----- -------";
         let monsters = |g: &Self, head| g.monsters.monster_chain(head);
@@ -1036,7 +1036,7 @@ impl Game {
         lines.push(SEPARATOR.to_owned());
         lines.push(grand_total.line("  Grand total"));
         self.show_report(WindowKind::Text, &lines, false);
-        crate::command::ECMD_OK
+        crate::command::CommandResult::OK
     }
 
     /// The bytes C uses for object `object`, without its contents.

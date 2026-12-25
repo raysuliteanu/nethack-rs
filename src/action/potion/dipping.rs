@@ -15,7 +15,7 @@
 //! C: mkobj.c
 
 use super::drink_ok;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::game::Hero;
 use crate::game::HeroExtras;
@@ -59,7 +59,7 @@ fn dip_hands_ok(game: &Game, object: Option<ObjectId>) -> ObjectSuitability {
 impl Game {
     /// The `#dip` command.
     /// C: potion.c:dodip()
-    pub(crate) fn dip_command(&mut self) -> i32 {
+    pub(crate) fn dip_command(&mut self) -> CommandResult {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let here = self.level.terrain_at(x, y);
         let at_pool = self.is_pool(x, y);
@@ -72,12 +72,12 @@ impl Game {
         let at_here = !self.options.instance_flags.menu_requested && !into.is_empty();
         let what_ok = if at_here { dip_hands_ok } else { dip_ok };
         let Some(chosen) = self.get_object("dip", what_ok, false, true) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         if let Chosen::Object(object) = chosen
             && self.refuse_inaccessible(object, "dip")
         {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.allow_other_choice = false;
         let (name, short) = match chosen {
@@ -115,7 +115,7 @@ impl Game {
             };
             if self.ask_yes_or_no(&format!("Dip {name} into the {into}?")) == b'y' {
                 self.dip_here(chosen, &into);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             self.context.loop_state.allow_other_choice = true;
         }
@@ -123,7 +123,7 @@ impl Game {
         self.context.loop_state.allow_other_choice = false;
         match potion {
             Some(Chosen::Object(potion)) => self.potion_dip(chosen, potion),
-            _ => ECMD_CANCEL,
+            _ => CommandResult::CANCEL,
         }
     }
 
@@ -185,10 +185,10 @@ impl Game {
 
     /// Dips something into a potion picked from the inventory menu.
     /// C: potion.c:dip_into()
-    pub(crate) fn dip_into(&mut self) -> i32 {
+    pub(crate) fn dip_into(&mut self) -> CommandResult {
         self.context.loop_state.allow_other_choice = false;
         let Some(Chosen::Object(potion)) = self.get_object("dip", drink_ok, false, false) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         let one_of = if self.objects.is_plural(&self.catalog, potion) {
             "one of "
@@ -198,12 +198,12 @@ impl Game {
         let name = self.the_simple_object_name(potion);
         let word = format!("dip into {one_of}{name}");
         let Some(chosen) = self.get_object(&word, dip_ok, false, true) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         if let Chosen::Object(object) = chosen
             && self.refuse_inaccessible(object, "dip")
         {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.potion_dip(chosen, potion)
     }
@@ -249,10 +249,10 @@ impl Game {
 
     /// Dips `dipped` into potion `potion`.
     /// C: potion.c:potion_dip()
-    fn potion_dip(&mut self, dipped: Chosen, potion: ObjectId) -> i32 {
+    fn potion_dip(&mut self, dipped: Chosen, potion: ObjectId) -> CommandResult {
         if dipped == Chosen::Object(potion) && self.objects.get(potion).quantity == 1 {
             self.print_message("That is a potion bottle, not a Klein bottle!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Chosen::Object(object) = dipped else {
             let hand = self
@@ -261,7 +261,7 @@ impl Game {
             self.you(&format!(
                 "can't fit your {hand} into the mouth of the bottle!"
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         self.objects.get_mut(object).previously_picked_up = false;
         self.objects.get_mut(potion).in_use = true;
@@ -276,13 +276,13 @@ impl Game {
             let seen = self.hero.sees_own_object_glow(&self.hero_extras, object);
             if self.water_potion_dip(potion, object, seen, &glows) {
                 self.poof(potion);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         } else if object_type == POT_POLYMORPH || potion_type == POT_POLYMORPH {
             return self.dip_polymorph(object, potion);
         } else if class == POTION_CLASS && object_type != potion_type {
             self.mix_potions(object, potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if potion_type == POT_ACID
             && object_type == CORPSE
@@ -304,12 +304,12 @@ impl Game {
             if potion_looks_known {
                 self.try_call(potion);
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if potion_type == POT_WATER && object_type == TOWEL {
             self.print_message_the("towel soaks it up!");
             self.poof(potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.objects.is_poisonable(&self.catalog, object) {
             // C `opoisoned`
@@ -326,7 +326,7 @@ impl Game {
                 self.print_message(&format!("{buf} forms a coating on {name}."));
                 self.objects.get_mut(object).trapped = true;
                 self.poof(potion);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             if poisoned
                 && !self.objects.is_permanently_poisoned(object)
@@ -340,7 +340,7 @@ impl Game {
                 self.print_message(&format!("A coating wears off {name}."));
                 self.objects.get_mut(object).trapped = false;
                 self.poof(potion);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         if potion_type == POT_ACID
@@ -348,7 +348,7 @@ impl Game {
                 != ErosionOutcome::Nothing
         {
             self.poof(potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let weapon = class == WEAPON_CLASS || self.objects.is_weapon_tool(&self.catalog, object);
         if potion_type == POT_OIL && self.objects.get(potion).lit {
@@ -359,7 +359,7 @@ impl Game {
                 self.make_known(potion_type);
             }
             self.use_up(potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if potion_type == POT_OIL && (weapon || potion_cursed) {
             let mut exercise_wisdom = false;
@@ -410,26 +410,26 @@ impl Game {
                 self.make_known(potion_type);
             }
             self.use_up(potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if (object_type == OIL_LAMP || object_type == MAGIC_LAMP) && potion_type == POT_OIL {
             self.fill_lamp(object, potion);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.objects.get_mut(potion).in_use = false;
         if (object_type == UNICORN_HORN || object_type == AMETHYST)
             && let Some(mixture) = self.objects.mix_type(&mut self.rng, object, potion)
         {
             self.neutralize_potion(object, potion, mixture);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.print_message("Interesting...");
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Dips `object` in potion `potion`, one of which is of polymorph.
     /// C: potion.c:potion_dip()
-    fn dip_polymorph(&mut self, object: ObjectId, potion: ObjectId) -> i32 {
+    fn dip_polymorph(&mut self, object: ObjectId, potion: ObjectId) -> CommandResult {
         let object_type = self.objects.get(object).kind;
         let other = if object_type == POT_POLYMORPH {
             potion
@@ -439,7 +439,7 @@ impl Game {
         if self.object_unpolymorphable(other) {
             self.print_message("Nothing happens.");
             self.objects.get_mut(potion).in_use = false;
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.first_breach(|c| &mut c.polymorphed_objects) {
             let text = format!("polymorphed {} first item", self.flags.hero_his());
@@ -457,7 +457,7 @@ impl Game {
                 self.poof(potion);
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// A ghost comes out of a bottle.

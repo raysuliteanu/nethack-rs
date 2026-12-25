@@ -22,7 +22,7 @@
 
 use super::{ZT_FIRE, zap_position};
 use crate::combat::explosions::{BlastLook, BlastSource};
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::{D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED};
 use crate::game::{Game, ObjectId};
@@ -397,16 +397,16 @@ impl Game {
 
     /// The `z` command.
     /// C: zap.c:dozap()
-    pub(crate) fn zap_command(&mut self) -> i32 {
+    pub(crate) fn zap_command(&mut self) -> CommandResult {
         if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to zap anything in your current form.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.check_capacity(None) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(Chosen::Object(object)) = self.get_object("zap", zap_ok, false, false) else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         self.charge_for_use(object, false);
         let o = self.objects.get(object);
@@ -418,7 +418,7 @@ impl Game {
         } else if cursed && self.rng.below(WAND_BACKFIRE_CHANCE) == 0 {
             self.backfire(object);
             self.exercise(A_STR, false);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         } else if need_dir && !self.get_direction(None) {
             if !self.hero.blind() {
                 let name = self.object_name(object);
@@ -451,7 +451,7 @@ impl Game {
             }
             _ => self.update_inventory(),
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Cursed wand `object` blows up.

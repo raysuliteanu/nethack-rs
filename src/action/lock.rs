@@ -15,7 +15,7 @@
 //! C: lock.c
 //! C: trap.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::{
     D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, Terrain,
 };
@@ -786,10 +786,10 @@ impl Game {
 
     /// Tries to force a chest with the wielded weapon.
     /// C: lock.c:doforce()
-    pub(crate) fn force_command(&mut self) -> i32 {
+    pub(crate) fn force_command(&mut self) -> CommandResult {
         if self.hero.swallowed {
             self.you_cant("force anything from inside here.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.has_forcing_weapon() {
             let text = match self.hero_extras.worn.weapon {
@@ -810,12 +810,12 @@ impl Game {
                 }
             };
             self.you_cant(&format!("force anything {text}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Coord { x, y } = self.hero.position;
         if !self.can_reach_floor(true) {
             self.cant_reach_floor(x, y, true, false);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let weapon = self.hero_extras.worn.weapon.expect("a forcing weapon");
         let pries = self.objects.is_blade(&self.catalog, weapon)
@@ -825,7 +825,7 @@ impl Game {
             self.you("resume your attempt to force the lock.");
             self.context
                 .set_occupation(OccupationAction::ForceLock, "forcing the lock", 0);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // A lock is made only for the honest man, the thief will break it.
         self.context.loop_state.lock_work.container = None;
@@ -848,7 +848,7 @@ impl Game {
             let query = self.query_about(object, "There is ", " here; force its lock?", "a box");
             self.objects.get_mut(object).lock_known = true;
             match self.ask_yes_no_quit(&query) {
-                b'q' => return ECMD_OK,
+                b'q' => return CommandResult::OK,
                 b'n' => continue,
                 _ => {}
             }
@@ -876,7 +876,7 @@ impl Game {
         } else {
             self.you("decide not to force the issue.");
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Whether the hero bumps into a mimic that poses as a door.
@@ -904,23 +904,23 @@ impl Game {
     }
 
     /// C: lock.c:doopen()
-    pub(crate) fn open_command(&mut self) -> i32 {
+    pub(crate) fn open_command(&mut self) -> CommandResult {
         self.open_at(None)
     }
 
     /// Tries to open the door at `at`, as walking into it with the
     /// `autoopen` option does.
-    pub(crate) fn open_door_in_direction(&mut self, at: Coord) -> i32 {
+    pub(crate) fn open_door_in_direction(&mut self, at: Coord) -> CommandResult {
         self.open_at(Some(at))
     }
 
     /// Tries to open the door at `at`, or asks which.
     /// C: lock.c:doopen_indir()
-    fn open_at(&mut self, at: Option<Coord>) -> i32 {
-        let mut result = ECMD_OK;
+    fn open_at(&mut self, at: Option<Coord>) -> CommandResult {
+        let mut result = CommandResult::OK;
         if self.hero.has_no_hands(&self.catalog) {
             self.you_cant("open anything -- you have no hands!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let hero = self.hero.position;
         let in_pit =
@@ -936,7 +936,7 @@ impl Game {
                 .then_some("Open where? [.>]");
                 match self.ask_adjacent_location(prompt, None) {
                     Some(at) => at,
-                    None => return ECMD_OK,
+                    None => return CommandResult::OK,
                 }
             }
         };
@@ -950,15 +950,15 @@ impl Game {
         // incorrect once open at hero's spot became an alternate way to loot.
         if in_pit {
             self.you_cant("reach over the edge of the pit.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.stumbles_on_door_mimic(x, y) {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
         if self.hero.confusion() || self.hero.stunned() {
-            result = ECMD_TIME;
+            result = CommandResult::TIME;
         }
         {
             let index = crate::dungeon::level::cell_index(x, y);
@@ -968,7 +968,7 @@ impl Game {
             self.update_location(x, y);
             let now = &self.level.memory[index];
             if now.glyph != glyph || now.last_seen_terrain != seen {
-                result = ECMD_TIME; // Learned something.
+                result = CommandResult::TIME; // Learned something.
             }
         }
         let door = *self.level.cell(spot).expect("on the map");
@@ -1007,9 +1007,9 @@ impl Game {
                     .flatten();
                 if tool.is_some() {
                     return if self.pick_lock(tool, Some(spot), None) {
-                        ECMD_TIME
+                        CommandResult::TIME
                     } else {
-                        ECMD_OK
+                        CommandResult::OK
                     };
                 }
                 // Kicking is different when mounted.
@@ -1023,7 +1023,7 @@ impl Game {
                     self.context
                         .queue_direction(direction.0, direction.1, direction.2);
                     // Time passes when the kick takes place.
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
             }
             return result;
@@ -1053,7 +1053,7 @@ impl Game {
             self.interface.set_message_location(x, y);
             self.print_message_the("door resists!");
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// How well the hero does with doors.
@@ -1101,24 +1101,24 @@ impl Game {
 
     /// Tries to close a door.
     /// C: lock.c:doclose()
-    pub(crate) fn close_command(&mut self) -> i32 {
-        let mut result = ECMD_OK;
+    pub(crate) fn close_command(&mut self) -> CommandResult {
+        let mut result = CommandResult::OK;
         if self.hero.has_no_hands(&self.catalog) {
             self.you_cant("close anything -- you have no hands!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
             self.you_cant("reach over the edge of the pit.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
         if self.hero.is_at(x, y) && !self.hero.has_property(PASSES_WALLS) {
             self.you("are in the way!");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let see = if self.hero.blind() { "feel" } else { "see" };
         if !crate::dungeon::level::is_on_map(x, y) {
@@ -1126,15 +1126,15 @@ impl Game {
             return result;
         }
         if self.stumbles_on_door_mimic(x, y) {
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // When choosing a direction is impaired, use a turn regardless of
         // whether a door is successfully targeted.
         if self.hero.confusion() || self.hero.stunned() {
-            result = ECMD_TIME;
+            result = CommandResult::TIME;
         }
         if self.hero.blind() && self.learns_by_feeling(x, y) {
-            result = ECMD_TIME; // Learned something.
+            result = CommandResult::TIME; // Learned something.
         }
         let at = Coord { x, y };
         let door = *self.level.cell(at).expect("on the map");
@@ -1183,7 +1183,7 @@ impl Game {
                 self.print_message_the("door resists!");
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// `object` breaks with the chest it was in.

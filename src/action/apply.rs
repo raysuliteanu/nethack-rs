@@ -10,7 +10,7 @@
 //! Using tools (`apply.c`): the `a` command, jumping and rubbing.
 //! C: apply.c
 
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::{HAND, HEAD};
@@ -203,20 +203,20 @@ impl Game {
     /// C: apply.c:doapply()
     /// C: do_wear.c:cursed()
     /// C macro: obj.h:is_pole()
-    pub(crate) fn apply_command(&mut self) -> i32 {
+    pub(crate) fn apply_command(&mut self) -> CommandResult {
         if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("aren't able to use or apply tools in your current form.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.check_capacity(None) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let object = match self.get_object("use or apply", apply_ok, false, false) {
             Some(Chosen::Object(object)) => object,
-            _ => return ECMD_CANCEL,
+            _ => return CommandResult::CANCEL,
         };
         if !self.retouch_object(object, false) {
-            return ECMD_TIME; // Evading your grasp costs a turn; just be grateful.
+            return CommandResult::TIME; // Evading your grasp costs a turn; just be grateful.
         }
         match self.objects.get(object).class {
             WAND_CLASS => return self.do_break_wand(object),
@@ -226,7 +226,7 @@ impl Game {
         }
         let Some(result) = self.apply_tool(object) else {
             self.print_message("Sorry, I don't know how to use that.");
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         };
         if self.objects.contains(object) && self.objects.get(object).artifact != 0 {
             return result | self.artifact_speaks(object);
@@ -236,7 +236,7 @@ impl Game {
 
     /// Applies `object`, if the hero knows how.
     /// C: apply.c:doapply()
-    fn apply_tool(&mut self, object: ObjectId) -> Option<i32> {
+    fn apply_tool(&mut self, object: ObjectId) -> Option<CommandResult> {
         let object_type = self.objects.get(object).kind;
         Some(match object_type {
             BLINDFOLD | LENSES => {
@@ -256,7 +256,7 @@ impl Game {
                         self.you(&format!("are already {how}."));
                     }
                 }
-                ECMD_TIME
+                CommandResult::TIME
             }
             CREAM_PIE => self.use_cream_pie(object),
             LUMP_OF_ROYAL_JELLY => self.use_royal_jelly(object),
@@ -267,30 +267,30 @@ impl Game {
             }
             BAG_OF_TRICKS => {
                 self.use_bag_of_tricks(object, false);
-                ECMD_TIME
+                CommandResult::TIME
             }
             CAN_OF_GREASE => self.use_grease(object),
             LOCK_PICK | CREDIT_CARD | SKELETON_KEY => {
                 if self.pick_lock(Some(object), None, None) {
-                    ECMD_TIME
+                    CommandResult::TIME
                 } else {
-                    ECMD_OK
+                    CommandResult::OK
                 }
             }
             PICK_AXE | DWARVISH_MATTOCK => self.apply_digging_tool(object),
             TINNING_KIT => {
                 self.use_tinning_kit(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             LEASH => self.use_leash(object),
             SADDLE => self.use_saddle(object),
             MAGIC_WHISTLE => {
                 self.use_magic_whistle(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             TIN_WHISTLE => {
                 self.use_whistle(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             EUCALYPTUS_LEAF => {
                 if self.objects.get(object).blessed {
@@ -308,42 +308,42 @@ impl Game {
                 } else {
                     self.use_whistle(object);
                 }
-                ECMD_TIME
+                CommandResult::TIME
             }
             STETHOSCOPE => self.use_stethoscope(object),
             MIRROR => self.use_mirror(object),
             BELL | BELL_OF_OPENING => {
                 self.use_bell(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             CANDELABRUM_OF_INVOCATION => {
                 self.use_candelabrum(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             WAX_CANDLE | TALLOW_CANDLE => {
                 self.use_candle(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN => {
                 self.use_lamp(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             POT_OIL => {
                 self.light_cocktail(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             EXPENSIVE_CAMERA => self.use_camera(object),
             TOWEL => self.use_towel(object),
             CRYSTAL_BALL => {
                 self.use_crystal_ball(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             MAGIC_MARKER => self.write_command(object),
             TIN_OPENER => self.use_tin_opener(object),
             FIGURINE => self.use_figurine(object),
             UNICORN_HORN => {
                 self.use_unicorn_horn(Some(object));
-                ECMD_TIME
+                CommandResult::TIME
             }
             WOODEN_FLUTE | MAGIC_FLUTE | TOOLED_HORN | FROST_HORN | FIRE_HORN | WOODEN_HARP
             | MAGIC_HARP | BUGLE | LEATHER_DRUM | DRUM_OF_EARTHQUAKE => {
@@ -351,16 +351,16 @@ impl Game {
             }
             HORN_OF_PLENTY => {
                 self.use_horn_of_plenty(object, false, None);
-                ECMD_TIME
+                CommandResult::TIME
             }
             LAND_MINE | BEARTRAP => {
                 self.use_trap(object);
-                ECMD_TIME
+                CommandResult::TIME
             }
             FLINT | LUCKSTONE | LOADSTONE | TOUCHSTONE => self.use_stone(object),
             BANANA if self.hero.hallucination() => {
                 self.print_message("It rings! ... But no-one answers.");
-                ECMD_TIME
+                CommandResult::TIME
             }
             _ => {
                 let skill = if self.objects.get(object).class == WEAPON_CLASS {
@@ -391,7 +391,7 @@ impl Game {
     /// Breaks wand `object` in two.
     /// C: apply.c:do_break_wand()
     /// C: apply.c:discard_broken_wand()
-    fn do_break_wand(&mut self, object: ObjectId) -> i32 {
+    fn do_break_wand(&mut self, object: ObjectId) -> CommandResult {
         let object_type = self.objects.get(object).kind;
         let fragile = matches!(
             self.catalog.object_types.description(object_type.index()),
@@ -400,17 +400,17 @@ impl Game {
         if self.creature_type(Creature::Hero).has_no_hands() {
             let name = self.your_object_name(object);
             self.you_cant(&format!("break {name} without hands!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.freehand() {
             let hands = plural(self.hero.body_part(&self.catalog, HAND));
             self.your(&format!("{hands} are occupied!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.current_attribute(A_STR) < if fragile { 5 } else { 10 } {
             let name = self.your_object_name(object);
             self.you(&format!("don't have the strength to break {name}!"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         const ASK: &str = "Are you really sure you want to break ";
         let name = self
@@ -422,7 +422,7 @@ impl Game {
             )
             .unwrap_or_else(|| "the wand".to_owned());
         if !self.ask_if(crate::flags::PARANOID_BREAK_WAND, &format!("{ASK}{name}?")) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let name = self.your_object_name(object);
         let head = self.hero.body_part(&self.catalog, HEAD);
@@ -446,12 +446,12 @@ impl Game {
             }
             if self.broken_wand_explodes(object) {
                 self.discard_broken_wand(object);
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         self.print_message("But nothing else happens...");
         self.discard_broken_wand(object);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:discard_broken_wand()

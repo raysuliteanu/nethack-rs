@@ -347,7 +347,7 @@ impl Game {
                             // Option `autounlock` may have queued a kick at the
                             // door. That is the next command if the door counts
                             // as opened.
-                            let will_kick = result == crate::command::ECMD_OK
+                            let will_kick = result == crate::command::CommandResult::OK
                                 && self.context.is_command_queued("kick");
                             self.context.action.door_opened =
                                 will_kick || !self.level.closed_door(x, y);

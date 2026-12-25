@@ -14,7 +14,7 @@
 //!
 //! C: artifact.c
 
-use crate::command::{ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
@@ -363,7 +363,7 @@ impl Game {
     /// Wielded `object` speaks, if it is an artifact that does: whether that
     /// took time.
     /// C: artifact.c:arti_speak()
-    pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn artifact_speaks(&mut self, object: ObjectId) -> CommandResult {
         if !self.objects.is_artifact(object)
             || !self
                 .objects
@@ -371,7 +371,7 @@ impl Game {
                 .special_effects
                 .contains(SPFX_SPEAK)
         {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let truth = self.objects.blessing_sign(object);
         let rumor = self.get_rumor(truth, true);
@@ -382,7 +382,7 @@ impl Game {
         } else {
             &rumor
         });
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Worn or wielded `object` starts to give light, if it is one that does.

@@ -14,7 +14,7 @@
 //! taking them out.
 //! C: pickup.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::{Level, Terrain};
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_FORCE, AUTOUNLOCK_UNTRAP};
 use crate::flags::{MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
@@ -198,7 +198,7 @@ impl Game {
 
     /// The `#loot` command.
     /// C: pickup.c:doloot()
-    pub(crate) fn loot_command(&mut self) -> i32 {
+    pub(crate) fn loot_command(&mut self) -> CommandResult {
         self.context.loot_reset_just_picked = true;
         let result = self.loot_core();
         self.context.loot_reset_just_picked = false;
@@ -305,12 +305,12 @@ impl Game {
 
     /// The hero loots a monster, or a place next to them.
     /// C: pickup.c:doloot_core()
-    fn loot_in_direction(&mut self) -> i32 {
+    fn loot_in_direction(&mut self) -> CommandResult {
         let Some(at) = self.ask_adjacent_location(
             Some("Loot in what direction?"),
             Some("Invalid loot location"),
         ) else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         let underfoot = self.hero.is_at(at.x, at.y);
         let has_container = !self
@@ -323,7 +323,7 @@ impl Game {
         if self.hero.dz < 0 {
             let ceiling = self.ceiling(at);
             self.you(&format!("don't find anything to loot on the {ceiling}."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let monster = self.level.monster_at_position(at.x, at.y);
         let (mut time, mut asked, mut looted) = (0, false, false);
@@ -354,7 +354,11 @@ impl Game {
                 self.you(&format!("don't find anything {other}{there} to loot."));
             }
         }
-        if time != 0 { ECMD_TIME } else { ECMD_OK }
+        if time != 0 {
+            CommandResult::TIME
+        } else {
+            CommandResult::OK
+        }
     }
 
     /// The hero takes the saddle off `monster`, or picks things up inside it:
@@ -420,22 +424,22 @@ impl Game {
     }
 
     /// C: pickup.c:doloot_core()
-    fn loot_core(&mut self) -> i32 {
+    fn loot_core(&mut self) -> CommandResult {
         self.context.loop_state.abort_looting = false;
         if self.check_capacity(None) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.catalog.monster_types[self.hero.current_species.index()].has_no_hands() {
             self.you("have no hands!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.confusion() {
             if self.rng.below(6) != 0 && self.reverse_loot() {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             if self.rng.below(2) != 0 {
                 self.print_message("Being confused, you find nothing to loot.");
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         }
         if self.options.instance_flags.menu_requested {
@@ -446,10 +450,10 @@ impl Game {
 
     /// The hero loots containers on the floor, or says that there are none.
     /// C: pickup.c:doloot_core()
-    fn loot_containers_here(&mut self) -> i32 {
+    fn loot_containers_here(&mut self) -> CommandResult {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let conts = self.level.containers_at(&self.objects, x, y);
-        let mut time_passed = 0;
+        let mut time_passed = CommandResult::OK;
         if conts.is_empty() {
             let cell = self.level.cell(self.hero.position).expect("on the map");
             if cell.terrain == Terrain::Grave {
@@ -459,10 +463,10 @@ impl Game {
                 return self.loot_in_direction();
             }
             self.you("don't find anything here to loot.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.able_to_loot(true) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.feel_for_cockatrice(x, y);
         let chosen = if conts.len() > 1 {
@@ -482,7 +486,7 @@ impl Game {
                         return self.loot_in_direction();
                     }
                     self.you("don't find anything here to loot.");
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
                 p => p
                     .unwrap_or_default()
@@ -500,7 +504,11 @@ impl Game {
                 break;
             }
         }
-        if time_passed != 0 { ECMD_TIME } else { ECMD_OK }
+        if time_passed != CommandResult::OK {
+            CommandResult::TIME
+        } else {
+            CommandResult::OK
+        }
     }
 
     /// Opens floor container `contents` to loot it.
@@ -510,7 +518,7 @@ impl Game {
         contained: ObjectId,
         more_containers: bool,
         is_only_one: bool,
-    ) -> i32 {
+    ) -> CommandResult {
         let o = self.objects.get(contained);
         if o.locked {
             let lock_known = o.lock_known;
@@ -534,9 +542,9 @@ impl Game {
                     // Attempting to unlock might trigger a trap which destroys
                     // the container.
                     return if self.pick_lock(tool, Some(hero), Some(contained)) {
-                        ECMD_TIME
+                        CommandResult::TIME
                     } else {
-                        ECMD_OK
+                        CommandResult::OK
                     };
                 }
                 // A single container might be forced open; that asks.
@@ -545,7 +553,7 @@ impl Game {
                     self.context.loop_state.abort_looting = true;
                 }
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.objects.get_mut(contained).lock_known = true;
         if self.objects.get(contained).kind == BAG_OF_TRICKS {
@@ -557,7 +565,7 @@ impl Game {
             self.lose_hit_points(damage, "carnivorous bag");
             self.make_known(BAG_OF_TRICKS);
             self.context.loop_state.abort_looting = true;
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.use_container(contained, false, more_containers)
     }
@@ -978,12 +986,12 @@ impl Game {
         item: ObjectId,
         held: bool,
         more_containers: bool,
-    ) -> i32 {
-        let mut used = ECMD_OK;
+    ) -> CommandResult {
+        let mut used = CommandResult::OK;
         self.context.loop_state.abort_looting = false;
         self.context.loop_state.first_sale = true;
         if !self.hero_has_hands() {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.objects.get(item).lock_known {
             self.objects.get_mut(item).lock_known = true;
@@ -998,7 +1006,7 @@ impl Game {
             if held {
                 self.you("must put it down to unlock.");
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if o.trapped {
             if held {
@@ -1007,13 +1015,13 @@ impl Game {
             }
             self.opening_springs_trap(item, "opening a container");
             self.context.loop_state.abort_looting = true;
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.context.loop_state.current_container = Some(item);
         let quantum_cat = self.objects.is_schroedingers_box(item);
         if quantum_cat {
             self.observe_quantum_cat(item, true);
-            used = ECMD_TIME;
+            used = CommandResult::TIME;
         }
         let o = self.objects.get(item);
         let cursed_magic_bag = Self::is_magic_bag(o.kind) && o.cursed && o.contents.is_some();
@@ -1021,7 +1029,7 @@ impl Game {
             // C works out the weight again only if it lost shop goods.
             let loss = self.bag_of_holding_loss(item, held);
             if loss != 0 {
-                used = ECMD_TIME;
+                used = CommandResult::TIME;
                 self.report_lost_goods(loss);
                 self.objects.get_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
             }
@@ -1069,7 +1077,7 @@ impl Game {
                     item,
                     may_take_out,
                     may_put_in,
-                    used != ECMD_OK,
+                    used != CommandResult::OK,
                     more_containers,
                 )
             };
@@ -1081,7 +1089,7 @@ impl Game {
                 break c;
             }
             if !self.objects.get(item).contents_known {
-                used = ECMD_TIME;
+                used = CommandResult::TIME;
             }
             self.container_contents(item);
         };
@@ -1115,7 +1123,7 @@ impl Game {
                 && let Some(Chosen::Object(object)) = self.get_object("stash", stash_ok, true, true)
             {
                 if self.in_container(object) != 0 {
-                    used = ECMD_TIME;
+                    used = CommandResult::TIME;
                 } else {
                     self.unsplit_object(object);
                 }
@@ -1125,7 +1133,7 @@ impl Game {
                 used |= self.loot_out(item, &empty_message);
             }
         }
-        if used != ECMD_OK {
+        if used != CommandResult::OK {
             if let Some(container) = self.context.loop_state.current_container {
                 self.objects.get_mut(container).contents_known = true;
             }
@@ -1141,13 +1149,17 @@ impl Game {
     }
 
     /// Takes things out of container `object`, or says it is empty.
-    fn loot_out(&mut self, object: ObjectId, empty_message: &str) -> i32 {
+    fn loot_out(&mut self, object: ObjectId, empty_message: &str) -> CommandResult {
         if self.objects.get(object).contents.is_none() {
             self.print_message(empty_message);
             let o = self.objects.get_mut(object);
             let learned = !o.contents_known;
             o.contents_known = true;
-            return i32::from(learned);
+            return if learned {
+                CommandResult::TIME
+            } else {
+                CommandResult::OK
+            };
         }
         self.context.loop_state.menu_classes.add(0);
         let used = self.loot(false);
@@ -1332,7 +1344,7 @@ impl Game {
     /// Takes things out of the current container, or with `put_in` puts
     /// things in, asking in the way the `menustyle` option says.
     /// C: pickup.c:traditional_loot()
-    fn loot(&mut self, put_in: bool) -> i32 {
+    fn loot(&mut self, put_in: bool) -> CommandResult {
         let earlier = if self.flags.menu_style == MENU_TRADITIONAL {
             let container = self
                 .context
@@ -1351,7 +1363,7 @@ impl Game {
             let prefix = if put_in { "put into " } else { "take out of " };
             let action = self.query_about(container, prefix, "", "it");
             match self.ask_for_classes(&action, &objects) {
-                ClassAnswer::Cancelled => return ECMD_OK,
+                ClassAnswer::Cancelled => return CommandResult::OK,
                 ClassAnswer::Menu { everything } => Some(everything),
                 ClassAnswer::Classes(chosen) => {
                     let classes = if chosen.one_at_a_time {
@@ -1360,20 +1372,25 @@ impl Game {
                         &chosen.classes[..]
                     };
                     let count = self.act_on_each(task, classes, chosen.everything, 0, None);
-                    return if count != 0 { ECMD_TIME } else { ECMD_OK };
+                    return if count != 0 {
+                        CommandResult::TIME
+                    } else {
+                        CommandResult::OK
+                    };
                 }
             }
         } else {
             None
         };
-        i32::from(self.menu_loot(put_in, earlier) > 0)
+        // C turns menu_loot()'s result into a boolean, 1 or 0.
+        CommandResult::from_bits_retain(i32::from(self.menu_loot(put_in, earlier).bits() > 0))
     }
 
     /// Takes things out of the current container, or with `put_in` puts
     /// things in, as picked from menus: for an `earlier` choice of everything
     /// or of classes, or else one asked for here.
     /// C: pickup.c:menu_loot()
-    fn menu_loot(&mut self, put_in: bool, earlier: Option<bool>) -> i32 {
+    fn menu_loot(&mut self, put_in: bool, earlier: Option<bool>) -> CommandResult {
         let container = self
             .context
             .loop_state
@@ -1407,7 +1424,7 @@ impl Game {
             let prompt = self.query_about(container, prompt, "?", "it");
             picks = self.query_category(&prompt, head(self), flags, PICK_ANY);
             if picks.is_empty() {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         }
         let (mut everything, mut auto_pick) = (false, false);
@@ -1493,7 +1510,11 @@ impl Game {
                 }
             }
         }
-        if n_looted != 0 { ECMD_TIME } else { ECMD_OK }
+        if n_looted != 0 {
+            CommandResult::TIME
+        } else {
+            CommandResult::OK
+        }
     }
 
     /// Puts `object` into the current container or takes it out.
@@ -1671,7 +1692,7 @@ impl Game {
 
     /// The `#tip` command.
     /// C: pickup.c:dotip()
-    pub(crate) fn tip_command(&mut self) -> i32 {
+    pub(crate) fn tip_command(&mut self) -> CommandResult {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let boxes = self.level.containers_at(&self.objects, x, y);
         let one_by_one = self.flags.menu_style == MENU_TRADITIONAL;
@@ -1699,17 +1720,17 @@ impl Game {
                         };
                         let query = self.query_about(contained, "There is ", &suffix, "container");
                         match self.ask_yes_no(&query, "ynq", b'q', true) {
-                            b'q' => return ECMD_OK,
+                            b'q' => return CommandResult::OK,
                             b'n' => {}
                             _ => {
                                 self.tip_container(contained);
-                                return ECMD_TIME;
+                                return CommandResult::TIME;
                             }
                         }
                     }
                 } else {
                     let result = self.choose_tip_container_menu(&boxes);
-                    if result != ECMD_OK {
+                    if result != CommandResult::OK {
                         return result;
                     }
                 }
@@ -1717,13 +1738,13 @@ impl Game {
         }
         let contained = match self.get_object("tip", tip_ok, false, true) {
             Some(Chosen::Object(contained)) => contained,
-            _ => return ECMD_CANCEL,
+            _ => return CommandResult::CANCEL,
         };
         let o = self.objects.get(contained);
         let object_type = o.kind;
         if Self::is_container(object_type) || object_type == HORN_OF_PLENTY {
             self.tip_container(contained);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         let spillage = if Self::is_candle(object_type) && o.lit {
             Some("wax")
@@ -1756,7 +1777,7 @@ impl Game {
             if object_type == CAN_OF_GREASE {
                 self.consume_object_charge(contained);
             }
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.objects.get(contained).class == POTION_CLASS {
             let name = self.object_name(contained);
@@ -1764,22 +1785,22 @@ impl Game {
             self.print_message_the(&format!("{name} {are} securely sealed."));
         } else if Some(contained) == self.hero_extras.worn.helmet {
             return if self.hero_tips_hat() {
-                ECMD_TIME
+                CommandResult::TIME
             } else {
-                ECMD_OK
+                CommandResult::OK
             };
         } else if object_type == STATUE {
             self.print_message("Nothing interesting happens.");
         } else {
             self.print_message("Nothing happens.");
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Asks which of floor containers `boxes` to tip, or something
     /// carried (`ECMD_OK`).
     /// C: pickup.c:choose_tip_container_menu()
-    fn choose_tip_container_menu(&mut self, boxes: &[ObjectId]) -> i32 {
+    fn choose_tip_container_menu(&mut self, boxes: &[ObjectId]) -> CommandResult {
         let win = self.window.create_window(WindowKind::Menu);
         self.window.start_menu(win, MENU_BEHAVE_STANDARD);
         for &b in boxes {
@@ -1804,14 +1825,14 @@ impl Game {
         let picks = self.select_menu(win, PICK_ONE);
         self.destroy_window(win);
         let Some(picks) = picks else {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         };
         match picks.iter().find_map(|p| boxes.get(p.line).copied()) {
             Some(b) => {
                 self.tip_container(b);
-                ECMD_TIME
+                CommandResult::TIME
             }
-            None => ECMD_OK,
+            None => CommandResult::OK,
         }
     }
 

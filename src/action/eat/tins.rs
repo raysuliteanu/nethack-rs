@@ -10,8 +10,8 @@
 //! C: eat.c
 
 use super::tin_open_ok;
+use crate::command::CommandResult;
 use crate::command::chronicle::LOG_CONDUCT;
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::game::{Game, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::object::inventory::Chosen;
@@ -372,12 +372,12 @@ impl Game {
 
     /// Opens a tin with tin opener `object`.
     /// C: eat.c:use_tin_opener()
-    pub(in crate::action) fn use_tin_opener(&mut self, object: ObjectId) -> i32 {
+    pub(in crate::action) fn use_tin_opener(&mut self, object: ObjectId) -> CommandResult {
         if self.hero_extras.carrying(&self.objects, TIN).is_none() {
             self.you("have no tin to open.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
-        let mut result = ECMD_OK;
+        let mut result = CommandResult::OK;
         if self.hero_extras.worn.weapon != Some(object) {
             let o = self.objects.get(object);
             if o.cursed && o.buc_known {
@@ -390,20 +390,20 @@ impl Game {
                     )
                     .unwrap_or_else(|| "that".to_owned());
                 if self.yes_no_quit(&format!("Really wield {name}?")) != b'y' {
-                    return ECMD_OK;
+                    return CommandResult::OK;
                 }
             }
             if !self.wield_tool(object, "use") {
-                return ECMD_OK;
+                return CommandResult::OK;
             }
-            result = ECMD_TIME;
+            result = CommandResult::TIME;
         }
         match self.get_object("open", tin_open_ok, false, false) {
             Some(Chosen::Object(tin)) => {
                 self.start_tin(tin);
-                ECMD_TIME
+                CommandResult::TIME
             }
-            _ => result | ECMD_CANCEL,
+            _ => result | CommandResult::CANCEL,
         }
     }
 }

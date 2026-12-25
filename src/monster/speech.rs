@@ -13,7 +13,7 @@
 //!
 //! C: sounds.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
 use crate::game::{Clock, Game, MonsterId};
 use crate::monster::body_parts::BLOOD;
@@ -213,7 +213,7 @@ impl Game {
             Coord { x, y },
         ) <= 1
             && !self.hero.deaf()
-            && self.monster_makes_noise(monster) != 0
+            && self.monster_makes_noise(monster) != CommandResult::OK
         {
             if !visible {
                 self.map_invisible(x, y);
@@ -269,24 +269,24 @@ impl Game {
     /// The `#chat` command.
     /// C: sounds.c:dotalk()
     /// C: sounds.c:dochat()
-    pub(crate) fn chat_command(&mut self) -> i32 {
+    pub(crate) fn chat_command(&mut self) -> CommandResult {
         let t = self.creature_type(Creature::Hero);
         if t.is_silent() {
             let what = an(crate::monster::names::species_name(&t, self.flags.female));
             self.print_message(&format!("As {what}, you cannot speak."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.properties[STRANGLED].intrinsic != 0 {
             self.you_cant("speak.  You're choking!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.swallowed {
             self.print_message("They won't hear you out there.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.underwater() {
             self.your("speech is unintelligible underwater.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let hero = self.hero.position;
         if !self.hero.deaf()
@@ -296,10 +296,10 @@ impl Game {
             // Standing on something in a shop and chatting causes the shopkeeper
             // to describe the price(s).
             self.quote_prices(object);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if !self.get_direction(Some("Talk to whom? (in what direction)")) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if self.hero.dz > 0
             && let Some(steed) = self.hero.steed
@@ -309,26 +309,26 @@ impl Game {
             }
             let name = self.monster_name_upper(steed);
             self.print_message(&format!("{name} seems not to notice you."));
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if self.hero.dz != 0 {
             let place = if self.hero.dz < 0 { "up" } else { "down" };
             self.print_message(&format!("They won't hear you {place} there."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.dx == 0 && self.hero.dy == 0 {
             self.print_message("Talking to yourself is a bad habit for a dungeoneer.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let x = hero.x + self.hero.dx as i16;
         let y = hero.y + self.hero.dy as i16;
         if !crate::dungeon::level::is_on_map(x, y) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let monster = self.level.monster_at_position(x, y);
         let revealed = monster.filter(|&m| !self.monsters.get(m).undetected);
         if revealed.is_none() && self.chat_with_scenery(x, y) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(monster) = revealed.filter(|&m| {
             !matches!(
@@ -336,7 +336,7 @@ impl Game {
                 APPEARANCE_FURNITURE | APPEARANCE_OBJECT
             )
         }) else {
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         // Sleeping monsters won't talk, except priests (who wake up).
         let m = self.monsters.get(monster);
@@ -347,7 +347,7 @@ impl Game {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} seems not to notice you."));
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // If this monster is waiting for something, prod it into action.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
@@ -358,7 +358,7 @@ impl Game {
             }
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} is eating noisily."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.deaf() {
             let response = if t.humanoid() {
@@ -372,7 +372,7 @@ impl Game {
                 String::new()
             };
             self.print_message(&format!("Any response{from} {response}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.monster_makes_noise(monster)
     }
@@ -422,12 +422,12 @@ impl Game {
 
     /// Monster `monster` makes its noise, or speaks.
     /// C: sounds.c:domonnoise()
-    pub(super) fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
+    pub(super) fn monster_makes_noise(&mut self, monster: MonsterId) -> CommandResult {
         // Presumably nearness and sleep checks have already been made.
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster).clone();
         if self.hero.deaf() {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // Shopkeepers can handle being unable to speak.
         if t.is_silent() && !m.is_shopkeeper {
@@ -438,7 +438,7 @@ impl Game {
                 "makes no sound."
             };
             self.print_message(&format!("{name} {what}"));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let hero = self.creature_type(Creature::Hero);
         let race = self.catalog.monster_types[self.hero_extras.race.species.index()];
@@ -474,7 +474,7 @@ impl Game {
             self.map_invisible(m.position.x, m.position.y);
         }
         let speech = match sound {
-            MS_HISS if m.peaceful => return ECMD_OK, // No sound.
+            MS_HISS if m.peaceful => return CommandResult::OK, // No sound.
             MS_ORACLE => return self.consult_oracle(monster),
             _ if sound <= MS_ANIMAL => self.animal_noise(monster, sound),
             _ => self.monster_talk(monster, sound),
@@ -494,7 +494,7 @@ impl Game {
             }
             Speech::Says(what) => self.verbalize(&what),
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The noise of `sound` that monster `monster` makes, as animals do.

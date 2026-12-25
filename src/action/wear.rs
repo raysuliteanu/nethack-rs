@@ -14,7 +14,7 @@
 //!
 //! C: do_wear.c
 
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
+use crate::command::{CommandResult, QueuedCommand};
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
 use crate::game::Catalog;
 use crate::game::{Context, Game, Hero, HeroExtras, ObjectId};
@@ -1343,17 +1343,17 @@ impl Game {
 
     /// Takes off one worn thing.
     /// C: do_wear.c:armor_or_accessory_off()
-    fn armor_or_accessory_off(&mut self, object: ObjectId) -> i32 {
+    fn armor_or_accessory_off(&mut self, object: ObjectId) -> CommandResult {
         let mask = self.objects.get(object).worn_mask;
         if !mask.intersects(W_ARMOR | W_ACCESSORY) {
             self.you("are not wearing that.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let w = self.hero_extras.worn;
         let is = |slot: Option<ObjectId>| slot == Some(object);
         if is(w.skin) {
             self.you_cant("take that off; it's embedded.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if (is(w.body_armor) && w.cloak.is_some())
             || (is(w.shirt) && (w.cloak.is_some() || w.body_armor.is_some()))
@@ -1373,12 +1373,12 @@ impl Game {
             self.you_cant(&format!(
                 "take that off without taking off your {what} first."
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.reset_take_off();
         self.select_off(object);
         if self.context.action.takeoff.mask.is_empty() {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.reset_take_off();
         if mask.intersects(W_ARMOR) {
@@ -1391,12 +1391,12 @@ impl Game {
         } else {
             self.blindfold_off(object);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The `T` command.
     /// C: do_wear.c:dotakeoff()
-    pub(crate) fn take_off_command(&mut self) -> i32 {
+    pub(crate) fn take_off_command(&mut self) -> CommandResult {
         let (armor, accessories, only) = self.hero_extras.count_worn_stuff(false);
         if armor == 0 && accessories == 0 {
             if let Some(skin) = self.hero_extras.worn.skin {
@@ -1406,10 +1406,10 @@ impl Game {
                     "scale mail is"
                 };
                 self.print_message_the(&format!("dragon {merged} merged with your skin!"));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             self.print_message("Not wearing any armor or accessories.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let object = if armor != 1
             || self.flags.is_careful(crate::flags::PARANOID_REMOVE)
@@ -1417,7 +1417,7 @@ impl Game {
         {
             match self.get_object("take off", take_off_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
-                _ => return ECMD_CANCEL,
+                _ => return CommandResult::CANCEL,
             }
         } else {
             only.expect("one piece")
@@ -1427,7 +1427,7 @@ impl Game {
 
     /// The item action for taking something off.
     /// C: do_wear.c:ia_dotakeoff()
-    pub(crate) fn item_action_take_off(&mut self) -> i32 {
+    pub(crate) fn item_action_take_off(&mut self) -> CommandResult {
         self.context.loop_state.item_action_in_progress = true;
         let result = self.take_off_command();
         self.context.loop_state.item_action_in_progress = false;
@@ -1436,11 +1436,11 @@ impl Game {
 
     /// The `R` command.
     /// C: do_wear.c:doremring()
-    pub(crate) fn remove_command(&mut self) -> i32 {
+    pub(crate) fn remove_command(&mut self) -> CommandResult {
         let (armor, accessories, only) = self.hero_extras.count_worn_stuff(true);
         if armor == 0 && accessories == 0 {
             self.print_message("Not wearing any accessories or armor.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let object = if accessories != 1
             || self.flags.is_careful(crate::flags::PARANOID_REMOVE)
@@ -1448,7 +1448,7 @@ impl Game {
         {
             match self.get_object("remove", remove_ok, false, false) {
                 Some(Chosen::Object(object)) => object,
-                _ => return ECMD_CANCEL,
+                _ => return CommandResult::CANCEL,
             }
         } else {
             only.expect("one accessory")
@@ -1724,12 +1724,12 @@ impl Game {
     /// Puts on armor or an accessory.
     /// C: do_wear.c:accessory_or_armor_on()
     /// C: do_wear.c:already_wearing2()
-    fn accessory_or_armor_on(&mut self, object: ObjectId) -> i32 {
+    fn accessory_or_armor_on(&mut self, object: ObjectId) -> CommandResult {
         let o = self.objects.get(object);
         let (object_type, class, worn) = (o.kind, o.class, o.worn_mask);
         if worn.intersects(W_ACCESSORY | W_ARMOR) {
             self.you("are already wearing that!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let armor = class == ARMOR_CLASS;
         let ring = class == RING_CLASS || object_type == MEAT_RING;
@@ -1738,7 +1738,7 @@ impl Game {
         let mut mask = WornSlots::empty();
         if armor {
             let Some(m) = self.can_wear_object_noisy(object) else {
-                return ECMD_OK;
+                return CommandResult::OK;
             };
             mask = m;
             if object_type == HELM_OF_OPPOSITE_ALIGNMENT
@@ -1753,7 +1753,7 @@ impl Game {
                 self.hero.divine_protection = 0; // Lose your god's protection.
                 self.make_known(object_type);
                 self.display.state.update_status = true;
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
         } else if ring {
             match self.ring_finger() {
@@ -1763,14 +1763,14 @@ impl Game {
         } else if amulet {
             if self.hero_extras.worn.amulet.is_some() {
                 self.you("are already wearing an amulet.");
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         } else if eyewear {
             let form = &self.catalog.monster_types[self.hero.current_species.index()];
             if !form.has_head() {
                 let what = self.a_simple_object_name(object);
                 self.you(&format!("have no head to wear {what} on."));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             if let Some(b) = self.hero_extras.worn.blindfold {
                 match (self.objects.get(b).kind, object_type) {
@@ -1788,14 +1788,14 @@ impl Game {
                     ),
                     _ => self.you("are already wearing some lenses."),
                 }
-                return ECMD_OK;
+                return CommandResult::OK;
             }
         } else {
             self.you_cant("wear that!");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if !self.retouch_object(object, false) {
-            return ECMD_TIME; // Costs a turn even though it didn't get worn.
+            return CommandResult::TIME; // Costs a turn even though it didn't get worn.
         }
         if armor {
             if worn.intersects(W_WEAPONS) {
@@ -1831,24 +1831,24 @@ impl Game {
         } else {
             self.blindfold_on(object);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// Asks which hand a ring goes on: its mask, or what the command did
     /// if it cannot go on.
-    fn ring_finger(&mut self) -> Result<WornSlots, i32> {
+    fn ring_finger(&mut self) -> Result<WornSlots, CommandResult> {
         let w = self.hero_extras.worn;
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         if form.has_no_limbs() {
             self.you("cannot make the ring stick to your body.");
-            return Err(ECMD_OK);
+            return Err(CommandResult::OK);
         }
         let ring = if form.humanoid() { "ring-" } else { "" };
         let mask = match (w.left_ring, w.right_ring) {
             (Some(_), Some(_)) => {
                 let fingers = self.fingers_or_gloves(false);
                 self.there(&format!("are no more {ring}{fingers} to fill."));
-                return Err(ECMD_OK);
+                return Err(CommandResult::OK);
             }
             (Some(_), None) => W_RINGR,
             (None, Some(_)) => W_RINGL,
@@ -1858,7 +1858,7 @@ impl Game {
                     .body_part(&self.catalog, crate::monster::body_parts::FINGER);
                 let query = format!("Which {ring}{finger}, Right or Left?");
                 match self.ask_yes_no(&query, "rl", 0, true) {
-                    0 | 0x1b => return Err(ECMD_OK),
+                    0 | 0x1b => return Err(CommandResult::OK),
                     b'l' | b'L' => break W_RINGL,
                     b'r' | b'R' => break W_RINGR,
                     _ => {}
@@ -1871,13 +1871,17 @@ impl Game {
                 self.your(&format!(
                     "{name} are too slippery to remove, so you cannot put on the ring."
                 ));
-                return Err(ECMD_TIME);
+                return Err(CommandResult::TIME);
             }
             if self.objects.get(gloves).cursed {
                 let learned = !self.objects.get(gloves).buc_known;
                 self.set_buc_known(gloves, true);
                 self.you("cannot remove your gloves to put on the ring.");
-                return Err(if learned { ECMD_TIME } else { ECMD_OK });
+                return Err(if learned {
+                    CommandResult::TIME
+                } else {
+                    CommandResult::OK
+                });
             }
         }
         if let Some(weapon) = w.weapon {
@@ -1893,7 +1897,11 @@ impl Game {
                 self.you(&format!(
                     "cannot free your weapon {hand} to put on the ring."
                 ));
-                return Err(if learned { ECMD_TIME } else { ECMD_OK });
+                return Err(if learned {
+                    CommandResult::TIME
+                } else {
+                    CommandResult::OK
+                });
             }
         }
         Ok(mask)
@@ -1919,26 +1927,26 @@ impl Game {
 
     /// The `W` command.
     /// C: do_wear.c:dowear()
-    pub(crate) fn wear_command(&mut self) -> i32 {
+    pub(crate) fn wear_command(&mut self) -> CommandResult {
         let form = &self.catalog.monster_types[self.hero.current_species.index()];
         if form.is_very_small() || form.has_no_hands() {
             self.print_message("Don't even bother.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero_extras.fully_dressed() {
             self.you("are already wearing a full complement of armor.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.learn_weld();
         match self.get_object("wear", wear_ok, false, false) {
             Some(Chosen::Object(object)) => self.accessory_or_armor_on(object),
-            _ => ECMD_CANCEL,
+            _ => CommandResult::CANCEL,
         }
     }
 
     /// The `P` command.
     /// C: do_wear.c:doputon()
-    pub(crate) fn put_on_command(&mut self) -> i32 {
+    pub(crate) fn put_on_command(&mut self) -> CommandResult {
         if self.hero_extras.fully_dressed() {
             let lenses = self
                 .hero_extras
@@ -1952,12 +1960,12 @@ impl Game {
             self.your(&format!(
                 "{ring}{fingers} are full, and you're already wearing an amulet and {eyewear}."
             ));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.learn_weld();
         match self.get_object("put on", put_on_ok, false, false) {
             Some(Chosen::Object(object)) => self.accessory_or_armor_on(object),
-            _ => ECMD_CANCEL,
+            _ => CommandResult::CANCEL,
         }
     }
 
@@ -2242,7 +2250,7 @@ impl Game {
 
     /// The `A` command: takes off several things.
     /// C: do_wear.c:doddoremarm()
-    pub(crate) fn multi_take_off_command(&mut self) -> i32 {
+    pub(crate) fn multi_take_off_command(&mut self) -> CommandResult {
         if !self.context.action.takeoff.what.is_empty()
             || !self.context.action.takeoff.mask.is_empty()
         {
@@ -2250,7 +2258,7 @@ impl Game {
             self.you(&format!("continue {disrobing}."));
             self.context
                 .set_occupation(OccupationAction::TakeOff, &disrobing, 0);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let w = self.hero_extras.worn;
         let nothing = [
@@ -2267,7 +2275,7 @@ impl Game {
             && !self.hero_extras.wears_armor();
         if nothing {
             self.you("are not wearing anything.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.context.loop_state.menu_classes.add(0);
         if self.flags.menu_style == MENU_TRADITIONAL {
@@ -2290,18 +2298,18 @@ impl Game {
             }
             self.take_off();
         }
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// The item action for unwielding the alternate weapon.
     /// C: do_wear.c:remarm_swapwep()
-    pub(crate) fn take_off_swap_weapon(&mut self) -> i32 {
+    pub(crate) fn take_off_swap_weapon(&mut self) -> CommandResult {
         let hands = matches!(
             self.context.pop_queued_command(),
             Some(QueuedCommand::Key(b'-'))
         );
         let Some(swap) = self.hero_extras.worn.swap_weapon.filter(|_| hands) else {
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         };
         let old_buc_known = self.objects.get(swap).buc_known;
         self.context.reset_take_off();
@@ -2309,8 +2317,8 @@ impl Game {
         self.context.action.takeoff.mask = W_SWAPWEP;
         self.take_off_item();
         match self.hero_extras.worn.swap_weapon {
-            Some(s) if self.objects.get(s).buc_known == old_buc_known => ECMD_OK,
-            _ => ECMD_TIME,
+            Some(s) if self.objects.get(s).buc_known == old_buc_known => CommandResult::OK,
+            _ => CommandResult::TIME,
         }
     }
 

@@ -12,7 +12,7 @@
 //!
 //! C: shk.c
 
-use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
+use crate::command::CommandResult;
 use crate::dungeon::level::RoomKind;
 use crate::dungeon::level::Terrain;
 use crate::game::Catalog;
@@ -413,7 +413,7 @@ impl Game {
 
     /// The `p` command: the hero pays their bill.
     /// C: shk.c:dopay()
-    pub(crate) fn pay_command(&mut self) -> i32 {
+    pub(crate) fn pay_command(&mut self) -> CommandResult {
         self.context.multi_turn = 0;
         // Find how many shk's there are, how many are in sight, and are you in
         // a shop room with one.
@@ -452,11 +452,11 @@ impl Game {
             || (!self.hero.blind() && seen == 0)
         {
             self.print_message("There appears to be no shopkeeper here to receive your payment.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if seen == 0 {
             self.you_cant("see...");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // The usual case. Allow paying at a distance when inside a tended
         // shop. Should we change that?
@@ -480,22 +480,22 @@ impl Game {
                 self.print_message(&format!(
                     "{name} is not near enough to receive your payment."
                 ));
-                return ECMD_OK;
+                return CommandResult::OK;
             }
             return self.pay_to(shopkeeper, resident);
         }
         self.print_message("Pay whom?");
         let mut at = self.hero.position;
         if self.get_position(&mut at, true, Some("the creature you want to pay")) < 0 {
-            return ECMD_CANCEL; // Player pressed ESC.
+            return CommandResult::CANCEL; // Player pressed ESC.
         }
         if at.x < 0 {
             self.print_message("Try again...");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if self.hero.is_at(at.x, at.y) {
             self.you("are generous to yourself.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let monster = self.level.monster_at_position(at.x, at.y);
         if !self.display.vision.can_see_location(at.x, at.y)
@@ -503,29 +503,29 @@ impl Game {
         {
             let sense = if self.hero.blind() { "sense" } else { "see" };
             self.you(&format!("can't {sense} anyone there."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let Some(monster) = monster else {
             self.print_message("There is no one there to receive your payment.");
-            return ECMD_OK;
+            return CommandResult::OK;
         };
         if !self.monsters.get(monster).is_shopkeeper {
             let name = self.monster_name_upper(monster);
             self.print_message(&format!("{name} is not interested in your payment."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if Some(monster) != resident
             && self.monsters.monster_distance_to_hero(&self.hero, monster) > 2
         {
             let name = self.shopkeeper_name_upper(monster);
             self.print_message(&format!("{name} is too far to receive your payment."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         self.pay_to(monster, resident)
     }
 
     /// C: shk.c:dopay()
-    fn pay_to(&mut self, shopkeeper: MonsterId, resident: Option<MonsterId>) -> i32 {
+    fn pay_to(&mut self, shopkeeper: MonsterId, resident: Option<MonsterId>) -> CommandResult {
         let shop = self.monsters.shop_of(shopkeeper);
         let (robbed, bill_count, debit) = (shop.robbed, shop.bill_count, shop.debit);
         // Wake sleeping shk when someone who owes money offers payment.
@@ -548,30 +548,30 @@ impl Game {
                 "doesn't respond"
             };
             self.print_message(&format!("{name} {how}."));
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let stashed_gold = self.hero_extras.hidden_gold(&self.objects, true) > 0;
         if Some(shopkeeper) != resident && !self.monsters.is_angry(shopkeeper) {
             self.pay_off_robbery(shopkeeper, robbed, stashed_gold);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         // Shopkeeper is angry, or it is the resident's.
         if bill_count == 0 && debit == 0 {
             self.pay_without_bill(shopkeeper, robbed, stashed_gold);
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         if Some(shopkeeper) != resident {
             self.impossible("dopay: not to shopkeeper?");
             if resident.is_some() {
                 self.settle_bill(resident);
             }
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         // Pay debt, if any, first.
         let mut paid = false;
         if debit != 0 {
             if !self.pay_debt(shopkeeper, stashed_gold) {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             paid = true;
         }
@@ -603,7 +603,11 @@ impl Game {
             self.update_inventory();
         }
         self.options.instance_flags.menu_requested = false;
-        if paid { ECMD_TIME } else { ECMD_OK }
+        if paid {
+            CommandResult::TIME
+        } else {
+            CommandResult::OK
+        }
     }
 
     /// Pays a calm shopkeeper whose shop the hero isn't in.

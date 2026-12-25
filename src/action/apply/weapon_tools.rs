@@ -11,8 +11,8 @@
 //! C: uhitm.c
 
 use super::{CANT_REACH, CANT_SEE_SPOT, NOT_ENOUGH_ROOM, WHERE_TO_HIT, display_positions};
+use crate::command::CommandResult;
 use crate::command::look::{glyph_is_statue, glyph_object};
-use crate::command::{ECMD_CANCEL, ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::display::{glyph_is_invisible, glyph_is_map_symbol, glyph_map_symbol};
 use crate::dungeon::level::Terrain;
 use crate::game::{Game, MonsterId, ObjectId};
@@ -62,16 +62,16 @@ fn display_grapple_positions(game: &mut Game, on_off: bool) {
 
 impl Game {
     /// C: apply.c:use_whip()
-    pub(crate) fn use_whip(&mut self, object: ObjectId) -> i32 {
+    pub(crate) fn use_whip(&mut self, object: ObjectId) -> CommandResult {
         if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "lash");
         }
         if !self.get_direction(None) {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         if self.hero.swallowed {
             self.print_message("There is not enough room to flick your bullwhip.");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         }
         self.hero.confused_direction(&mut self.rng, false);
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -79,7 +79,7 @@ impl Game {
         let (target_x, target_y) = (hero_x + dx as i16, hero_y + dy as i16);
         if !crate::dungeon::level::is_on_map(target_x, target_y) {
             self.you("miss.");
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let target = self.level.monster_at_position(target_x, target_y);
         let dexterity = i32::from(self.current_attribute(A_DEX));
@@ -130,7 +130,7 @@ impl Game {
                     let horse = [PM_PONY, PM_HORSE, PM_WARHORSE].map(|s| i32::from(s.0));
                     if o.kind == CORPSE && horse.contains(&o.corpse_species) {
                         self.print_message("Why beat a dead horse?");
-                        return ECMD_TIME;
+                        return CommandResult::TIME;
                     }
                     if proficient != 0 {
                         let name = an(&self.singular(top, Game::object_name));
@@ -142,7 +142,7 @@ impl Game {
                         {
                             self.print_message("The bullwhip slips free.");
                         }
-                        return ECMD_TIME;
+                        return CommandResult::TIME;
                     }
                 }
             }
@@ -191,13 +191,18 @@ impl Game {
                 self.print_message("Snap!");
             }
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero, in a pit, tries to pull themself out by what is at `at`, or
     /// whips the `target` there.
     /// C: apply.c:use_whip()
-    fn whip_out_of_pit(&mut self, target: Option<MonsterId>, at: Coord, proficient: i32) -> i32 {
+    fn whip_out_of_pit(
+        &mut self,
+        target: Option<MonsterId>,
+        at: Coord,
+        proficient: i32,
+    ) -> CommandResult {
         let mut anchor = if self
             .level
             .object_kind_at(&self.objects, BOULDER, at.x, at.y)
@@ -227,7 +232,7 @@ impl Game {
         }
         let Some(anchor) = anchor else {
             self.print_message("Snap!");
-            return ECMD_TIME;
+            return CommandResult::TIME;
         };
         self.you(&format!("wrap your bullwhip around {anchor}."));
         if proficient != 0 && self.rng.below(proficient + 2) != 0 {
@@ -248,12 +253,12 @@ impl Game {
         if let Some(monster) = target {
             self.wake_up(monster, true);
         }
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero whips `monster`, met at `at`: disarms it, or else attacks it.
     /// C: apply.c:use_whip()
-    fn whip_monster(&mut self, monster: MonsterId, at: Coord, proficient: i32) -> i32 {
+    fn whip_monster(&mut self, monster: MonsterId, at: Coord, proficient: i32) -> CommandResult {
         // If monster is unseen, can't attempt to disarm it.
         let mut weapon = None;
         if self.can_spot_monster(monster) {
@@ -301,7 +306,7 @@ impl Game {
                 self.you(&format!("flick your bullwhip towards {name}."));
             }
             if proficient != 0 && self.force_attack(monster) {
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             if snaps {
                 self.print_message("Snap!");
@@ -309,7 +314,7 @@ impl Game {
         }
         // Regardless of the monster's weapon or hero's proficiency.
         self.wake_up(monster, true);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The hero attacks `monster` without being asked whether to.
@@ -409,14 +414,18 @@ impl Game {
 
     /// Wields `object` so that the hero can `verb` with it, and applies it
     /// again.
-    pub(in crate::action) fn wield_to_apply(&mut self, object: ObjectId, verb: &str) -> i32 {
+    pub(in crate::action) fn wield_to_apply(
+        &mut self,
+        object: ObjectId,
+        verb: &str,
+    ) -> CommandResult {
         if !self.wield_tool(object, verb) {
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let letter = self.objects.get(object).inventory_letter as u8;
         self.context.queue_extended_command("apply");
         self.context.queue_key(letter);
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// C: apply.c:grapple_range()
@@ -432,10 +441,10 @@ impl Game {
     }
 
     /// C: apply.c:use_grapple()
-    pub(super) fn use_grapple(&mut self, object: ObjectId) -> i32 {
+    pub(super) fn use_grapple(&mut self, object: ObjectId) -> CommandResult {
         if self.hero.swallowed {
             self.print_message(NOT_ENOUGH_ROOM);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "cast");
@@ -444,18 +453,18 @@ impl Game {
         let mut spot = self.hero.position;
         self.set_position_highlight(Some(display_grapple_positions), Some(can_grapple_location));
         if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
-            return ECMD_CANCEL;
+            return CommandResult::CANCEL;
         }
         let skill = self.wielded_weapon_skill_type();
         if self.hero.distance_to(spot.x, spot.y) > self.grapple_range() {
             self.print_message("Too far!");
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if !self.display.vision.can_see_location(spot.x, spot.y) {
             self.you(CANT_SEE_SPOT);
-            return ECMD_OK;
+            return CommandResult::OK;
         } else if !self.display.vision.could_see(spot.x, spot.y) {
             self.you(CANT_REACH);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         let surface = self.surface(spot.x, spot.y);
         let mut to_hit = self.rng.below(5);
@@ -495,17 +504,17 @@ impl Game {
                     self.you(&format!("snag an object from the {surface}!"));
                     self.pickup_object(top, 1, false);
                     self.update_location(spot.x, spot.y);
-                    return ECMD_TIME;
+                    return CommandResult::TIME;
                 }
             }
             2 | 3 => {
                 if to_hit == 2 {
                     let Some(monster) = self.level.monster_at_position(spot.x, spot.y) else {
                         self.print_message("Nothing happens.");
-                        return ECMD_TIME;
+                        return CommandResult::TIME;
                     };
                     if self.grapple_monster(monster, object, spot) {
-                        return ECMD_TIME;
+                        return CommandResult::TIME;
                     }
                 }
                 let air = matches!(
@@ -521,19 +530,19 @@ impl Game {
                     self.hurtle(dx.into(), dy.into(), 1, false);
                     self.spot_effects(true);
                 }
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             4 if self.hero.skill_level(skill) <= P_BASIC => {
                 self.you("hook yourself!");
                 let damage = self.rng.range(10, 10);
                 let damage = self.hero.maybe_half_physical_damage(damage);
                 self.lose_hit_points(damage, crate::end_of_game::Killer::By("a grappling hook"));
-                return ECMD_TIME;
+                return CommandResult::TIME;
             }
             _ => {}
         }
         self.print_message("Nothing happens.");
-        ECMD_TIME
+        CommandResult::TIME
     }
 
     /// The grappling hook `hook` is thrown at `monster`, met at `at`; false if
@@ -634,10 +643,10 @@ impl Game {
     /// `at_once` whom they can.
     /// C: apply.c:use_pole()
     /// C: apply.c:snickersnee_used_dist_attk()
-    pub(crate) fn use_pole(&mut self, object: ObjectId, at_once: bool) -> i32 {
+    pub(crate) fn use_pole(&mut self, object: ObjectId, at_once: bool) -> CommandResult {
         if self.hero.swallowed {
             self.print_message(NOT_ENOUGH_ROOM);
-            return ECMD_OK;
+            return CommandResult::OK;
         }
         if Some(object) != self.hero_extras.worn.weapon {
             return self.wield_to_apply(object, "swing");
@@ -661,27 +670,27 @@ impl Game {
                 Some(is_valid_polearm_position),
             );
             if self.get_position(&mut spot, true, Some("the spot to hit")) < 0 {
-                return ECMD_CANCEL;
+                return CommandResult::CANCEL;
             }
         }
         let Coord { x, y } = spot;
         let glyph = self.glyph_at(x, y);
         if self.hero.distance_to(x, y) > max_range {
             self.print_message("Too far!");
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         } else if self.hero.distance_to(x, y) < min_range {
             self.print_message(if at_once && self.hero.is_at(x, y) {
                 "Don't know what to hit."
             } else {
                 "Too close!"
             });
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         } else if !self.display.vision.can_see_location(x, y) && !glyph_is_polearm_target(glyph) {
             self.you(CANT_SEE_SPOT);
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         } else if !self.display.vision.could_see(x, y) {
             self.you(CANT_REACH);
-            return ECMD_FAIL;
+            return CommandResult::FAIL;
         }
         self.context.action.polearm.hit_monster = None;
         self.context.projectile_position = spot;
@@ -689,13 +698,13 @@ impl Game {
         if let Some(monster) = self.level.monster_at_position(x, y) {
             if self.attack_is_stopped(monster, self.hero_extras.worn.weapon) {
                 return if self.context.action.hero_moved {
-                    ECMD_TIME
+                    CommandResult::TIME
                 } else {
-                    ECMD_OK
+                    CommandResult::OK
                 };
             }
             if self.overexertion() {
-                return ECMD_TIME; // Burn nutrition; maybe pass out.
+                return CommandResult::TIME; // Burn nutrition; maybe pass out.
             }
             self.context.action.polearm.hit_monster = Some(monster);
             let snickersnee = self
@@ -703,7 +712,7 @@ impl Game {
                 .wields_artifact(&self.objects, ART_SNICKERSNEE);
             if snickersnee && self.context.action.snickersnee_turn == self.clock.moves {
                 self.print_message_the("blade doesn't reach there!");
-                return ECMD_FAIL;
+                return CommandResult::FAIL;
             }
             let m = self.monsters.get(monster);
             self.context.not_on_head = m.position != (Coord { x, y });
@@ -749,6 +758,10 @@ impl Game {
             }
         }
         self.hero_wipe_engraving(2);
-        if free_hit { ECMD_OK } else { ECMD_TIME }
+        if free_hit {
+            CommandResult::OK
+        } else {
+            CommandResult::TIME
+        }
     }
 }

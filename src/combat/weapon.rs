@@ -9,7 +9,7 @@
 //! The hero's skills (`weapon.c`).
 //! C: weapon.c
 
-use crate::command::ECMD_OK;
+use crate::command::CommandResult;
 use crate::game::Catalog;
 use crate::game::ObjectId;
 use crate::game::{Game, Hero, HeroExtras};
@@ -185,12 +185,12 @@ impl Game {
 
     /// The `#enhance` command.
     /// C: weapon.c:enhance_weapon_skill()
-    pub(crate) fn enhance_weapon_skill(&mut self) -> i32 {
+    pub(crate) fn enhance_weapon_skill(&mut self) -> CommandResult {
         self.context.action.tips |= 1 << crate::interface::pick_position::TIP_ENHANCE;
         let without_practice = self.options.wizard_mode
             && self.ask_yes_or_no("Advance skills without practice?") == b'y';
         while self.enhance_one_skill(without_practice) {}
-        ECMD_OK
+        CommandResult::OK
     }
 
     /// Offers the hero's skills to advance one, as if practised if
