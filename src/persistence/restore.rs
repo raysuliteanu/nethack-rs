@@ -107,32 +107,42 @@ impl SaveReader {
     /// C: restore.c:relative_time_to_moves()
     fn monster(&mut self, turn: i64) -> Result<Monster, SaveError> {
         let mut monster = self.structure(Monster::default())?;
-        if monster.extensions.is_none() {
-            return Ok(monster);
+        if monster.extensions.is_some() {
+            let given_name = self.sized_text()?;
+            let guard = self.sized()?;
+            let priest = self.sized()?;
+            let shopkeeper = self.sized()?;
+            let minion = self.sized()?;
+            let mut pet: Option<crate::monster::PetMemory> = self.sized()?;
+            if let Some(pet) = &mut pet {
+                // C's longs wrap, for a file with impossible turns.
+                pet.drop_time = pet.drop_time.wrapping_add(turn);
+                pet.hungry_time = pet.hungry_time.wrapping_add(turn);
+                pet.training = pet.training.max(1); // Prevents rn2(0).
+            }
+            let remnant = self.sized()?;
+            monster.extensions = Some(Box::new(MonsterExtensions {
+                given_name,
+                guard,
+                minion,
+                priest,
+                shopkeeper,
+                pet,
+                remnant,
+                corpse_species: self.i32()?,
+            }));
         }
-        let given_name = self.sized_text()?;
-        let guard = self.sized()?;
-        let priest = self.sized()?;
-        let shopkeeper = self.sized()?;
-        let minion = self.sized()?;
-        let mut pet: Option<crate::monster::PetMemory> = self.sized()?;
-        if let Some(pet) = &mut pet {
-            // C's longs wrap, for a file with impossible turns.
-            pet.drop_time = pet.drop_time.wrapping_add(turn);
-            pet.hungry_time = pet.hungry_time.wrapping_add(turn);
-            pet.training = pet.training.max(1); // Prevents rn2(0).
+        // C follows these flags to their records (ESHK(), EGD(), EPRI(),
+        // EMIN()), which a game makes with them.
+        let records = monster.extensions.as_deref();
+        let lacks = |has: fn(&MonsterExtensions) -> bool| !records.is_some_and(has);
+        if (monster.is_shopkeeper && lacks(|x| x.shopkeeper.is_some()))
+            || (monster.is_guard && lacks(|x| x.guard.is_some()))
+            || (monster.is_priest && lacks(|x| x.priest.is_some()))
+            || (monster.is_minion && lacks(|x| x.minion.is_some()))
+        {
+            return Err(SaveError::Invalid("monster without its record"));
         }
-        let remnant = self.sized()?;
-        monster.extensions = Some(Box::new(MonsterExtensions {
-            given_name,
-            guard,
-            minion,
-            priest,
-            shopkeeper,
-            pet,
-            remnant,
-            corpse_species: self.i32()?,
-        }));
         Ok(monster)
     }
 
@@ -415,9 +425,8 @@ impl Game {
             if here.level != 0 {
                 let extensions = self.monsters.get_mut(id).extensions.as_mut();
                 if is_shopkeeper {
-                    let Some(shop) = extensions.and_then(|x| x.shopkeeper.as_mut()) else {
-                        return Err(SaveError::Invalid("shopkeeper"));
-                    };
+                    let shop = extensions.and_then(|x| x.shopkeeper.as_mut());
+                    let shop = shop.expect("monster() refuses a shopkeeper without its record");
                     if shop.bill_state != crate::monster::BillState::Away {
                         shop.bill_state = crate::monster::BillState::Active;
                     }
@@ -431,9 +440,8 @@ impl Game {
                         }
                     }
                 } else if is_priest && source == LevelSource::Bones {
-                    let Some(priest) = extensions.and_then(|x| x.priest.as_mut()) else {
-                        return Err(SaveError::Invalid("priest"));
-                    };
+                    let priest = extensions.and_then(|x| x.priest.as_mut());
+                    let priest = priest.expect("monster() refuses a priest without its record");
                     priest.shrine_level = here;
                 }
             }
@@ -2634,6 +2642,8 @@ mod tests {
             let guard = g.make_monster(Some(PM_GUARD), at, NO_MM_FLAGS);
             let guard = g.monsters.get_mut(guard.expect("there is room"));
             guard.is_guard = true;
+            let extensions = guard.extensions.get_or_insert_with(Default::default);
+            extensions.guard = Some(Default::default());
             guard.position.x = 0;
             guard.state = TERRAIN_FALLOUT_MASK;
         });
@@ -3121,6 +3131,26 @@ mod tests {
         });
         let swallowed = |g: &mut Game| assert!(g.hero.swallowed && g.hero.stuck_to.is_some());
         assert_eq!(panic_from(&engulfed, swallowed), None);
+    }
+
+    #[test]
+    fn guards_priests_and_minions_without_records_are_refused() {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_NEWT};
+        let damages: [fn(&mut crate::monster::Monster); 4] = [
+            |m| m.is_guard = true,
+            |m| m.is_priest = true,
+            |m| m.is_minion = true,
+            |m| m.is_shopkeeper = true,
+        ];
+        for damage in damages {
+            let save = damaged_save(|g| {
+                let mut at = g.hero.position;
+                at.x += 1;
+                let newt = g.make_monster(Some(PM_NEWT), at, NO_MM_FLAGS);
+                damage(g.monsters.get_mut(newt.expect("there is room")));
+            });
+            assert_refused(&save, |_| {});
+        }
     }
 
     #[test]
