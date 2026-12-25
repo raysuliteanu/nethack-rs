@@ -3121,7 +3121,7 @@ impl Game {
         }
         let o = self.objects.get(object);
         let object_type = o.kind;
-        if self.hero_extras.role_if(PM_ARCHEOLOGIST)
+        if self.hero_extras.role_is(PM_ARCHEOLOGIST)
             && o.class == SCROLL_CLASS
             && object_type != SCR_BLANK_PAPER
             && !self.hero.blind()

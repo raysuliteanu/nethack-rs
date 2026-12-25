@@ -841,7 +841,7 @@ impl Game {
             self.hero.roleplay.nudist = false;
         }
         self.options.instance_flags.tux_penalty = self.hero_extras.worn.body_armor.is_some()
-            && self.hero_extras.role_if(PM_MONK)
+            && self.hero_extras.role_is(PM_MONK)
             && self.hero_extras.role.spell_armor != 0;
         if (self.flags.weaponstatus && mask.contains(W_WEP))
             || (self.flags.armorstatus && mask.intersects(W_ARMOR))

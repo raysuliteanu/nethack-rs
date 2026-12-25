@@ -2817,13 +2817,6 @@ impl Catalog {
     }
 }
 
-impl HeroExtras {
-    /// C macro: you.h:Role_if()
-    fn role_is(&self, species: Species) -> bool {
-        self.role.species == species
-    }
-}
-
 impl Context {
     /// Whether hatching eggs `a` and `b` are the two halves of the stack
     /// just split, which may join again although timed eggs never merge.

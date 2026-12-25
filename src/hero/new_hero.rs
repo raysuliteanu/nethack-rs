@@ -753,8 +753,8 @@ impl Game {
             if symbol == WEAPON_CLASS {
                 // odummy is a weapon of type ct and no artifact.
                 let is_pole = skill == P_POLEARMS.0 || skill == P_LANCE.0;
-                if !self.hero_extras.role_if(PM_KNIGHT)
-                    && !self.hero_extras.role_if(PM_SAMURAI)
+                if !self.hero_extras.role_is(PM_KNIGHT)
+                    && !self.hero_extras.role_is(PM_SAMURAI)
                     && is_pole
                 {
                     continue;
@@ -762,10 +762,10 @@ impl Game {
                 let is_launcher = (P_BOW.0..=P_CROSSBOW.0).contains(&skill);
                 let is_ammo = (-P_CROSSBOW.0..=-P_BOW.0).contains(&skill);
                 let is_spear = skill == P_SPEAR.0;
-                if self.hero_extras.role_if(PM_RANGER) && !is_launcher && !is_ammo && !is_spear {
+                if self.hero_extras.role_is(PM_RANGER) && !is_launcher && !is_ammo && !is_spear {
                     continue;
                 }
-                if self.hero_extras.role_if(PM_ROGUE) && skill != P_DAGGER.0 {
+                if self.hero_extras.role_is(PM_ROGUE) && skill != P_DAGGER.0 {
                     continue;
                 }
             }
@@ -913,7 +913,7 @@ impl Game {
     fn hero_init_race(&mut self) {
         match self.hero_extras.race.species {
             PM_ELF => {
-                if self.hero_extras.role_if(PM_CLERIC) || self.hero_extras.role_if(PM_WIZARD) {
+                if self.hero_extras.role_is(PM_CLERIC) || self.hero_extras.role_is(PM_WIZARD) {
                     const TROTYP: [ObjectTypeId; 6] = [
                         WOODEN_FLUTE,
                         TOOLED_HORN,
@@ -955,7 +955,7 @@ impl Game {
                 }
             }
             PM_ORC => {
-                if !self.hero_extras.role_if(PM_WIZARD) {
+                if !self.hero_extras.role_is(PM_WIZARD) {
                     self.initial_inventory(&INI_XTRA_FOOD);
                 }
                 for object_type in [
@@ -1099,8 +1099,8 @@ impl Game {
             || object_type == RIN_HUNGER
             || object_type == WAN_NOTHING
             || (object_type == RIN_POISON_RESISTANCE && self.hero_extras.race.species == PM_ORC)
-            || (object_type == SCR_ENCHANT_WEAPON && self.hero_extras.role_if(PM_MONK))
-            || (object_type == SPE_FORCE_BOLT && self.hero_extras.role_if(PM_WIZARD))
+            || (object_type == SCR_ENCHANT_WEAPON && self.hero_extras.role_is(PM_MONK))
+            || (object_type == SPE_FORCE_BOLT && self.hero_extras.role_is(PM_WIZARD))
             || (self.catalog.object_types.types[object_type.index()].class == SPBOOK_CLASS
                 && (i32::from(self.catalog.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
@@ -1638,7 +1638,7 @@ impl Game {
     /// A Wizard knows the spellbooks of the levels their skills reach.
     /// C: spell.c:skill_based_spellbook_id()
     pub(crate) fn skill_based_spellbook_id(&mut self) {
-        if !self.hero_extras.role_if(PM_WIZARD) {
+        if !self.hero_extras.role_is(PM_WIZARD) {
             return;
         }
         let first = self.catalog.object_types.bases[SPBOOK_CLASS as usize];
@@ -1811,7 +1811,7 @@ impl ObjectStore {
 
 impl HeroExtras {
     /// C macro: you.h:Role_if()
-    pub(crate) fn role_if(&self, species: Species) -> bool {
+    pub(crate) fn role_is(&self, species: Species) -> bool {
         self.role.species == species
     }
 
