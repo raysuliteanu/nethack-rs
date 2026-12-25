@@ -100,5 +100,7 @@ call swaps them back in, prints as today, and swaps them out.
 
 ## Links
 
-- Spike commits (not merged): `vyttysqy` (A), `vxvrntkp` (B).
+- The two spike commits (shape A, a borrowed subsystem; shape B, an event
+  queue) were never merged and were discarded on 2026-12-24. What they
+  showed is in "Context" and "Considered options" above.
 - Measurements: "Where phase C starts" in the stage 2 plan.
