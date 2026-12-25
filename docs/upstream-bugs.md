@@ -652,6 +652,25 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-24, [NetHack#1914](https://github.com/NetHack/NetHack/issues/1914).
 - **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
 
+### UB-117: a wizard's wish for a wall in the bottom row or last column panics
+
+- **Where:** `src/objnam.c` (5.0.1, `08eef34d8`), `wizterrainwish()`, the
+  wish for "wall": `fix_wall_spines(max(0,u.ux-1), max(0,u.uy-1),
+  min(COLNO,u.ux+1), min(ROWNO,u.uy+1))`.
+- **Bug:** the upper bounds are one too large. With the hero in the bottom
+  row or the last column the area ends one past the map, and
+  `mkmaze.c:fix_wall_spines()`'s own check panics. `zap.c:zap_over_floor()`
+  makes the same call with `COLNO-1` and `ROWNO-1`.
+- **Reproduction:** `nethack -D` on an ordinary level: `#polyself` into a
+  xorn, `30j` to walk through the rock to the bottom row, `^W` and wish for
+  `wall`. Run against C for the bottom row; the last column is by the code.
+- **Symptom:** "Suddenly, the dungeon collapses." and
+  `wall_extends: bad bounds (39,19) to (41,21)`.
+- **Fix:** `min(COLNO-1,u.ux+1), min(ROWNO-1,u.uy+1)`.
+- **Reported:** 2026-12-25, [NetHack#1918](https://github.com/NetHack/NetHack/issues/1918).
+- **Port:** bug-compatible: `terrain_wishes.rs` passes the same bounds and
+  `Level::fix_wall_spines()` ends the game with C's text.
+
 ### UB-116: in wizard mode, sorting objects brings the status lines back after death
 
 - **Where:** `src/invent.c` (5.0.1, `08eef34d8`), `loot_xname()`: in wizard

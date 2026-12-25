@@ -31,6 +31,7 @@
 
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::{DungeonTopology, LevelAddress};
+use crate::end_of_game::game_panic;
 use crate::game::{MonsterId, ObjectId};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -1408,11 +1409,18 @@ impl Level {
             Terrain::TRightWall,
             Terrain::CrossWall,
         ];
+        // UB-117: a wizard's wish for a wall in the last column or row asks
+        // for an area one past the map, and the game ends here, as in C.
+        if x1 < 0 || x2 >= COLNO as i16 || x1 > x2 || y1 < 0 || y2 >= ROWNO as i16 || y1 > y2 {
+            game_panic(format_args!(
+                "wall_extends: bad bounds ({x1},{y1}) to ({x2},{y2})"
+            ));
+        }
         for x in x1..=x2 {
             for y in y1..=y2 {
                 let terrain = self
                     .cell(Coord { x, y })
-                    .expect("callers wallify an area of the map")
+                    .expect("the area was checked above to be on the map")
                     .terrain;
                 if !(terrain.is_wall() && terrain != Terrain::DrawbridgeWall) {
                     continue;
@@ -2310,6 +2318,13 @@ impl DungeonTopology {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// C: mkmaze.c:fix_wall_spines()
+    #[test]
+    #[should_panic(expected = "wall_extends: bad bounds (78,19) to (80,20)")]
+    fn wall_spines_outside_the_map_end_the_game_as_in_c() {
+        Level::default().fix_wall_spines(78, 19, COLNO as i16, 20);
+    }
 
     #[test]
     fn terrain_values_match_c() {
