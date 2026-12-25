@@ -1234,6 +1234,17 @@ impl Game {
         if !skills.all(|s| levels.contains(&s.skill) && levels.contains(&s.max_skill)) {
             return Err(SaveError::Invalid("skills"));
         }
+        // C indexes its alignments with these (aligns[1 - u.ualign.type]),
+        // which for a hero are chaotic, neutral or lawful.
+        let hero = &self.hero;
+        let alignments = [
+            hero.alignment.kind,
+            hero.base_alignments[0],
+            hero.base_alignments[1],
+        ];
+        if !alignments.iter().all(|a| (-1..=1).contains(a)) {
+            return Err(SaveError::Invalid("alignment"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM.0..NUMMONS;
         let hero = &self.hero;
@@ -2148,6 +2159,20 @@ mod tests {
         for damage in damages {
             assert_refused(&damaged_save(damage), |g| {
                 g.use_skill(P_LONG_SWORD, 1);
+            });
+        }
+    }
+
+    #[test]
+    fn impossible_alignments_of_the_hero_are_refused() {
+        let damages: [fn(&mut Game); 3] = [
+            |g| g.hero.alignment.kind = 2,
+            |g| g.hero.base_alignments[0] = -128,
+            |g| g.hero.base_alignments[1] = 100,
+        ];
+        for damage in damages {
+            assert_refused(&damaged_save(damage), |g| {
+                g.save_game();
             });
         }
     }
