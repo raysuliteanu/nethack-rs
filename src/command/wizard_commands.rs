@@ -424,7 +424,7 @@ impl Game {
         let hero = self.hero.position;
         let pile = |g: &Self, x, y| {
             let top = g.level.objects_at[crate::dungeon::level::cell_index(x, y)];
-            std::iter::successors(top, |&o| g.objects.get(o).next_here).count()
+            g.objects.next_here_chain(top).len()
         };
         let (mut before, mut after) = (0, 0);
         for x in hero.x - 1..=hero.x + 1 {

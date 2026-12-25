@@ -1229,12 +1229,13 @@ impl Game {
             && self.object(t).kind == BOULDER
             && object_type != BOULDER
         {
-            let mut t = t;
-            while let Some(next) = self.object(t).next_here
-                && self.object(next).kind == BOULDER
-            {
-                t = next;
-            }
+            let t = self
+                .objects
+                .next_here_chain(Some(t))
+                .into_iter()
+                .take_while(|&o| self.object(o).kind == BOULDER)
+                .last()
+                .expect("the top object is a boulder");
             let below = self.object(t).next_here;
             self.object_mut(object).next_here = below;
             self.object_mut(t).next_here = Some(object);

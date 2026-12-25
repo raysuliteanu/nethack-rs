@@ -901,12 +901,8 @@ impl Game {
         {
             return 1;
         }
-        let mut object = self.level.objects_at[x as usize * ROWNO + y as usize];
-        while let Some(o) = object {
-            if self.objects.get(o).kind == BOULDER {
-                return 1;
-            }
-            object = self.objects.get(o).next_here;
+        if self.level.boulder_at(&self.objects, x, y).is_some() {
+            return 1;
         }
         if let Some(monster) = self.level.monster_at_position(x, y) {
             let m = self.monsters.get(monster);

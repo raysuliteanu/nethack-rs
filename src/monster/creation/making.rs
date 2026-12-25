@@ -438,17 +438,18 @@ impl Game {
                 }
                 // Most monsters won't hide under a cockatrice corpse but they
                 // can hide under a pile containing more than just such corpses.
-                let mut object = Some(top);
-                if !self.resists_stoning(crate::monster::traits::Creature::Monster(monster)) {
-                    while let Some(o) = object
-                        && self.objects.get(o).kind == CORPSE
-                        && self.catalog.monster_types[self.objects.get(o).corpse_species as usize]
-                            .touch_petrifies()
-                    {
-                        object = self.objects.get(o).next_here;
-                    }
-                }
-                undetected = object.is_some();
+                undetected = self
+                    .resists_stoning(crate::monster::traits::Creature::Monster(monster))
+                    || self
+                        .objects
+                        .next_here_chain(Some(top))
+                        .into_iter()
+                        .any(|o| {
+                            let item = self.objects.get(o);
+                            item.kind != CORPSE
+                                || !self.catalog.monster_types[item.corpse_species as usize]
+                                    .touch_petrifies()
+                        });
             }
         }
         let name = seen.then(|| self.monster_name_your(monster));
@@ -1140,22 +1141,14 @@ impl ObjectStore {
         }
         if o.class == COIN_CLASS {
             let mut coin_count = 0;
-            let mut current = Some(object);
-            loop {
-                let Some(c) = current else { return false };
+            return self.next_here_chain(Some(object)).into_iter().any(|c| {
                 let o = self.get(c);
                 if o.class != COIN_CLASS {
-                    break;
+                    return true;
                 }
                 coin_count += o.quantity;
-                if coin_count >= 10 {
-                    break;
-                }
-                current = o.next_here;
-                if current.is_none() {
-                    return false;
-                }
-            }
+                coin_count >= 10
+            });
         }
         true
     }

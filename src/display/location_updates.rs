@@ -797,15 +797,10 @@ impl Level {
         x: i16,
         y: i16,
     ) -> Option<ObjectId> {
-        let mut o = self.visible_object_at(x, y);
-        while let Some(id) = o {
-            let object = objects.get(id);
-            if object.kind == object_type {
-                return Some(id);
-            }
-            o = object.next_here;
-        }
-        None
+        objects
+            .next_here_chain(self.visible_object_at(x, y))
+            .into_iter()
+            .find(|&id| objects.get(id).kind == object_type)
     }
 }
 
