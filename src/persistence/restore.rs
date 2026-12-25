@@ -2242,6 +2242,36 @@ mod tests {
         });
     }
 
+    /// A save file keeps the core Lua state's variables as a script, which
+    /// can set anything; C reports what it then cannot use and goes on.
+    #[test]
+    fn unusable_lua_variables_are_reported_as_c_does() {
+        let save = damaged_save(|g| {
+            let script = b"function get_variables_string() return 'nh_lua_variables = 5' end";
+            g.restore_core_variables(script).expect("the script runs");
+        });
+        let used = |g: &mut Game| {
+            g.restore_core_variables(b"nh.variable('x')")
+                .expect("the script runs");
+            let reported = "nh_lua_variables is not a lua table";
+            assert!(
+                impossibilities(g).contains(reported),
+                "{}",
+                impossibilities(g)
+            );
+            let script = b"function get_variables_string() error('unsaveable') end";
+            g.restore_core_variables(script).expect("the script runs");
+            assert!(g.core_variables().is_empty());
+            let reported = "Lua error: get_nh_lua_variables";
+            assert!(
+                impossibilities(g).contains(reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, used), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.

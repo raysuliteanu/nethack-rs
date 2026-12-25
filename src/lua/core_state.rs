@@ -174,8 +174,14 @@ impl Game {
             ffi::lua_getglobal(state, c"get_variables_string".as_ptr());
             let mut variables = Vec::new();
             if ffi::lua_type(state, -1) == LUA_TFUNCTION {
-                protected_call_or_panic(state, 0, 1, "get_nh_lua_variables");
-                variables = to_cstring(state, -1).into_bytes();
+                // C `nhl_pcall_handle(..., NHLpa_impossible)`: a saved
+                // game's script of variables can leave them unsaveable.
+                if protected_call(state, 0, 1) == LUA_OK {
+                    variables = to_cstring(state, -1).into_bytes();
+                } else {
+                    let message = error_text(state);
+                    self.impossible(&format!("Lua error: get_nh_lua_variables {message}"));
+                }
             }
             ffi::lua_settop(state, -2);
             (*cell).set(std::ptr::null_mut());
@@ -389,15 +395,27 @@ unsafe fn protected_call_or_panic(
     // SAFETY: as the caller promises.
     unsafe {
         if protected_call(state, argument_count, result_count) != LUA_OK {
-            let mut length = 0;
-            let text = ffi::lua_tolstring(state, -1, &mut length);
-            let message = if text.is_null() {
-                String::new()
-            } else {
-                String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length))
-                    .into_owned()
-            };
+            let message = error_text(state);
             game_panic(format_args!("Lua error in {name}: {message}"));
+        }
+    }
+}
+
+/// The text of the error at the top of `state`, if it has one.
+///
+/// # Safety
+///
+/// `state` is a live Lua state with a value on its stack.
+unsafe fn error_text(state: *mut ffi::lua_State) -> String {
+    // SAFETY: as the caller promises.
+    unsafe {
+        let mut length = 0;
+        let text = ffi::lua_tolstring(state, -1, &mut length);
+        if text.is_null() {
+            String::new()
+        } else {
+            String::from_utf8_lossy(std::slice::from_raw_parts(text.cast::<u8>(), length))
+                .into_owned()
         }
     }
 }
@@ -444,12 +462,11 @@ pub(super) unsafe extern "C" fn variable_callback(state: *mut ffi::lua_State) ->
         let argument_count = ffi::lua_gettop(state);
         let core = lua_core_of(state);
         ffi::lua_getglobal(core, c"nh_lua_variables".as_ptr());
-        // C reports impossible() and returns; a saved game's script of
-        // variables can reach this.
-        assert!(
-            ffi::lua_type(core, -1) == LUA_TTABLE,
-            "nh_lua_variables is a Lua table"
-        );
+        // A saved game's script of variables can set it to anything.
+        if ffi::lua_type(core, -1) != LUA_TTABLE {
+            (*upvalue_game(state)).impossible("nh_lua_variables is not a lua table");
+            return 0;
+        }
         if argument_count == 1 {
             let key = ffi::luaL_checklstring(state, 1, std::ptr::null_mut());
             ffi::lua_getfield(core, -1, key);
