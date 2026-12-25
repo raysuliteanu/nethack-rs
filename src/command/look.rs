@@ -746,7 +746,7 @@ impl Game {
         looked: bool,
         symbol: u8,
     ) -> (i32, String, String, Option<Species>) {
-        use crate::action::detection::{TER_DETECT, TER_MAP, TER_MON, TER_OBJ};
+        use crate::action::detection::{TER_DETECT, TER_MAP};
         let (glyph, symbol, prefix) = if looked {
             let glyph = self.display.glyph_buffer.borrow().rows[at.y as usize][at.x as usize].glyph;
             (
@@ -787,249 +787,35 @@ impl Game {
             need_to_look = true; // For the specific monster type.
             found = 1;
         }
-
-        // The symbol that is looked for: as shown, or the default one.
-        let symbol_of = |g: &Game, offset: usize, i: usize, default: u8| {
-            if looked {
-                g.display.symbols.shown_symbols[offset + i]
-            } else {
-                default
-            }
+        let lookup = SymbolLookup {
+            at,
+            looked,
+            symbol,
+            glyph,
+            mode,
+            submerged,
+            hallucinating,
+            prefix,
         };
-
-        // Monsters.
-        if mode == 0 || mode & TER_MON != 0 {
-            for (i, m) in DEF_MONSYMS
-                .iter()
-                .enumerate()
-                .take(MAXMCLASSES as usize)
-                .skip(1)
-            {
-                if i == S_invisible as usize {
-                    continue; // Avoid matching on this.
-                }
-                if symbol == symbol_of(self, crate::display::symbols::SYM_OFF_M, i, m.symbol as u8)
-                    && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
-                {
-                    need_to_look = true;
-                    if found == 0 {
-                        out_str = format!("{prefix}{}", an(explain));
-                        first_match = explain.to_owned();
-                        found += 1;
-                    } else {
-                        found += i32::from(append_text(&mut out_str, &an(explain)));
-                    }
-                }
-            }
-            // '@' as a special case: as a hero who is not normally shown as one.
-            let human = S_HUMAN as usize;
-            let default = DEF_MONSYMS[human].symbol;
-            if symbol
-                == symbol_of(
-                    self,
-                    crate::display::symbols::SYM_OFF_M,
-                    human,
-                    default as u8,
-                )
-                && (if looked {
-                    at == self.hero.position
-                } else {
-                    !self.flags.showrace
-                })
-                && !(self.hero_extras.race.species == PM_HUMAN
-                    || self.hero_extras.race.species == PM_ELF)
-                && !self.hero.is_polymorphed()
-            {
-                found += i32::from(append_text(&mut out_str, "you"));
-            }
-        }
-
-        // Objects.
-        let boulder_symbol = self.display.symbols.shown_symbols
-            [crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X];
-        let mut skipped_venom = 0;
-        for (i, class) in DEF_OC_SYMS
-            .iter()
-            .enumerate()
-            .take(MAXOCLASSES as usize)
-            .skip(1)
-        {
-            if mode != 0 && mode & TER_OBJ == 0 {
-                break;
-            }
-            let class_symbol = symbol_of(
-                self,
-                crate::display::symbols::SYM_OFF_O,
-                i,
-                class.symbol as u8,
-            );
-            let hit = if i != ROCK_CLASS as usize {
-                symbol == class_symbol
-            } else {
-                glyph_is_statue(glyph) || symbol == boulder_symbol
-            };
-            if !hit {
-                continue;
-            }
-            let mut class_explanation = class.explanation.unwrap_or("");
-            if i == ROCK_CLASS as usize && class_explanation == "boulder or statue" {
-                if symbol == boulder_symbol {
-                    class_explanation = "boulder";
-                } else if glyph_is_statue(glyph) {
-                    class_explanation = "statue";
-                } else if looked {
-                    continue;
-                }
-            }
-            need_to_look = true;
-            if looked && i == VENOM_CLASS as usize {
-                skipped_venom += 1;
-                continue;
-            }
-            if found == 0 {
-                out_str = format!("{prefix}{}", an(class_explanation));
-                first_match = class_explanation.to_owned();
-                found += 1;
-            } else {
-                found += i32::from(append_text(&mut out_str, &an(class_explanation)));
-            }
-        }
-        // C `DEF_INVISIBLE`: a remembered, unseen monster.
-        if symbol == b'I' {
-            // For active clairvoyance, use alternate "unseen creature".
-            let clairvoyant = self.hero.properties[DETECT_MONSTERS]
-                .extrinsic
-                .contains(WornSlots::SPECIAL);
-            let unseen = if clairvoyant || self.hero.blind() {
-                "unseen creature"
-            } else {
-                "remembered, unseen, creature"
-            };
-            if found == 0 {
-                out_str = format!("{prefix}{}", an(unseen));
-                first_match = unseen.to_owned();
-                found += 1;
-            } else {
-                found += i32::from(append_text(&mut out_str, &an(unseen)));
-            }
-        }
-        let show_symbol = |g: &Game, i: usize| g.display.symbols.shown_symbols[i];
-        use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
-        if glyph == GLYPH_NOTHING_OFF
-            || (looked && symbol == show_symbol(self, SYM_NOTHING + SYM_OFF_X))
-        {
-            let x_str = "the dark part of a room";
-            if found == 0 {
-                out_str = format!("{prefix}{x_str}");
-                first_match = x_str.to_owned();
-                found += 1;
-            } else {
-                found += i32::from(append_text(&mut out_str, x_str));
-            }
-        }
-        if glyph == crate::display::GLYPH_UNEXPLORED
-            || (looked && symbol == show_symbol(self, SYM_UNEXPLORED + SYM_OFF_X))
-        {
-            let x_str = if submerged { "land" } else { "unexplored" };
-            if found == 0 {
-                out_str = format!("{prefix}{x_str}");
-                first_match = x_str.to_owned();
-                found += 1;
-            } else {
-                found += i32::from(append_text(&mut out_str, x_str));
-            }
-        }
-        // Map symbols, with water first among water and lava.
-        let mut hit_trap = false;
-        for i in 0..MAXPCHARS {
-            let alternative_symbol = if i == S_lava {
-                S_water
-            } else if i == S_lavawall {
-                S_lava
-            } else if i == S_water {
-                S_lavawall
-            } else {
-                i
-            };
-            let Some(x_str) = DEFSYMS[alternative_symbol as usize]
-                .explanation
-                .filter(|e| !e.is_empty())
-            else {
-                continue;
-            };
-            let i = alternative_symbol as usize;
-            if symbol != symbol_of(self, 0, i, DEFSYMS[i].symbol) {
-                continue;
-            }
-            if alternative_symbol == S_darkroom && glyph == GLYPH_NOTHING_OFF {
-                continue;
-            }
-            let article = if x_str.contains(" of a room") {
-                2
-            } else {
-                i32::from(!(alternative_symbol == S_stone || x_str == "air" || x_str == "land"))
-            };
-            let mut symbol_choices = vec![(alternative_symbol, false, x_str, article)];
-            if alternative_symbol == S_pool {
-                // "moat" shares the pool's symbol; it is added without
-                // counting toward "can be many things".
-                symbol_choices.push((S_pool, true, "moat", 1));
-            }
-            for (index, moat, x_str, article) in symbol_choices {
-                let added = self.add_map_symbol_description(
-                    found,
-                    index,
-                    moat,
-                    glyph,
-                    article,
-                    at,
-                    x_str,
-                    &prefix,
-                    &mut hit_trap,
-                    &mut first_match,
-                    &mut out_str,
-                );
-                if !moat {
-                    found = added;
-                }
-            }
-            if alternative_symbol == S_pool {
-                need_to_look = true;
-            }
-            let is_trap =
-                (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&alternative_symbol);
-            if alternative_symbol == S_altar
-                || is_trap
-                || alternative_symbol == S_engroom
-                || alternative_symbol == S_engrcorr
-                || alternative_symbol == S_grave
-                || (hallucinating
-                    && [S_water, S_lava, S_lavawall, S_ice].contains(&alternative_symbol))
-            {
-                need_to_look = true;
-            }
-        }
-        // Warnings.
-        for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
-            if symbol == symbol_of(self, crate::display::symbols::SYM_OFF_W, i, w.symbol) {
-                let x_str = w.explanation.unwrap_or("");
-                if found == 0 {
-                    out_str = format!("{prefix}{x_str}");
-                    first_match = x_str.to_owned();
-                    found += 1;
-                } else {
-                    found += i32::from(append_text(&mut out_str, x_str));
-                }
-                if looked
-                    && self
-                        .level
-                        .object_kind_at(&self.objects, BOULDER, at.x, at.y)
-                {
-                    out_str.push_str(" co-located with a boulder");
-                }
-                break;
-            }
-        }
+        let mut matches = SymbolMatches {
+            out_str,
+            first_match,
+            found,
+            need_to_look,
+        };
+        matches = self.describe_monster_symbols(&lookup, matches);
+        let skipped_venom;
+        (matches, skipped_venom) = self.describe_object_symbols(&lookup, matches);
+        matches = self.describe_unseen_and_dark(&lookup, matches);
+        matches = self.describe_map_symbols(&lookup, matches);
+        matches = self.describe_warning_symbols(&lookup, matches);
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            need_to_look,
+        } = matches;
+        let prefix = lookup.prefix;
         if skipped_venom != 0 && found < 2 {
             let x_str = DEF_OC_SYMS[VENOM_CLASS as usize].explanation.unwrap_or("");
             if found == 0 {
@@ -1086,6 +872,384 @@ impl Game {
             }
         }
         (found, out_str, first_match, there)
+    }
+
+    /// Adds the monster classes shown with the symbol, and the hero shown as '@'.
+    /// C: pager.c:do_screen_description()
+    fn describe_monster_symbols(
+        &self,
+        lookup: &SymbolLookup,
+        matches: SymbolMatches,
+    ) -> SymbolMatches {
+        use crate::action::detection::TER_MON;
+        let SymbolLookup {
+            at,
+            looked,
+            symbol,
+            mode,
+            ref prefix,
+            ..
+        } = *lookup;
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            mut need_to_look,
+        } = matches;
+        if mode == 0 || mode & TER_MON != 0 {
+            for (i, m) in DEF_MONSYMS
+                .iter()
+                .enumerate()
+                .take(MAXMCLASSES as usize)
+                .skip(1)
+            {
+                if i == S_invisible as usize {
+                    continue; // Avoid matching on this.
+                }
+                if symbol
+                    == lookup.symbol_of(self, crate::display::symbols::SYM_OFF_M, i, m.symbol as u8)
+                    && let Some(explain) = m.explanation.filter(|e| !e.is_empty())
+                {
+                    need_to_look = true;
+                    if found == 0 {
+                        out_str = format!("{prefix}{}", an(explain));
+                        first_match = explain.to_owned();
+                        found += 1;
+                    } else {
+                        found += i32::from(append_text(&mut out_str, &an(explain)));
+                    }
+                }
+            }
+            // '@' as a special case: as a hero who is not normally shown as one.
+            let human = S_HUMAN as usize;
+            let default = DEF_MONSYMS[human].symbol;
+            if symbol
+                == lookup.symbol_of(
+                    self,
+                    crate::display::symbols::SYM_OFF_M,
+                    human,
+                    default as u8,
+                )
+                && (if looked {
+                    at == self.hero.position
+                } else {
+                    !self.flags.showrace
+                })
+                && !(self.hero_extras.race.species == PM_HUMAN
+                    || self.hero_extras.race.species == PM_ELF)
+                && !self.hero.is_polymorphed()
+            {
+                found += i32::from(append_text(&mut out_str, "you"));
+            }
+        }
+        SymbolMatches {
+            out_str,
+            first_match,
+            found,
+            need_to_look,
+        }
+    }
+
+    /// Adds the object classes shown with the symbol, and counts the venom it skips.
+    /// C: pager.c:do_screen_description()
+    fn describe_object_symbols(
+        &self,
+        lookup: &SymbolLookup,
+        matches: SymbolMatches,
+    ) -> (SymbolMatches, i32) {
+        use crate::action::detection::TER_OBJ;
+        let SymbolLookup {
+            looked,
+            symbol,
+            glyph,
+            mode,
+            ref prefix,
+            ..
+        } = *lookup;
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            mut need_to_look,
+        } = matches;
+        let boulder_symbol = self.display.symbols.shown_symbols
+            [crate::display::symbols::SYM_BOULDER + crate::display::symbols::SYM_OFF_X];
+        let mut skipped_venom = 0;
+        for (i, class) in DEF_OC_SYMS
+            .iter()
+            .enumerate()
+            .take(MAXOCLASSES as usize)
+            .skip(1)
+        {
+            if mode != 0 && mode & TER_OBJ == 0 {
+                break;
+            }
+            let class_symbol = lookup.symbol_of(
+                self,
+                crate::display::symbols::SYM_OFF_O,
+                i,
+                class.symbol as u8,
+            );
+            let hit = if i != ROCK_CLASS as usize {
+                symbol == class_symbol
+            } else {
+                glyph_is_statue(glyph) || symbol == boulder_symbol
+            };
+            if !hit {
+                continue;
+            }
+            let mut class_explanation = class.explanation.unwrap_or("");
+            if i == ROCK_CLASS as usize && class_explanation == "boulder or statue" {
+                if symbol == boulder_symbol {
+                    class_explanation = "boulder";
+                } else if glyph_is_statue(glyph) {
+                    class_explanation = "statue";
+                } else if looked {
+                    continue;
+                }
+            }
+            need_to_look = true;
+            if looked && i == VENOM_CLASS as usize {
+                skipped_venom += 1;
+                continue;
+            }
+            if found == 0 {
+                out_str = format!("{prefix}{}", an(class_explanation));
+                first_match = class_explanation.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_text(&mut out_str, &an(class_explanation)));
+            }
+        }
+        (
+            SymbolMatches {
+                out_str,
+                first_match,
+                found,
+                need_to_look,
+            },
+            skipped_venom,
+        )
+    }
+
+    /// Adds a remembered unseen monster, the dark part of a room and unexplored places.
+    /// C: pager.c:do_screen_description()
+    fn describe_unseen_and_dark(
+        &self,
+        lookup: &SymbolLookup,
+        matches: SymbolMatches,
+    ) -> SymbolMatches {
+        let SymbolLookup {
+            looked,
+            symbol,
+            glyph,
+            submerged,
+            ref prefix,
+            ..
+        } = *lookup;
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            need_to_look,
+        } = matches;
+        // C `DEF_INVISIBLE`: a remembered, unseen monster.
+        if symbol == b'I' {
+            // For active clairvoyance, use alternate "unseen creature".
+            let clairvoyant = self.hero.properties[DETECT_MONSTERS]
+                .extrinsic
+                .contains(WornSlots::SPECIAL);
+            let unseen = if clairvoyant || self.hero.blind() {
+                "unseen creature"
+            } else {
+                "remembered, unseen, creature"
+            };
+            if found == 0 {
+                out_str = format!("{prefix}{}", an(unseen));
+                first_match = unseen.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_text(&mut out_str, &an(unseen)));
+            }
+        }
+        let show_symbol = |g: &Game, i: usize| g.display.symbols.shown_symbols[i];
+        use crate::display::symbols::{SYM_NOTHING, SYM_OFF_X, SYM_UNEXPLORED};
+        if glyph == GLYPH_NOTHING_OFF
+            || (looked && symbol == show_symbol(self, SYM_NOTHING + SYM_OFF_X))
+        {
+            let x_str = "the dark part of a room";
+            if found == 0 {
+                out_str = format!("{prefix}{x_str}");
+                first_match = x_str.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_text(&mut out_str, x_str));
+            }
+        }
+        if glyph == crate::display::GLYPH_UNEXPLORED
+            || (looked && symbol == show_symbol(self, SYM_UNEXPLORED + SYM_OFF_X))
+        {
+            let x_str = if submerged { "land" } else { "unexplored" };
+            if found == 0 {
+                out_str = format!("{prefix}{x_str}");
+                first_match = x_str.to_owned();
+                found += 1;
+            } else {
+                found += i32::from(append_text(&mut out_str, x_str));
+            }
+        }
+        SymbolMatches {
+            out_str,
+            first_match,
+            found,
+            need_to_look,
+        }
+    }
+
+    /// Adds the map features shown with the symbol, with water first among water and lava.
+    /// C: pager.c:do_screen_description()
+    fn describe_map_symbols(
+        &mut self,
+        lookup: &SymbolLookup,
+        matches: SymbolMatches,
+    ) -> SymbolMatches {
+        let SymbolLookup {
+            at,
+            symbol,
+            glyph,
+            hallucinating,
+            ref prefix,
+            ..
+        } = *lookup;
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            mut need_to_look,
+        } = matches;
+        let mut hit_trap = false;
+        for i in 0..MAXPCHARS {
+            let alternative_symbol = if i == S_lava {
+                S_water
+            } else if i == S_lavawall {
+                S_lava
+            } else if i == S_water {
+                S_lavawall
+            } else {
+                i
+            };
+            let Some(x_str) = DEFSYMS[alternative_symbol as usize]
+                .explanation
+                .filter(|e| !e.is_empty())
+            else {
+                continue;
+            };
+            let i = alternative_symbol as usize;
+            if symbol != lookup.symbol_of(self, 0, i, DEFSYMS[i].symbol) {
+                continue;
+            }
+            if alternative_symbol == S_darkroom && glyph == GLYPH_NOTHING_OFF {
+                continue;
+            }
+            let article = if x_str.contains(" of a room") {
+                2
+            } else {
+                i32::from(!(alternative_symbol == S_stone || x_str == "air" || x_str == "land"))
+            };
+            let mut symbol_choices = vec![(alternative_symbol, false, x_str, article)];
+            if alternative_symbol == S_pool {
+                // "moat" shares the pool's symbol; it is added without
+                // counting toward "can be many things".
+                symbol_choices.push((S_pool, true, "moat", 1));
+            }
+            for (index, moat, x_str, article) in symbol_choices {
+                let added = self.add_map_symbol_description(
+                    found,
+                    index,
+                    moat,
+                    glyph,
+                    article,
+                    at,
+                    x_str,
+                    prefix,
+                    &mut hit_trap,
+                    &mut first_match,
+                    &mut out_str,
+                );
+                if !moat {
+                    found = added;
+                }
+            }
+            if alternative_symbol == S_pool {
+                need_to_look = true;
+            }
+            let is_trap =
+                (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&alternative_symbol);
+            if alternative_symbol == S_altar
+                || is_trap
+                || alternative_symbol == S_engroom
+                || alternative_symbol == S_engrcorr
+                || alternative_symbol == S_grave
+                || (hallucinating
+                    && [S_water, S_lava, S_lavawall, S_ice].contains(&alternative_symbol))
+            {
+                need_to_look = true;
+            }
+        }
+        SymbolMatches {
+            out_str,
+            first_match,
+            found,
+            need_to_look,
+        }
+    }
+
+    /// Adds the warning level shown with the symbol.
+    /// C: pager.c:do_screen_description()
+    fn describe_warning_symbols(
+        &self,
+        lookup: &SymbolLookup,
+        matches: SymbolMatches,
+    ) -> SymbolMatches {
+        let SymbolLookup {
+            at,
+            looked,
+            symbol,
+            ref prefix,
+            ..
+        } = *lookup;
+        let SymbolMatches {
+            mut out_str,
+            mut first_match,
+            mut found,
+            need_to_look,
+        } = matches;
+        for (i, w) in DEF_WARNSYMS.iter().enumerate().skip(1) {
+            if symbol == lookup.symbol_of(self, crate::display::symbols::SYM_OFF_W, i, w.symbol) {
+                let x_str = w.explanation.unwrap_or("");
+                if found == 0 {
+                    out_str = format!("{prefix}{x_str}");
+                    first_match = x_str.to_owned();
+                    found += 1;
+                } else {
+                    found += i32::from(append_text(&mut out_str, x_str));
+                }
+                if looked
+                    && self
+                        .level
+                        .object_kind_at(&self.objects, BOULDER, at.x, at.y)
+                {
+                    out_str.push_str(" co-located with a boulder");
+                }
+                break;
+            }
+        }
+        SymbolMatches {
+            out_str,
+            first_match,
+            found,
+            need_to_look,
+        }
     }
 
     /// Adds map symbol `idx`'s description `x_str` (with article
@@ -1586,6 +1750,43 @@ impl Level {
         buf.push_str(&temporary);
         true
     }
+}
+
+/// What do_screen_description() looks for, and what it knows already.
+/// C: pager.c:do_screen_description()
+struct SymbolLookup {
+    at: Coord,
+    /// Whether the symbol was picked on the map, rather than typed.
+    looked: bool,
+    symbol: u8,
+    glyph: i32,
+    /// The terrain mode's filter: 0 for everything.
+    mode: u32,
+    submerged: bool,
+    hallucinating: bool,
+    /// The symbol and spaces, which every description starts with.
+    prefix: String,
+}
+
+impl SymbolLookup {
+    /// The symbol that is looked for: as shown, or the default one.
+    /// C: pager.c:do_screen_description()
+    fn symbol_of(&self, g: &Game, offset: usize, i: usize, default: u8) -> u8 {
+        if self.looked {
+            g.display.symbols.shown_symbols[offset + i]
+        } else {
+            default
+        }
+    }
+}
+
+/// The descriptions do_screen_description() has found so far.
+/// C: pager.c:do_screen_description()
+struct SymbolMatches {
+    out_str: String,
+    first_match: String,
+    found: i32,
+    need_to_look: bool,
 }
 
 /// What the encyclopedia may have `name` under, without a count, curses,
