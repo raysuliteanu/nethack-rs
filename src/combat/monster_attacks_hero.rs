@@ -601,15 +601,10 @@ impl Game {
             {
                 continue;
             }
-            let Some(result) = self.one_attack_on_hero(
-                monster,
-                index,
-                &chosen,
-                &situation,
-                &mut to_hit,
-                &results,
-                &mut only_magic,
-            ) else {
+            let (result, wild_miss) =
+                self.one_attack_on_hero(monster, index, &chosen, &situation, to_hit, &results);
+            only_magic |= wild_miss;
+            let Some(result) = result else {
                 continue; // C's `continue` skips what follows too.
             };
             results[index] = result;
@@ -680,7 +675,8 @@ impl Game {
     }
 
     /// Monster `monster` makes attack number `index`, `chosen`, on the hero;
-    /// `None` if it cannot.
+    /// `None` if it cannot. True with it if the monster missed wildly, so that
+    /// only its spells follow.
     /// C: mhitu.c:mattacku()
     #[allow(clippy::too_many_arguments)] // the state of C's loop over attacks
     fn one_attack_on_hero(
@@ -689,20 +685,19 @@ impl Game {
         index: usize,
         chosen: &ChosenAttack,
         situation: &AttackSituation,
-        to_hit: &mut i32,
+        to_hit: i32,
         results: &[AttackOutcome; NATTK],
-        only_magic: &mut bool,
-    ) -> Option<AttackOutcome> {
+    ) -> (Option<AttackOutcome>, bool) {
         let attack = &chosen.attack;
         let kind = attack.kind;
         let near = !situation.out_of_reach;
         let creature = Creature::Monster(monster);
         self.context.fight_state.attack_index = chosen.table_index;
-        match kind {
+        let result = match kind {
             // "Hands on" attacks.
             AT_CLAW | AT_KICK | AT_BITE | AT_STNG | AT_TUCH | AT_BUTT | AT_TENT => {
                 if kind == AT_KICK && self.is_trapped_in_pit(creature) {
-                    return None;
+                    return (None, false);
                 }
                 let m = self.monsters.get(monster);
                 let hero = self.creature_type(Creature::Hero);
@@ -712,25 +707,24 @@ impl Game {
                         || self.hero.conflict()
                         || !hero.touch_petrifies())
                 {
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
                 if !situation.found_hero {
                     self.report_wild_miss(monster, attack);
                     // Skip any remaining non-spell attacks.
-                    *only_magic = true;
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), true);
                 }
                 let roll = self.rng.roll(20 + index as i32);
                 self.context.fight_state.attack_roll = roll;
-                if *to_hit <= roll {
-                    self.report_miss(monster, *to_hit == roll, attack);
-                    return Some(AttackOutcome::MISSED);
+                if to_hit <= roll {
+                    self.report_miss(monster, to_hit == roll, attack);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
                 if hero.unsolid() && self.grab_fails(creature, Creature::Hero, attack) {
-                    return None;
+                    return (None, false);
                 }
                 if kind == AT_KICK && hero.thick_skinned() {
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
                 Some(self.monster_hits_hero(monster, attack))
             }
@@ -743,7 +737,7 @@ impl Game {
                     && !results[index - 1].is_empty()
                     && !results[index - 2].is_empty();
                 if (squeezes || held) && !self.grab_fails(creature, Creature::Hero, attack) {
-                    return Some(self.monster_hits_hero(monster, attack));
+                    return (Some(self.monster_hits_hero(monster, attack)), false);
                 }
                 Some(AttackOutcome::MISSED)
             }
@@ -752,7 +746,7 @@ impl Game {
                 // operated through m_respond in dochug(); don't gaze more than
                 // once per round.
                 if self.monsters.get(monster).species == PM_MEDUSA {
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
                 Some(self.monster_gazes_at_hero(monster, attack))
             }
@@ -763,22 +757,22 @@ impl Game {
             AT_ENGL if near => {
                 if !situation.found_hero {
                     self.report_engulf_miss(monster, situation.seen);
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
                 let waiting = self.monsters.get(monster).special_attack_timeout != 0;
                 let hits = self.hero.swallowed
                     || (!waiting && {
                         self.context.fight_state.attack_roll = self.rng.roll(20 + index as i32);
-                        *to_hit > self.context.fight_state.attack_roll
+                        to_hit > self.context.fight_state.attack_roll
                     });
                 if hits {
                     self.flush_screen(true); // Force swallowing monster to be displayed.
-                    return Some(self.monster_engulfs_hero(monster, attack));
+                    return (Some(self.monster_engulfs_hero(monster, attack)), false);
                 }
                 // Without a roll, C compares with the one for an earlier
                 // attack.
                 let roll = self.context.fight_state.attack_roll;
-                self.report_miss(monster, *to_hit == roll, attack);
+                self.report_miss(monster, to_hit == roll, attack);
                 Some(AttackOutcome::MISSED)
             }
             AT_BREA if !near => Some(self.monster_breathes_at_hero(monster, attack)),
@@ -788,13 +782,11 @@ impl Game {
                     if !self.topology.is_named(self.hero.level, "rogue") {
                         self.monster_throws_at_hero(monster);
                     }
-                    return Some(AttackOutcome::MISSED);
+                    return (Some(AttackOutcome::MISSED), false);
                 }
-                Some(
-                    self.weapon_attack_on_hero(
-                        monster, index, attack, situation, to_hit, only_magic,
-                    ),
-                )
+                let (result, wild_miss) =
+                    self.weapon_attack_on_hero(monster, index, attack, situation, to_hit);
+                return (Some(result), wild_miss);
             }
             AT_MAGC => Some(if near {
                 self.monster_casts_spell(monster, attack, true, situation.found_hero)
@@ -802,7 +794,8 @@ impl Game {
                 self.monster_casts_ray(monster, attack)
             }),
             _ => Some(AttackOutcome::MISSED), // No attack.
-        }
+        };
+        (result, false)
     }
 
     /// Monster `monster` attacks the hero with its weapon.
@@ -813,46 +806,42 @@ impl Game {
         index: usize,
         attack: &Attack,
         situation: &AttackSituation,
-        to_hit: &mut i32,
-        only_magic: &mut bool,
-    ) -> AttackOutcome {
+        to_hit: i32,
+    ) -> (AttackOutcome, bool) {
         // Rare but happens: the monster may have stolen or lost its weapon.
         let m = self.monsters.get(monster);
         if m.weapon_check == NEED_WEAPON || m.weapon.is_none() {
             self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
             // Mon_wield_item resets weapon_check as appropriate.
             if self.monster_wields_item(monster) {
-                return AttackOutcome::MISSED;
+                return (AttackOutcome::MISSED, false);
             }
         }
         if !situation.found_hero {
             self.report_wild_miss(monster, attack);
-            *only_magic = true;
-            return AttackOutcome::MISSED;
+            return (AttackOutcome::MISSED, true);
         }
         let weapon = self.monsters.get(monster).weapon;
         self.context.fight_state.weapon = weapon;
-        let mut bonus = 0;
+        let mut to_hit = to_hit;
         if let Some(w) = weapon {
             let bash = self.objects.is_polearm(&self.catalog, w)
                 && ArtifactNumber(self.objects.get(w).artifact as i16) != ART_SNICKERSNEE
                 && self.monsters.monster_next_to_hero(&self.hero, monster);
-            bonus = self.weapon_to_hit(w, Creature::Hero);
-            *to_hit += bonus;
+            to_hit += self.weapon_to_hit(w, Creature::Hero);
             self.report_swing_at_hero(monster, w, bash);
         }
         let roll = self.rng.roll(20 + index as i32);
         self.context.fight_state.attack_roll = roll;
         self.context.fight_state.die_roll = roll;
-        let result = if *to_hit > roll {
+        // KMH -- Don't accumulate to-hit bonuses: the bonus stays in this copy.
+        let result = if to_hit > roll {
             self.monster_hits_hero(monster, attack)
         } else {
-            self.report_miss(monster, *to_hit == roll, attack);
+            self.report_miss(monster, to_hit == roll, attack);
             AttackOutcome::MISSED
         };
-        // KMH -- Don't accumulate to-hit bonuses.
-        *to_hit -= bonus;
-        result
+        (result, false)
     }
 
     /// C: mhitu.c:mattacku()

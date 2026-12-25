@@ -1019,9 +1019,10 @@ impl Game {
                     self.potion_hits(Creature::Hero, missile, PotionSource::Monster);
                     break;
                 }
-                let hit = self.missile_reaches_hero(monster, missile, &mut blinded);
+                let hit = self.missile_reaches_hero(monster, missile);
                 self.stop_occupation();
-                if hit {
+                if let Some(turns) = hit {
+                    blinded = turns;
                     if tethered {
                         returns = true;
                     } else {
@@ -1127,14 +1128,10 @@ impl Game {
         true
     }
 
-    /// `missile` of monster `monster` comes to the hero; true if it hits.
+    /// `missile` of monster `monster` comes to the hero: `None` if it misses,
+    /// else for how many turns it blinds them (0 if not).
     /// C: mthrowu.c:m_throw()
-    fn missile_reaches_hero(
-        &mut self,
-        monster: MonsterId,
-        missile: ObjectId,
-        blinded: &mut i32,
-    ) -> bool {
+    fn missile_reaches_hero(&mut self, monster: MonsterId, missile: ObjectId) -> Option<i32> {
         let o = self.objects.get(missile);
         let (kind, special) = (o.kind, i32::from(o.special));
         let deaths = self.hero.deaths;
@@ -1179,8 +1176,9 @@ impl Game {
             }
         };
         if !hit {
-            return false;
+            return None;
         }
+        let mut blinded = 0;
         if self.objects.get(missile).poisoned()
             && self.objects.is_poisonable(&self.catalog, missile)
         {
@@ -1202,7 +1200,7 @@ impl Game {
             AT_WEAP
         };
         if self.can_blind(None, Creature::Hero, how, Some(missile)) {
-            *blinded = self.rng.roll(25);
+            blinded = self.rng.roll(25);
             if kind == CREAM_PIE {
                 if self.hero.blind() {
                     let face = self.hero.body_part(&self.catalog, FACE);
@@ -1229,7 +1227,7 @@ impl Game {
             // C names no killer.
             self.make_stoned(5, None, Some(crate::end_of_game::Killer::By("")));
         }
-        true
+        Some(blinded)
     }
 
     /// `missile`, thrown by monster `monster`, flies back to it.
