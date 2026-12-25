@@ -98,6 +98,11 @@ fuzz-all seconds="600":
 naming-check: reference
     ./scripts/naming-check.py
 
+# Check that every place the game can panic shows its kind (phase F of
+# docs/refactoring-plan-stage-2.md): `--list` prints the sites.
+panic-check *args:
+    ./scripts/panic-check.py {{args}}
+
 # Fetch and verify the pinned C reference source (with its Lua).
 reference:
     ./scripts/prepare-reference.sh

@@ -21,7 +21,7 @@
 use crate::command::CommandResult;
 use crate::command::wizard_reports::TIMED_PROPERTIES;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::end_of_game::{Death, Killer};
+use crate::end_of_game::{Death, Killer, game_panic};
 use crate::game::{Game, MonsterId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowKind};
@@ -352,7 +352,7 @@ impl Game {
     /// C: wizcmds.c:wiz_panic()
     pub(super) fn panic_command(&mut self) -> CommandResult {
         if self.ask_carefully(true, "Do you want to call panic() and end your game?") {
-            panic!("Crash test (#panic).");
+            game_panic("Crash test (#panic).");
         }
         CommandResult::OK
     }

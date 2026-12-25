@@ -253,6 +253,19 @@ fn engrave_stone(stone: &mut [Vec<char>], line: usize, text: &str) {
     stone[line][start..start + text.len()].copy_from_slice(&text);
 }
 
+/// Stops the game where C calls `panic()`: a state that C itself gives up
+/// on. The program then ends as C's does, saving what it can (see
+/// `Game::fail()`), and `message` is C's text.
+///
+/// Only for C's own panics. What cannot happen in the port says so with
+/// `.expect()` or `unreachable!()` and its reason; `just panic-check` keeps
+/// the two apart.
+/// C: end.c:panic()
+#[track_caller]
+pub(crate) fn game_panic(message: impl std::fmt::Display) -> ! {
+    panic!("{message}")
+}
+
 fn plural_ending(n: i64) -> &'static str {
     if n == 1 { "" } else { "s" }
 }
