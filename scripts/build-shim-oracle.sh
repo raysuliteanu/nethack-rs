@@ -27,6 +27,7 @@ on_exit() {
 trap on_exit EXIT
 
 "$root/scripts/prepare-reference.sh"
+"$root/scripts/prune-playgrounds.sh"
 
 if [[ -e "$build_dir" && ! -f "$build_dir/.git" ]]; then
     printf 'error: %s exists but is not a Git worktree\n' "$build_dir" >&2

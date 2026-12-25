@@ -35,4 +35,11 @@ readonly image="nethack-rs-linux-$arch"
     -v "nethack-rs-linux-$arch-reference:/work/reference" \
     -v "nethack-rs-linux-$arch-target:/work/target" \
     -v "nethack-rs-linux-$arch-cargo:/opt/cargo/registry" \
-    "$image" just "$@"
+    "$image" bash -euc '
+        # rustc keeps the incremental state of every version of a crate it
+        # has built; the ones not used for a week are dead, and they had
+        # grown to 14 GB.
+        find /work/target -mindepth 3 -maxdepth 3 -path "*/incremental/*" -type d -mtime +7 \
+            -exec rm -rf -- {} + 2>/dev/null || true
+        exec just "$@"
+    ' just "$@"
