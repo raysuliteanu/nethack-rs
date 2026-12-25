@@ -1226,6 +1226,14 @@ impl Game {
         {
             return Err(SaveError::Invalid("skills"));
         }
+        // C squares the hero's levels in skills, and names them; a game's
+        // are from restricted to grand master.
+        use nethack_data::tables::ids::{P_GRAND_MASTER, P_ISRESTRICTED};
+        let levels = i16::from(P_ISRESTRICTED)..=i16::from(P_GRAND_MASTER);
+        let mut skills = self.hero.weapon_skills.0.iter();
+        if !skills.all(|s| levels.contains(&s.skill) && levels.contains(&s.max_skill)) {
+            return Err(SaveError::Invalid("skills"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM.0..NUMMONS;
         let hero = &self.hero;
@@ -2127,6 +2135,21 @@ mod tests {
         assert_refused(&save, |g| g.drain_weapon_skill(1));
         let save = damaged_save(|g| g.hero.skills_advanced = 61);
         assert_refused(&save, |g| g.drain_weapon_skill(1));
+    }
+
+    #[test]
+    fn impossible_skill_levels_are_refused() {
+        use nethack_data::tables::ids::P_LONG_SWORD;
+        let damages: [fn(&mut Game); 3] = [
+            |g| g.hero.weapon_skills.0[P_LONG_SWORD.index()].skill = 30000,
+            |g| g.hero.weapon_skills.0[P_LONG_SWORD.index()].skill = -1,
+            |g| g.hero.weapon_skills.0[P_LONG_SWORD.index()].max_skill = 7,
+        ];
+        for damage in damages {
+            assert_refused(&damaged_save(damage), |g| {
+                g.use_skill(P_LONG_SWORD, 1);
+            });
+        }
     }
 
     /// The save file of a new game whose hero also carries an object of
