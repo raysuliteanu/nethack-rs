@@ -736,7 +736,8 @@ impl Game {
                 return Err(SaveError::Invalid("stairway"));
             }
             if relative && stairway.destination.dungeon == here.dungeon {
-                stairway.destination.level += here.level;
+                // C's arithmetic on its d_level wraps.
+                stairway.destination.level = stairway.destination.level.wrapping_add(here.level);
             }
             self.level.stairs.insert(0, stairway);
         }
@@ -807,7 +808,7 @@ impl Game {
                 return Err(SaveError::Invalid("trap"));
             }
             if relative && trap.destination.dungeon == here.dungeon {
-                trap.destination.level += here.level;
+                trap.destination.level = trap.destination.level.wrapping_add(here.level);
             }
             self.level.traps.insert(0, trap);
         }
@@ -2621,12 +2622,12 @@ mod tests {
         assert_refused(&save, up_stairs);
     }
 
-    /// What reading the first level of a new game back as bones, `later`
-    /// turns after `damage` changed it, and then doing `then` panicked with;
-    /// `Some("refused")` if the bones were refused.
+    /// What reading the first level of a new game back as bones, after
+    /// `damage` changed it and `between` the game, and then doing `then`
+    /// panicked with; `Some("refused")` if the bones were refused.
     fn panic_from_bones(
         damage: impl FnOnce(&mut Game),
-        later: i64,
+        between: impl FnOnce(&mut Game),
         then: impl FnOnce(&mut Game),
     ) -> Option<String> {
         use super::LevelSource;
@@ -2638,7 +2639,7 @@ mod tests {
             game.catalog.save_fruits(&mut writer);
             let ledger = game.topology.ledger_no(game.hero.level);
             game.save_level(&mut writer, ledger, false);
-            game.clock.moves += later;
+            between(&mut game);
             let mut reader = SaveReader::new(writer.finish().0);
             if game
                 .restore_level(&mut reader, None, LevelSource::Bones)
@@ -2681,7 +2682,23 @@ mod tests {
         assert_refused(&save, |_| {});
         // A time from bones that C's long arithmetic wraps.
         let late = |g: &mut Game| g.level.damage.push(shop_damage((5, 3), wall, i64::MAX));
-        assert_eq!(panic_from_bones(late, 10, |_| {}), None);
+        let later = |g: &mut Game| g.clock.moves += 10;
+        assert_eq!(panic_from_bones(late, later, |_| {}), None);
+    }
+
+    #[test]
+    fn destinations_far_below_wrap() {
+        let far = |g: &mut Game| {
+            let here = g.hero.level;
+            for stairway in &mut g.level.stairs {
+                stairway.destination.level = here.level + 100;
+            }
+            let trap = g.make_trap(floor_spot(g), nethack_data::tables::ids::HOLE);
+            let trap = trap.expect("the floor takes a hole");
+            g.level.traps[trap].destination.level = here.level + 100;
+        };
+        let deep = |g: &mut Game| g.hero.level.level = i16::MAX;
+        assert_eq!(panic_from_bones(far, deep, |_| {}), None);
     }
 
     #[test]
