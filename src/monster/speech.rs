@@ -15,7 +15,7 @@
 
 use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
-use crate::game::{Clock, Game, MonsterId};
+use crate::game::{Game, MonsterId};
 use crate::monster::body_parts::BLOOD;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::traits::Creature;
@@ -509,7 +509,7 @@ impl Game {
         let full = hungry_time > self.clock.moves + 1000;
         let upset = m.confused || m.fleeing || m.trapped;
         Speech::Does(match sound {
-            MS_BARK if self.flags.moon_phase == FULL_MOON && self.clock.is_night() => "howls.",
+            MS_BARK if self.flags.moon_phase == FULL_MOON && self.clock.night() => "howls.",
             MS_BARK if !m.peaceful => "growls.",
             MS_BARK if m.tameness != 0 && (upset || hungry || m.tameness < 5) => "whines.",
             MS_BARK if m.tameness != 0 && full => "yips.",
@@ -573,7 +573,7 @@ impl Game {
             MS_VAMPIRE => self.vampire_talk(monster),
             MS_WERE => {
                 let full_moon = self.flags.moon_phase == FULL_MOON;
-                if full_moon && (self.clock.is_night() ^ (self.rng.below(13) == 0)) {
+                if full_moon && (self.clock.night() ^ (self.rng.below(13) == 0)) {
                     let name = self.monster_name_upper(monster);
                     let his = self.monster_his(monster);
                     let what = if m.species == PM_HUMAN_WERERAT {
@@ -973,13 +973,4 @@ fn wall_talk(rng: &mut GameRng) -> &'static str {
     ];
     let reply = rng.below(10) as usize;
     REPLIES[reply.min(REPLIES.len() - 1)]
-}
-
-impl Clock {
-    /// Whether it is night.
-    fn is_night(&self) -> bool {
-        nethack_data::support::calendar::night(
-            &nethack_data::support::calendar::LocalTime::from_epoch(self.now),
-        )
-    }
 }
