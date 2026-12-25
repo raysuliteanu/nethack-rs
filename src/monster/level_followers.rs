@@ -320,11 +320,20 @@ impl Game {
                 // There is no arrival portal for endgame levels.
                 let area = self.level_extras.up_destination;
                 let pick = |g: &mut Self, low: i16, high: i16| {
-                    g.rng.range(i32::from(high - low + 1), low.into()) as i16
+                    g.rng
+                        .range(i32::from(high) - i32::from(low) + 1, low.into())
+                        as i16
                 };
-                Coord {
+                let at = Coord {
                     x: pick(self, area.low_x, area.high_x),
                     y: pick(self, area.low_y, area.high_y),
+                };
+                // Only a damaged file's area gives a place off the map, where
+                // C would put the monster: it goes anywhere instead.
+                if is_on_map(at.x, at.y) {
+                    at
+                } else {
+                    Coord { x: 0, y: 0 }
                 }
             }
             MIGR_PORTAL => {

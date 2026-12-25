@@ -2957,6 +2957,29 @@ mod tests {
         }
     }
 
+    /// Level scripts leave areas that start or end off the map, which C
+    /// clamps to it; a damaged file's can lie wholly off it.
+    #[test]
+    fn destination_areas_off_the_map_place_nothing() {
+        use crate::level_generation::special_level::DestinationArea;
+        let area = |low_x, low_y, high_x, high_y| DestinationArea {
+            low_x,
+            low_y,
+            high_x,
+            high_y,
+            ..DestinationArea::default()
+        };
+        let arrive = |g: &mut Game| g.hero_on_random_spot(true, false);
+        for off in [
+            area(200, 3, 200, 5),
+            area(10, 8, 4, 9),
+            area(-30000, 3, 20000, 5),
+        ] {
+            let save = damaged_save(|g| g.level_extras.up_destination = off);
+            assert_eq!(panic_from(&save, arrive), None);
+        }
+    }
+
     #[test]
     fn impossible_mimics_are_refused() {
         use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};

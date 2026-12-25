@@ -1676,10 +1676,12 @@ impl Level {
     /// C: mkmaze.c:bad_location()
     fn bad_location(&self, at: Coord, excluded: [i16; 4]) -> bool {
         let Coord { x, y } = at;
-        let t = self
-            .cell(Coord { x, y })
-            .expect("place_level_region() clamps the spot's area to the map")
-            .terrain;
+        // A level's own areas give places of the map; a damaged file's give
+        // places off it, where C reads past its map: no good place then.
+        let Ok(cell) = self.cell(Coord { x, y }) else {
+            return true;
+        };
+        let t = cell.terrain;
         self.occupied(Coord { x, y })
             || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
             || !((t == Terrain::Corridor && self.is_maze)
