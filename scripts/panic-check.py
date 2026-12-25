@@ -102,9 +102,9 @@ def closing(text, start):
 
 
 def test_ranges(code):
-    """The spans of the items under `#[cfg(test)]`."""
+    """The spans of the items under `#[cfg(test)]` or `#[cfg(all(test, ...))]`."""
     ranges = []
-    for match in re.finditer(r"#\[cfg\(test\)\]", code):
+    for match in re.finditer(r"#\[cfg\((?:all\(\s*)?test\b[^\]]*\]", code):
         start = match.end()
         while start < len(code) and code[start] not in "{;":
             start += 1
