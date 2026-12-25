@@ -1989,10 +1989,6 @@ impl Game {
         use OptionId as O;
         let flags = &self.flags;
         let session = &self.options.instance_flags;
-        let or_default = |number: i32, default: &str| match number {
-            0 => default.to_owned(),
-            number => number.to_string(),
-        };
         let default_for = |shown: &'static str| if for_file { "" } else { shown };
         let to_be_done = default_for(TO_BE_DONE);
         match id {
@@ -2003,8 +1999,6 @@ impl Game {
                     self.flags.role_option_name(id)
                 }
             }
-            O::AlignMessage => side_name(session.wc_align_message),
-            O::AlignStatus => side_name(session.wc_align_status),
             O::Autounlock => {
                 let ways = (UNLOCK_WAYS.iter().enumerate())
                     .filter(|&(bit, _)| flags.autounlock & (1 << bit) != 0)
@@ -2065,37 +2059,16 @@ impl Game {
             | O::MenuSelectPage
             | O::MenuShiftLeft
             | O::MenuShiftRight => to_be_done,
-            O::FontMap => session.wc_font_map.as_deref().unwrap_or(DEFAULT),
-            O::FontMenu => session.wc_font_menu.as_deref().unwrap_or(DEFAULT),
-            O::FontMessage => session.wc_font_message.as_deref().unwrap_or(DEFAULT),
-            O::FontStatus => session.wc_font_status.as_deref().unwrap_or(DEFAULT),
-            O::FontText => session.wc_font_text.as_deref().unwrap_or(DEFAULT),
-            O::FontSizeMap => return or_default(session.wc_font_size_map, DEFAULT),
-            O::FontSizeMenu => return or_default(session.wc_font_size_menu, DEFAULT),
-            O::FontSizeMessage => return or_default(session.wc_font_size_message, DEFAULT),
-            O::FontSizeStatus => return or_default(session.wc_font_size_status, DEFAULT),
-            O::FontSizeText => return or_default(session.wc_font_size_text, DEFAULT),
             O::Fruit => &self.catalog.player_fruit,
             O::HiliteStatus if for_file => "",
             O::HiliteStatus if self.interface.status_highlight_count() != 0 => {
                 "(see \"status highlight rules\" below)"
             }
             O::HiliteStatus => NONE,
-            O::MapMode => match session.wc_map_mode {
-                mode @ 0..=10 => MAP_MODES[mode as usize],
-                _ => DEFAULT,
-            },
             O::MenuHeadings => return style_name(&session.menu_headings).replace(' ', "-"),
             O::MenuObjsyms => OBJECT_SYMBOL_CHOICES[session.menu_object_symbols as usize].0,
             O::Menuinvertmode => return session.menuinvertmode.to_string(),
             O::Menustyle => MENU_STYLES[flags.menu_style.0 as usize][0],
-            O::MouseSupport if for_file => return session.wc_mouse_support.to_string(),
-            O::MouseSupport => match session.wc_mouse_support {
-                0 => "0=off",
-                1 => "1=on, O/S adjusted",
-                2 => "2=on, O/S unchanged",
-                _ => "",
-            },
             O::MsgWindow => match session.previous_message_window as u8 {
                 b's' => "single",
                 b'c' => "combination",
@@ -2143,7 +2116,6 @@ impl Game {
                 };
             }
             O::PerminvMode => return self.options.inventory_mode_text(for_file, true),
-            O::Petattr => attribute_name(session.wc2_petattr),
             O::Pettype if for_file => {
                 return match self.hero_extras.preferred_pet {
                     0 => String::new(),
@@ -2167,8 +2139,6 @@ impl Game {
                 };
             }
             O::PileLimit => return flags.pile_limit.to_string(),
-            O::PlayerSelection if session.wc_player_selection != 0 => "prompts",
-            O::PlayerSelection => "dialog",
             O::Playmode if flags.debug => "debug",
             O::Playmode if flags.explore => "explore",
             O::Playmode => "normal",
@@ -2198,8 +2168,6 @@ impl Game {
                     parts.join("/")
                 };
             }
-            O::ScrollAmount => return or_default(session.wc_scroll_amount, DEFAULT),
-            O::ScrollMargin => return or_default(session.wc_scroll_margin, DEFAULT),
             O::Soundlib => crate::dungeon::ambient_sounds::SOUND_LIBRARY,
             O::Sortdiscoveries => return self.flags.discoveries_order_text(for_file),
             O::Sortloot => LOOT_SORTS
@@ -2224,23 +2192,9 @@ impl Game {
                     _ => format!("{turns} (on: highlight status for {turns} turns)"),
                 };
             }
-            O::Statuslines if !self.window_supports_extra("statuslines") => "unknown",
-            O::Statuslines if session.wc2_statuslines < 3 => "2",
-            O::Statuslines => "3",
             O::SuppressAlert if flags.suppress_alert == 0 => default_for(NONE),
             O::SuppressAlert => {
                 return crate::program::version::feature_version_text(flags.suppress_alert);
-            }
-            O::TermCols => return or_default(session.wc2_term_cols, default_for(DEFAULT)),
-            O::TermRows => return or_default(session.wc2_term_rows, default_for(DEFAULT)),
-            O::TileFile => session
-                .wc_tile_file
-                .as_deref()
-                .unwrap_or(default_for(DEFAULT)),
-            O::TileHeight => return or_default(session.wc_tile_height, default_for(DEFAULT)),
-            O::TileWidth => return or_default(session.wc_tile_width, default_for(DEFAULT)),
-            O::VaryMsgcount => {
-                return or_default(session.wc_vary_msgcount, default_for(DEFAULT));
             }
             O::Versinfo if for_file => return flags.versinfo.to_string(),
             O::Versinfo => {
@@ -2265,6 +2219,76 @@ impl Game {
                 2 => "area",
                 _ => "none",
             },
+            O::AutopickupExceptions => {
+                return currently_set(self.options.state.autopickup_exceptions.len());
+            }
+            O::Autocomplete => return currently_set(self.options.changed_completion_count()),
+            O::BindKeys => return currently_set(self.options.key_bindings.bound_by_player()),
+            O::MenuColors => return currently_set(self.options.state.menu_color_rules.len()),
+            O::MessageTypes => return currently_set(self.options.state.message_rules.len()),
+            O::StatusCond if for_file => "",
+            O::StatusCond => return currently_set(self.interface.enabled_condition_count()),
+            O::StatusHilites => return currently_set(self.interface.status_highlight_count()),
+            // The rest are the window port's options, or say nothing.
+            _ => return self.window_port_option_text(id, for_file),
+        }
+        .to_owned()
+    }
+
+    /// The value of window-port option `id` (C's `wc_` and `wc2_` options and
+    /// `windowtype`) as `option_text()` gives it.
+    /// C: options.c:optfn_boolean()
+    fn window_port_option_text(&mut self, id: OptionId, for_file: bool) -> String {
+        use OptionId as O;
+        let session = &self.options.instance_flags;
+        let or_default = |number: i32, default: &str| match number {
+            0 => default.to_owned(),
+            number => number.to_string(),
+        };
+        let default_for = |shown: &'static str| if for_file { "" } else { shown };
+        match id {
+            O::AlignMessage => side_name(session.wc_align_message),
+            O::AlignStatus => side_name(session.wc_align_status),
+            O::FontMap => session.wc_font_map.as_deref().unwrap_or(DEFAULT),
+            O::FontMenu => session.wc_font_menu.as_deref().unwrap_or(DEFAULT),
+            O::FontMessage => session.wc_font_message.as_deref().unwrap_or(DEFAULT),
+            O::FontStatus => session.wc_font_status.as_deref().unwrap_or(DEFAULT),
+            O::FontText => session.wc_font_text.as_deref().unwrap_or(DEFAULT),
+            O::FontSizeMap => return or_default(session.wc_font_size_map, DEFAULT),
+            O::FontSizeMenu => return or_default(session.wc_font_size_menu, DEFAULT),
+            O::FontSizeMessage => return or_default(session.wc_font_size_message, DEFAULT),
+            O::FontSizeStatus => return or_default(session.wc_font_size_status, DEFAULT),
+            O::FontSizeText => return or_default(session.wc_font_size_text, DEFAULT),
+            O::MapMode => match session.wc_map_mode {
+                mode @ 0..=10 => MAP_MODES[mode as usize],
+                _ => DEFAULT,
+            },
+            O::MouseSupport if for_file => return session.wc_mouse_support.to_string(),
+            O::MouseSupport => match session.wc_mouse_support {
+                0 => "0=off",
+                1 => "1=on, O/S adjusted",
+                2 => "2=on, O/S unchanged",
+                _ => "",
+            },
+            O::Petattr => attribute_name(session.wc2_petattr),
+            O::PlayerSelection if session.wc_player_selection != 0 => "prompts",
+            O::PlayerSelection => "dialog",
+            O::ScrollAmount => return or_default(session.wc_scroll_amount, DEFAULT),
+            O::ScrollMargin => return or_default(session.wc_scroll_margin, DEFAULT),
+            O::Statuslines if !self.window_supports_extra("statuslines") => "unknown",
+            O::Statuslines if session.wc2_statuslines < 3 => "2",
+            O::Statuslines => "3",
+            O::TermCols => return or_default(session.wc2_term_cols, default_for(DEFAULT)),
+            O::TermRows => return or_default(session.wc2_term_rows, default_for(DEFAULT)),
+            O::TileFile => session
+                .wc_tile_file
+                .as_deref()
+                .unwrap_or(default_for(DEFAULT)),
+            O::TileHeight => return or_default(session.wc_tile_height, default_for(DEFAULT)),
+            O::TileWidth => return or_default(session.wc_tile_width, default_for(DEFAULT)),
+            O::VaryMsgcount => {
+                return or_default(session.wc_vary_msgcount, default_for(DEFAULT));
+            }
             O::Windowborders if for_file => return session.wc2_windowborders.to_string(),
             O::Windowborders => match session.wc2_windowborders {
                 0 => "0=off",
@@ -2292,16 +2316,6 @@ impl Game {
                     .join(" ");
             }
             O::Windowtype => self.window.name(),
-            O::AutopickupExceptions => {
-                return currently_set(self.options.state.autopickup_exceptions.len());
-            }
-            O::Autocomplete => return currently_set(self.options.changed_completion_count()),
-            O::BindKeys => return currently_set(self.options.key_bindings.bound_by_player()),
-            O::MenuColors => return currently_set(self.options.state.menu_color_rules.len()),
-            O::MessageTypes => return currently_set(self.options.state.message_rules.len()),
-            O::StatusCond if for_file => "",
-            O::StatusCond => return currently_set(self.interface.enabled_condition_count()),
-            O::StatusHilites => return currently_set(self.interface.status_highlight_count()),
             _ => "",
         }
         .to_owned()
