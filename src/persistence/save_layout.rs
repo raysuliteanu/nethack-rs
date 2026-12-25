@@ -269,11 +269,14 @@ impl LayoutFields<'_> {
         if self.error.is_some() {
             return;
         }
-        assert_eq!(self.alignment, alignment, "the nested struct's alignment");
+        assert_eq!(
+            self.alignment, alignment,
+            "a field list gives its struct C's alignment, as the layout tests check"
+        );
         assert_eq!(
             self.align(alignment) - start,
             T::SIZE,
-            "a nested struct's size"
+            "a field list fills its struct as C does, as the layout tests check"
         );
         self.alignment = self.alignment.max(outer);
     }
@@ -321,7 +324,12 @@ fn run<T: SavedLayout>(value: &mut T, direction: Direction<'_>) -> Result<Vec<us
     }
     let alignment = fields.alignment;
     let size = fields.align(alignment);
-    assert_eq!(size, T::SIZE, "{}", std::any::type_name::<T>());
+    assert_eq!(
+        size,
+        T::SIZE,
+        "{}: a field list fills its struct as C does, as the layout tests check",
+        std::any::type_name::<T>()
+    );
     Ok(fields.offsets)
 }
 
@@ -329,7 +337,8 @@ fn run<T: SavedLayout>(value: &mut T, direction: Direction<'_>) -> Result<Vec<us
 /// in it, for checks against the C headers.
 pub fn field_offsets<T: SavedLayout>(value: &mut T) -> Vec<usize> {
     let (mut bytes, mut meaning) = (vec![0; T::SIZE], vec![Meaning::None; T::SIZE]);
-    run(value, Direction::Write(&mut bytes, &mut meaning)).expect("the value is valid")
+    run(value, Direction::Write(&mut bytes, &mut meaning))
+        .expect("the checks of field lists fail only on values read from a file")
 }
 
 /// A file being written.
@@ -421,7 +430,7 @@ impl SaveWriter {
             value,
             Direction::Write(&mut self.bytes[start..], &mut self.meaning[start..]),
         )
-        .expect("what the game holds can be saved");
+        .expect("the checks of field lists fail only on values read from a file");
     }
 
     /// The file's bytes, and what they are.
@@ -447,7 +456,7 @@ macro_rules! read_numbers {
         $(
             pub fn $name(&mut self) -> Result<$type, SaveError> {
                 let bytes = self.take(size_of::<$type>())?;
-                Ok(<$type>::from_le_bytes(bytes.try_into().expect("the size asked for")))
+                Ok(<$type>::from_le_bytes(bytes.try_into().expect("take() returns as many bytes as asked for")))
             }
         )*
     };

@@ -28,6 +28,7 @@
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, Stairway, Terrain, cell_index};
+use crate::end_of_game::game_panic;
 use crate::game::Clock;
 use crate::game::{
     Catalog, Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
@@ -853,7 +854,10 @@ impl Game {
                 .level
                 .random_maze_position(&self.level_generation, &mut self.rng);
             self.level.stairway_add(at, false, false, below);
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Stairs;
+            self.level
+                .cell_mut(at)
+                .expect("random_maze_position() picks a place inside the maze")
+                .terrain = Terrain::Stairs;
         }
         let portal = MAGIC_PORTAL;
         match self.topology.is_branch_level(here) {
@@ -869,7 +873,7 @@ impl Game {
                     traps
                         .iter_mut()
                         .find(|t| i32::from(t.kind) == portal)
-                        .expect("getlev: need portal but none found")
+                        .unwrap_or_else(|| game_panic("getlev: need portal but none found"))
                         .destination = other;
                 } else if let Some(stairs) = self
                     .level
@@ -902,7 +906,7 @@ impl Game {
             self.print_message(&error.to_string());
             let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
-            panic!("Error reading level file.");
+            game_panic("Error reading level file.");
         }
     }
 
@@ -915,7 +919,7 @@ impl Game {
                 self.print_message(&why);
                 self.print_message("Probably someone removed it.");
                 self.end_by_trickery(&why);
-                panic!("Cannot continue this game.");
+                game_panic("Cannot continue this game.");
             }
         }
     }
@@ -1400,7 +1404,7 @@ impl Game {
                 let messages = self.interface.windows.message;
                 self.window.display_window(messages, true);
                 self.program.delete_save_file(&self.hero_extras);
-                panic!("Error restoring old game.");
+                game_panic("Error restoring old game.");
             }
         }
         if self.flags.explore {
@@ -1512,7 +1516,7 @@ impl Game {
         if let Err(why) = self.write_level_file(ledger, &writer.finish().0) {
             // Don't attempt to make a panic save.
             self.program.state.something_worth_saving = false;
-            panic!("restlevelfile: {why}");
+            game_panic(format_args!("restlevelfile: {why}"));
         }
     }
 
@@ -1758,7 +1762,8 @@ fn read_time(reader: &mut SaveReader, now: i64) -> Result<i64, SaveError> {
 }
 
 // These tests call into Lua (C), which Miri cannot run.
-#[cfg(all(test, not(miri)))]
+#[cfg(test)]
+#[cfg(not(miri))]
 mod tests {
     use std::panic::{AssertUnwindSafe, catch_unwind};
     use std::path::Path;

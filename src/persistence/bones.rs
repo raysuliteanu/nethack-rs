@@ -214,7 +214,7 @@ impl Game {
             // Corpse isn't buried.
             self.level
                 .cell_mut(Coord { x, y })
-                .expect("on the map")
+                .expect("the hero is on the map: restore refuses a save with the hero off it")
                 .door_flags = 1; // The grave is empty.
         }
         Some(corpse)
@@ -234,7 +234,9 @@ impl Game {
         self.monsters.get_mut(oracle).peaceful = true;
         let room_of = |g: &Game| {
             let m = g.monsters.get(oracle);
-            let room = g.level.cell(m.position).expect("on the map");
+            let room = g.level.cell(m.position).expect(
+                "a monster of the level is on the map: restore refuses a level with one off it",
+            );
             usize::from(room.room_no).checked_sub(usize::from(ROOM_OFFSET))
         };
         let delphi = RoomKind::Delphi;
@@ -259,7 +261,10 @@ impl Game {
             return true;
         };
         if current != Some(home) {
-            let room = self.level.room_by_c_index(home).expect("just found");
+            let room = self
+                .level
+                .room_by_c_index(home)
+                .expect("home was found among the rooms that exist");
             let (x, y) = (
                 (room.low_x + room.high_x) / 2,
                 (room.low_y + room.high_y) / 2,

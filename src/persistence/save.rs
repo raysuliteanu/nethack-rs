@@ -26,6 +26,7 @@
 use crate::display::light::{LightId, LightSource};
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, cell_index};
+use crate::end_of_game::game_panic;
 use crate::game::Clock;
 use crate::game::OffLevelLists;
 use crate::game::{Catalog, Game, MonsterId, ObjectId, Restoring};
@@ -55,7 +56,7 @@ impl Game {
             (TIMER_MONSTER, TimerArg::Monster(m)) => {
                 self.monsters.monster_is_local(&self.off_level_lists, m)
             }
-            _ => panic!("timer_is_local"),
+            _ => game_panic("timer_is_local"),
         }
     }
 
@@ -66,10 +67,15 @@ impl Game {
         let o = self.objects.get(object);
         match o.location {
             OBJ_FLOOR | OBJ_BURIED => true,
-            OBJ_CONTAINED => self.object_is_local(o.container.expect("contained")),
-            OBJ_MINVENT => self
-                .monsters
-                .monster_is_local(&self.off_level_lists, o.carrier.expect("carried")),
+            OBJ_CONTAINED => self.object_is_local(
+                o.container
+                    .expect("an object whose location is OBJ_CONTAINED has a container"),
+            ),
+            OBJ_MINVENT => self.monsters.monster_is_local(
+                &self.off_level_lists,
+                o.carrier
+                    .expect("an object whose location is OBJ_MINVENT has a carrier"),
+            ),
             // The hero's inventory and migrating objects go along.
             _ => false,
         }
@@ -944,10 +950,10 @@ impl Game {
         let (contents, description) = writer.finish();
         self.hero.level = here;
         if let Err(error) = self.program.playground.write(&name, &contents) {
-            panic!(
+            game_panic(format_args!(
                 "cannot write {} bytes to file {name}: {error}",
                 contents.len()
-            );
+            ));
         }
         if let Some(hook) = self.interface.saved_file_hook.as_mut() {
             hook(description);
@@ -1121,7 +1127,8 @@ impl Catalog {
 }
 
 // These tests call into Lua (C), which Miri cannot run.
-#[cfg(all(test, not(miri)))]
+#[cfg(test)]
+#[cfg(not(miri))]
 mod tests {
     use std::cell::RefCell;
     use std::path::Path;

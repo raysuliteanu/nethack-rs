@@ -256,7 +256,10 @@ const SIZE_NAMES: [&str; 80] = {
     names
 };
 
-const _: () = assert!(ArtifactState::SIZE == CRITICAL_SIZES[23] as usize);
+const _: () = assert!(
+    ArtifactState::SIZE == CRITICAL_SIZES[23] as usize,
+    "the artifact state's field list has the size that C's header gives"
+);
 
 #[cfg(test)]
 mod tests {
