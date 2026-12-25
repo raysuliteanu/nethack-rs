@@ -695,7 +695,7 @@ impl Game {
     /// C: trap.c:fall_through(), for a trap
     fn hero_falls_through(&mut self, trap: usize, flags: u32) {
         let here = self.hero.level;
-        if !self.can_fall_through(here) {
+        if !self.level.can_fall_through(&self.topology, here) {
             self.see_trap(trap); // Normally done in fall_through().
             let what = self.trap_name(self.level.traps[trap].kind, true);
             self.impossible(&format!("dotrap: {what}s cannot exist on this level."));
@@ -783,11 +783,11 @@ impl Game {
     fn hero_stays_above_hole(&mut self, plunged: bool) -> bool {
         let t = self.creature_type(Creature::Hero);
         let here = self.hero.level;
-        let stays = if self.sokoban_rules() && self.can_fall_through(here) {
+        let stays = if self.sokoban_rules() && self.level.can_fall_through(&self.topology, here) {
             None // KMH -- You can't escape the Sokoban level traps.
         } else if self.hero.levitation()
             || self.hero.stuck_to.is_some()
-            || !(self.can_fall_through(here)
+            || !(self.level.can_fall_through(&self.topology, here)
                 || self
                     .level
                     .cell(self.hero.position)

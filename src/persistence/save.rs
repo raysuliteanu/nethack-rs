@@ -1,8 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from save.c, timeout.c, dog.c, restore.c,
-// light.c, track.c, dungeon.c, region.c, mkmaze.c, do.c, files.c, end.c,
-// artifact.c, rumors.c, nhlua.c, allmain.c, worn.c, mkroom.c, worm.c,
-// engrave.c and o_init.c. The Git history records each change and its date.
+// light.c, track.c, dungeon.c, do.c, files.c, end.c, artifact.c, rumors.c,
+// nhlua.c, allmain.c, worn.c, region.c, mkmaze.c, mkroom.c, worm.c, engrave.c
+// and o_init.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2009.
@@ -11,11 +11,11 @@
 // Copyright (c) Dean Luick, 1994
 // Copyright (c) Kenneth Lorber, Kensington, Maryland, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) 1996 by Jean-Christophe Collet
-// Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 2018 by Pasi Kallinen
+// Copyright (c) 1996 by Jean-Christophe Collet
+// Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Robert Patrick Rankin, 2009.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -24,7 +24,9 @@
 //! C: save.c
 
 use crate::display::light::{LightId, LightSource};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, cell_index};
+use crate::game::Clock;
 use crate::game::{Catalog, Game, MonsterId, ObjectId, Restoring};
 use crate::monster::Monster;
 use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_FLOOR, OBJ_MINVENT, Object};
@@ -507,8 +509,8 @@ impl Game {
         for damage in &mut self.level.damage {
             writer.structure(damage);
         }
-        self.save_regions(writer);
-        self.save_bubbles(writer, ledger);
+        self.level.save_regions(&self.clock, writer);
+        self.level.save_bubbles(&self.topology, writer, ledger);
         writer.i32(self.level.exclusion_zones.len() as i32);
         for zone in &self.level.exclusion_zones {
             for number in [
@@ -567,66 +569,6 @@ impl Game {
         self.hero_extras.init_hero_track();
         // See `save_level()`.
         self.level = crate::dungeon::level::Level::default();
-    }
-
-    /// C: region.c:save_regions()
-    fn save_regions(&mut self, writer: &mut SaveWriter) {
-        writer.i64(self.clock.moves);
-        writer.i32(self.level.regions.len() as i32);
-        for region in &mut self.level.regions {
-            writer.structure(&mut region.bounding_box);
-            writer.i16(region.rects.len() as i16);
-            for rect in &mut region.rects {
-                writer.structure(rect);
-            }
-            writer.bool(region.attached_to_hero);
-            writer.u32(region.attached_to_monster);
-            // No region has messages for entering and leaving it.
-            writer.u32(0);
-            writer.u32(0);
-            writer.i64(region.time_to_live);
-            for callback in [
-                region.expire_callback,
-                region.can_enter_callback,
-                region.enter_callback,
-                region.can_leave_callback,
-                region.leave_callback,
-                region.inside_callback,
-            ] {
-                writer.i16(callback);
-            }
-            writer.u32(region.player_flags);
-            writer.i16(region.monsters.len() as i16);
-            for &monster in &region.monsters {
-                writer.u32(monster);
-            }
-            writer.bool(region.visible);
-            writer.i32(region.glyph);
-            writer.structure(&mut SavedArgument(region.argument));
-        }
-    }
-
-    /// Writes the bubbles of the Plane of Water or the clouds of the Plane of
-    /// Air.
-    /// C: save.c:save_bubbles()
-    /// C: mkmaze.c:save_waterlevel()
-    /// C: mkmaze.c:unsetup_waterlevel()
-    fn save_bubbles(&mut self, writer: &mut SaveWriter, ledger: i32) {
-        let has_bubbles = ["water", "air"].iter().any(|&name| {
-            let level = self.topology.named_levels.get(name);
-            level.is_some_and(|&level| self.topology.ledger_no(level) == ledger)
-        });
-        writer.i8(if has_bubbles { ledger as i8 } else { 0 });
-        if !has_bubbles || self.level.bubbles.is_empty() {
-            return;
-        }
-        writer.i32(self.level.bubbles.len() as i32);
-        for bound in self.level.bubble_area {
-            writer.i32(bound.into());
-        }
-        for bubble in &mut self.level.bubbles {
-            writer.structure(bubble);
-        }
     }
 
     /// Leaves the current level for its file, from which `return_to_level()`
@@ -1019,6 +961,66 @@ impl Game {
 }
 
 impl Level {
+    /// C: region.c:save_regions()
+    fn save_regions(&mut self, clock: &Clock, writer: &mut SaveWriter) {
+        writer.i64(clock.moves);
+        writer.i32(self.regions.len() as i32);
+        for region in &mut self.regions {
+            writer.structure(&mut region.bounding_box);
+            writer.i16(region.rects.len() as i16);
+            for rect in &mut region.rects {
+                writer.structure(rect);
+            }
+            writer.bool(region.attached_to_hero);
+            writer.u32(region.attached_to_monster);
+            // No region has messages for entering and leaving it.
+            writer.u32(0);
+            writer.u32(0);
+            writer.i64(region.time_to_live);
+            for callback in [
+                region.expire_callback,
+                region.can_enter_callback,
+                region.enter_callback,
+                region.can_leave_callback,
+                region.leave_callback,
+                region.inside_callback,
+            ] {
+                writer.i16(callback);
+            }
+            writer.u32(region.player_flags);
+            writer.i16(region.monsters.len() as i16);
+            for &monster in &region.monsters {
+                writer.u32(monster);
+            }
+            writer.bool(region.visible);
+            writer.i32(region.glyph);
+            writer.structure(&mut SavedArgument(region.argument));
+        }
+    }
+
+    /// Writes the bubbles of the Plane of Water or the clouds of the Plane of
+    /// Air.
+    /// C: save.c:save_bubbles()
+    /// C: mkmaze.c:save_waterlevel()
+    /// C: mkmaze.c:unsetup_waterlevel()
+    fn save_bubbles(&mut self, topology: &DungeonTopology, writer: &mut SaveWriter, ledger: i32) {
+        let has_bubbles = ["water", "air"].iter().any(|&name| {
+            let level = topology.named_levels.get(name);
+            level.is_some_and(|&level| topology.ledger_no(level) == ledger)
+        });
+        writer.i8(if has_bubbles { ledger as i8 } else { 0 });
+        if !has_bubbles || self.bubbles.is_empty() {
+            return;
+        }
+        writer.i32(self.bubbles.len() as i32);
+        for bound in self.bubble_area {
+            writer.i32(bound.into());
+        }
+        for bubble in &mut self.bubbles {
+            writer.structure(bubble);
+        }
+    }
+
     /// Writes the rooms, each followed by its subrooms.
     /// C: mkroom.c:save_rooms()
     /// C: mkroom.c:save_room()

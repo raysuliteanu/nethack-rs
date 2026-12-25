@@ -778,7 +778,7 @@ impl Game {
         flags: u32,
     ) -> TrapResult {
         let hole = i32::from(self.level.traps[trap].kind) == HOLE;
-        if !self.can_fall_through(self.hero.level) {
+        if !self.level.can_fall_through(&self.topology, self.hero.level) {
             let what = self.trap_name(self.level.traps[trap].kind, true);
             self.impossible(&format!("mintrap: {what}s cannot exist on this level."));
             return TrapResult::Finished;

@@ -1200,7 +1200,7 @@ impl Game {
             }
         }
         // Try to make a hole or a trap door.
-        if self.can_fall_through(self.hero.level) {
+        if self.level.can_fall_through(&self.topology, self.hero.level) {
             for left in (1..=points.len()).rev() {
                 let (x, y) = way_out_draw(&mut self.rng, &mut points, left);
                 let trap_type = if self.rng.below(2) != 0 {

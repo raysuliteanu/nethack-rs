@@ -17,6 +17,7 @@
 //! C: mon.c
 
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::game::Clock;
 use crate::game::Hero;
 use crate::game::{Game, LevelExtras};
 use crate::monster::Monster;
@@ -57,20 +58,8 @@ impl Game {
         if species == PM_MINOTAUR || !m.has_eyes() {
             return false;
         }
-        self.engraving_text_at_strict(x, y, "Elbereth")
-    }
-
-    /// C: engrave.c:sengr_at(), strictly.
-    pub(crate) fn engraving_text_at_strict(&self, x: i16, y: i16, s: &str) -> bool {
-        self.level.engraving_at(x, y).is_some_and(|i| {
-            let engraving = &self.level.engravings[i];
-            engraving.kind != crate::action::engrave::HEADSTONE
-                && engraving.time <= self.clock.moves
-                && nethack_data::support::util::compare_ignore_case(
-                    engraving.actual.as_bytes(),
-                    s.as_bytes(),
-                ) == 0
-        })
+        self.level
+            .engraving_text_at_strict(&self.clock, x, y, "Elbereth")
     }
 
     /// Whether (`x`, `y`) is a good place for monster `monster` (or, with
@@ -226,6 +215,19 @@ impl Game {
 }
 
 impl Level {
+    /// C: engrave.c:sengr_at(), strictly.
+    pub(crate) fn engraving_text_at_strict(&self, clock: &Clock, x: i16, y: i16, s: &str) -> bool {
+        self.engraving_at(x, y).is_some_and(|i| {
+            let engraving = &self.engravings[i];
+            engraving.kind != crate::action::engrave::HEADSTONE
+                && engraving.time <= clock.moves
+                && nethack_data::support::util::compare_ignore_case(
+                    engraving.actual.as_bytes(),
+                    s.as_bytes(),
+                ) == 0
+        })
+    }
+
     /// The map positions in rings of growing distance from (`center_x`, `center_y`),
     /// out to `max_radius` (0 for the whole map), each ring in random
     /// order unless `CC_UNSHUFFLED`.

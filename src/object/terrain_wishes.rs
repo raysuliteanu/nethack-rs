@@ -70,7 +70,7 @@ impl Game {
         let wanted = self.trap_name(kind as u8, true);
         // Avoid stupid mistakes.
         let hole = crate::dungeon::trap::is_hole(kind);
-        let kind = if hole && !self.can_fall_through(self.hero.level) {
+        let kind = if hole && !self.level.can_fall_through(&self.topology, self.hero.level) {
             ROCKTRAP
         } else {
             kind

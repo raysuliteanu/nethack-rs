@@ -1,8 +1,8 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
 // from 2026. This file is derived from restore.c, shk.c, priest.c, timeout.c,
-// light.c, engrave.c, region.c, mkmaze.c, decl.c, dungeon.c, track.c, save.c,
-// end.c, artifact.c, rumors.c, nhlua.c, files.c, mkroom.c, worm.c, o_init.c
-// and calendar.c. The Git history records each change and its date.
+// light.c, region.c, mkmaze.c, decl.c, dungeon.c, track.c, save.c, end.c,
+// artifact.c, rumors.c, nhlua.c, files.c, engrave.c, mkroom.c, worm.c,
+// o_init.c and calendar.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2009.
@@ -28,6 +28,7 @@
 use crate::command::chronicle::ChronicleEvents;
 use crate::display::light::{LS_OBJECT, LightId, LightSource};
 use crate::dungeon::level::{COLNO, Level, ROWNO, Room, Stairway, Terrain, cell_index};
+use crate::game::Clock;
 use crate::game::{
     Catalog, Game, Hero, HeroExtras, LevelExtras, MonsterId, MonsterVitals, ObjectId, Restoring,
 };
@@ -473,24 +474,6 @@ impl Game {
         }
     }
 
-    /// C: engrave.c:rest_engravings()
-    fn restore_engravings(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        self.level.engravings.clear();
-        while reader.i32()? != 0 {
-            let saved = reader.structure(SavedEngraving::default())?;
-            let size = saved.text_size as usize;
-            let mut engraving = saved.engraving;
-            engraving.actual = reader.text(size)?;
-            engraving.remembered = reader.text(size)?;
-            engraving.pristine = reader.text(size)?;
-            engraving.skip_spaces();
-            // Finished, as the hero must be to move again.
-            engraving.time = self.clock.moves;
-            self.level.engravings.insert(0, engraving);
-        }
-        Ok(())
-    }
-
     /// Reads the regions, which age by the time that the hero was away; those
     /// that have expired are gone, without what they do at the end.
     /// C: region.c:rest_regions()
@@ -756,7 +739,7 @@ impl Game {
         let floor = self.restore_objects(reader, source, false)?;
         self.level.buried_objects = self.restore_objects(reader, source, false)?;
         self.off_level_lists.bill_objects = self.restore_objects(reader, source, false)?;
-        self.restore_engravings(reader)?;
+        self.level.restore_engravings(&self.clock, reader)?;
         self.restore_level_monsters(elapsed, source)?;
         self.level_generation.shops_ready = true;
         // Once the shopkeepers are in their shops.
@@ -1542,6 +1525,28 @@ impl Game {
 }
 
 impl Level {
+    /// C: engrave.c:rest_engravings()
+    fn restore_engravings(
+        &mut self,
+        clock: &Clock,
+        reader: &mut SaveReader,
+    ) -> Result<(), SaveError> {
+        self.engravings.clear();
+        while reader.i32()? != 0 {
+            let saved = reader.structure(SavedEngraving::default())?;
+            let size = saved.text_size as usize;
+            let mut engraving = saved.engraving;
+            engraving.actual = reader.text(size)?;
+            engraving.remembered = reader.text(size)?;
+            engraving.pristine = reader.text(size)?;
+            engraving.skip_spaces();
+            // Finished, as the hero must be to move again.
+            engraving.time = clock.moves;
+            self.engravings.insert(0, engraving);
+        }
+        Ok(())
+    }
+
     /// C: mkroom.c:rest_rooms()
     /// C: mkroom.c:rest_room()
     fn restore_rooms(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {

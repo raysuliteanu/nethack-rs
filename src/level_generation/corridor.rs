@@ -887,7 +887,7 @@ impl crate::game::Game {
                     if matches!(
                         trap_type,
                         nethack_data::tables::ids::HOLE | nethack_data::tables::ids::TRAPDOOR
-                    ) && !self.can_fall_through(self.hero.level)
+                    ) && !self.level.can_fall_through(&self.topology, self.hero.level)
                     {
                         trap_type = ROCKTRAP;
                     }

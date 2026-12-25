@@ -17,9 +17,11 @@
 //! C: bones.c
 //! C: end.c
 
+use crate::dungeon::level::Level;
 use crate::dungeon::level::{ROOM_OFFSET, RoomKind, Terrain};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::RemnantInfo;
@@ -706,14 +708,6 @@ impl Game {
                 .is_some_and(|shopkeeper| self.in_own_shop(shopkeeper))
     }
 
-    /// Whether a hero of this player's name left bones on the level.
-    /// C: bones.c:bones_include_name()
-    pub(crate) fn died_here_before(&self) -> bool {
-        let start = format!("{}-", self.hero_extras.player_name);
-        let heroes = &self.level.dead_heroes;
-        heroes.iter().any(|dead| dead.who.starts_with(&start))
-    }
-
     /// `object` from bones is picked up: those who had it may have used their
     /// other hand.
     /// C: bones.c:fix_ghostly_obj()
@@ -839,6 +833,16 @@ impl Game {
             }
             _ => {}
         }
+    }
+}
+
+impl Level {
+    /// Whether a hero of this player's name left bones on the level.
+    /// C: bones.c:bones_include_name()
+    pub(crate) fn died_here_before(&self, hero_extras: &HeroExtras) -> bool {
+        let start = format!("{}-", hero_extras.player_name);
+        let heroes = &self.dead_heroes;
+        heroes.iter().any(|dead| dead.who.starts_with(&start))
     }
 }
 

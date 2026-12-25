@@ -304,7 +304,8 @@ impl Game {
                 }
             }
         };
-        let kind = if is_hole(kind) && !self.can_fall_through(self.hero.level) {
+        let kind = if is_hole(kind) && !self.level.can_fall_through(&self.topology, self.hero.level)
+        {
             ROCKTRAP
         } else {
             kind
@@ -603,7 +604,7 @@ impl Game {
             let hero_level = self.hero.level;
             let ok = match random_trap {
                 HOLE | VIBRATING_SQUARE | MAGIC_PORTAL => false,
-                TRAPDOOR => self.can_dig_down(hero_level),
+                TRAPDOOR => self.level.can_dig_down(&self.topology, hero_level),
                 LEVEL_TELEP | TELEP_TRAP => !self.level.no_teleport,
                 ROLLING_BOULDER_TRAP | ROCKTRAP => !self.topology.in_endgame(hero_level),
                 _ => true,
@@ -677,22 +678,6 @@ impl Game {
             _ => true,
         };
         if ok { kind } else { NO_TRAP }
-    }
-
-    /// Whether one can dig down from level `level`.
-    /// C: dungeon.c:Can_dig_down()
-    /// C: dungeon.c:Is_botlevel()
-    pub(crate) fn can_dig_down(&self, level: crate::dungeon::LevelAddress) -> bool {
-        let topology = &self.topology;
-        let num_levels = topology.dungeons[level.dungeon as usize].level_count;
-        let bottom_level = level.level == num_levels;
-        !self.level.hard_floor && !bottom_level && !topology.is_invocation_level(level)
-    }
-
-    /// Whether one can fall through level `level`.
-    /// C: dungeon.c:Can_fall_thru()
-    pub(crate) fn can_fall_through(&self, level: crate::dungeon::LevelAddress) -> bool {
-        self.can_dig_down(level) || self.topology.is_named(level, "castle")
     }
 
     /// Once the last pit or hole of a Sokoban level is gone, its rules are
@@ -922,6 +907,31 @@ impl Game {
         let weight = self.objects.weight(&self.catalog, statue) as u32;
         self.objects.get_mut(statue).weight = weight;
         self.remove_monster(temporary);
+    }
+}
+
+impl Level {
+    /// Whether one can dig down from level `level`.
+    /// C: dungeon.c:Can_dig_down()
+    /// C: dungeon.c:Is_botlevel()
+    pub(crate) fn can_dig_down(
+        &self,
+        topology: &DungeonTopology,
+        level: crate::dungeon::LevelAddress,
+    ) -> bool {
+        let num_levels = topology.dungeons[level.dungeon as usize].level_count;
+        let bottom_level = level.level == num_levels;
+        !self.hard_floor && !bottom_level && !topology.is_invocation_level(level)
+    }
+
+    /// Whether one can fall through level `level`.
+    /// C: dungeon.c:Can_fall_thru()
+    pub(crate) fn can_fall_through(
+        &self,
+        topology: &DungeonTopology,
+        level: crate::dungeon::LevelAddress,
+    ) -> bool {
+        self.can_dig_down(topology, level) || topology.is_named(level, "castle")
     }
 }
 

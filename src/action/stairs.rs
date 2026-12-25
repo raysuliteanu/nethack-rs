@@ -561,7 +561,7 @@ impl Game {
             let strong_seed = self.program.strong_seed;
             self.make_level(&data_dir, strong_seed)
                 .unwrap_or_else(|e| panic!("mklev: {e:?}"));
-            familiar = self.died_here_before();
+            familiar = self.level.died_here_before(&self.hero_extras);
         } else {
             // Returning to a level: C reseeds from a strong seed, then
             // reloads it.

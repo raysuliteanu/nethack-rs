@@ -31,6 +31,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::init::BranchType;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+use crate::game::Options;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -629,7 +630,7 @@ impl Game {
             lines.push(String::new());
             lines.push(format!("Vault counter is {}.", self.hero.vault_turns));
         }
-        self.list_visible_regions(&mut lines);
+        self.level.list_visible_regions(&self.options, &mut lines);
         let left = self.level.stasis_until - self.clock.moves;
         if left >= 0 {
             lines.push(String::new());
@@ -638,40 +639,6 @@ impl Game {
         }
         self.show_report(WindowKind::Menu, &lines, false);
         crate::command::ECMD_OK
-    }
-
-    /// C: region.c:visible_region_summary()
-    /// C: region.c:any_visible_region()
-    fn list_visible_regions(&self, lines: &mut Vec<String>) {
-        let mut told = false;
-        for region in &self.level.regions {
-            if !region.visible || region.time_to_live == -2 {
-                continue;
-            }
-            if !std::mem::replace(&mut told, true) {
-                lines.push(String::new());
-                lines.push("Visible regions".to_owned());
-            }
-            let what = if region.argument != 0 {
-                format!("poison gas ({})", region.argument)
-            } else {
-                "vapor".to_owned()
-            };
-            let b = &region.bounding_box;
-            let separator = if self.options.instance_flags.menu_tab_sep {
-                "\t"
-            } else {
-                "  "
-            };
-            lines.push(format!(
-                "{:5}{separator}{what:<16}{separator}@[{},{}..{},{}]",
-                region.time_to_live + 1,
-                b.low_x,
-                b.low_y,
-                b.high_x,
-                b.high_y
-            ));
-        }
     }
 
     /// The `#lightsources` command.
@@ -1209,6 +1176,42 @@ impl Game {
         }
         list("object type names, text".to_owned(), names, false);
         total
+    }
+}
+
+impl Level {
+    /// C: region.c:visible_region_summary()
+    /// C: region.c:any_visible_region()
+    fn list_visible_regions(&self, options: &Options, lines: &mut Vec<String>) {
+        let mut told = false;
+        for region in &self.regions {
+            if !region.visible || region.time_to_live == -2 {
+                continue;
+            }
+            if !std::mem::replace(&mut told, true) {
+                lines.push(String::new());
+                lines.push("Visible regions".to_owned());
+            }
+            let what = if region.argument != 0 {
+                format!("poison gas ({})", region.argument)
+            } else {
+                "vapor".to_owned()
+            };
+            let b = &region.bounding_box;
+            let separator = if options.instance_flags.menu_tab_sep {
+                "\t"
+            } else {
+                "  "
+            };
+            lines.push(format!(
+                "{:5}{separator}{what:<16}{separator}@[{},{}..{},{}]",
+                region.time_to_live + 1,
+                b.low_x,
+                b.low_y,
+                b.high_x,
+                b.high_y
+            ));
+        }
     }
 }
 

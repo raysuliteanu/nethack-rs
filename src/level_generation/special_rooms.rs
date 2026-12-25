@@ -26,6 +26,7 @@ use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
     D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROOM_OFFSET, RoomKind, Terrain,
 };
+use crate::game::Options;
 use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
 use crate::object::ObjectStore;
@@ -84,7 +85,7 @@ impl Game {
             | RoomKind::Barracks
             | RoomKind::Leprehall
             | RoomKind::Cocknest
-            | RoomKind::Anthole => self.make_zoo(room_type),
+            | RoomKind::Anthole => self.level.make_zoo(&self.options, &mut self.rng, room_type),
             RoomKind::Swamp => self.make_swamp(),
             RoomKind::Temple => self.make_temple(),
             // C reports any other type with impossible().
@@ -115,7 +116,7 @@ impl Game {
                 _ => None,
             };
             if let Some(kind) = kind {
-                return self.make_zoo(kind);
+                return self.level.make_zoo(&self.options, &mut self.rng, kind);
             }
             let symbol_of = |shop: &nethack_data::tables::ShopClass| {
                 nethack_data::tables::DEF_OC_SYMS
@@ -195,44 +196,6 @@ impl Game {
         self.level.rooms[index].fill = FILL_NORMAL;
     }
 
-    /// An unused ordinary room, preferably with only one door.
-    /// C: mkroom.c:pick_room()
-    fn pick_room(&mut self, strict: bool) -> Option<usize> {
-        let room_count = self.level.rooms.len();
-        let mut index = self.rng.below(room_count as i32) as usize;
-        for _ in 0..room_count {
-            if index == room_count {
-                index = 0;
-            }
-            let room = &self.level.rooms[index];
-            let eligible = room.kind == RoomKind::Ordinary
-                && if strict {
-                    !self.level.has_upstairs(index) && !self.level.has_downstairs(index)
-                } else {
-                    !(self.level.has_upstairs(index)
-                        || (self.level.has_downstairs(index) && self.rng.below(3) != 0))
-                };
-            if eligible
-                && (self.level.rooms[index].door_count == 1
-                    || self.rng.below(5) == 0
-                    || self.options.wizard_mode)
-            {
-                return Some(index);
-            }
-            index += 1;
-        }
-        None
-    }
-
-    /// C: mkroom.c:mkzoo()
-    fn make_zoo(&mut self, kind: RoomKind) {
-        if let Some(index) = self.pick_room(false) {
-            let room = &mut self.level.rooms[index];
-            room.kind = kind;
-            room.fill = FILL_NORMAL;
-        }
-    }
-
     /// Turns up to five rooms into swamps with eels and fungi.
     /// C: mkroom.c:mkswamp()
     fn make_swamp(&mut self) {
@@ -310,7 +273,7 @@ impl Game {
     /// Makes a temple with a shrine and its priest.
     /// C: mkroom.c:mktemple()
     fn make_temple(&mut self) {
-        let Some(index) = self.pick_room(true) else {
+        let Some(index) = self.level.pick_room(&self.options, &mut self.rng, true) else {
             return;
         };
         self.level.rooms[index].kind = RoomKind::Temple;
@@ -1173,6 +1136,43 @@ impl Game {
                 object,
                 crate::object::creation::HEALTHY_TIN,
             );
+        }
+    }
+}
+
+impl Level {
+    /// An unused ordinary room, preferably with only one door.
+    /// C: mkroom.c:pick_room()
+    fn pick_room(&self, options: &Options, rng: &mut GameRng, strict: bool) -> Option<usize> {
+        let room_count = self.rooms.len();
+        let mut index = rng.below(room_count as i32) as usize;
+        for _ in 0..room_count {
+            if index == room_count {
+                index = 0;
+            }
+            let room = &self.rooms[index];
+            let eligible = room.kind == RoomKind::Ordinary
+                && if strict {
+                    !self.has_upstairs(index) && !self.has_downstairs(index)
+                } else {
+                    !(self.has_upstairs(index) || (self.has_downstairs(index) && rng.below(3) != 0))
+                };
+            if eligible
+                && (self.rooms[index].door_count == 1 || rng.below(5) == 0 || options.wizard_mode)
+            {
+                return Some(index);
+            }
+            index += 1;
+        }
+        None
+    }
+
+    /// C: mkroom.c:mkzoo()
+    fn make_zoo(&mut self, options: &Options, rng: &mut GameRng, kind: RoomKind) {
+        if let Some(index) = self.pick_room(options, rng, false) {
+            let room = &mut self.rooms[index];
+            room.kind = kind;
+            room.fill = FILL_NORMAL;
         }
     }
 }

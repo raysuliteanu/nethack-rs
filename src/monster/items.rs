@@ -783,7 +783,7 @@ impl Game {
                 && !m.is_shopkeeper
                 && !m.is_guard
                 && !m.is_priest
-                && self.can_fall_through(self.hero.level)
+                && self.level.can_fall_through(&self.topology, self.hero.level)
             {
                 // No need to look at any other spots.
                 return Some((Defense::Trapdoor(Coord { x: xx, y: yy }), None));
@@ -1247,7 +1247,7 @@ impl Game {
         }
         let floor = self.surface(x, y);
         let can_dig = self.level.cell(Coord { x, y }).is_ok_and(|c| c.can_dig);
-        if !self.can_dig_down(self.hero.level) && !can_dig {
+        if !self.level.can_dig_down(&self.topology, self.hero.level) && !can_dig {
             // Can't dig further if there's already a pit (or other trap)
             // here, or if pit creation fails for some reason.
             let pit = if self.level.trap_at(Coord { x, y }).is_some() {

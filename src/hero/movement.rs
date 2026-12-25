@@ -838,7 +838,8 @@ impl Game {
             let kind = i32::from(self.level.traps[trap].kind);
             let inert = kind == STATUE_TRAP
                 || (is_hole(kind)
-                    && (!self.can_fall_through(level) || self.hero.stuck_to.is_some()));
+                    && (!self.level.can_fall_through(&self.topology, level)
+                        || self.hero.stuck_to.is_some()));
             if !inert && self.hero.trap_turns == 0 {
                 self.trigger_trap(trap, NO_TRAP_FLAGS);
             }

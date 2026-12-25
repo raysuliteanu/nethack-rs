@@ -500,7 +500,7 @@ impl Game {
             DigCheck::TooHard
         } else if matches!(trap, Some(MAGIC_PORTAL | VIBRATING_SQUARE)) {
             DigCheck::UndestroyableTrap
-        } else if !self.can_dig_down(here) && !cell.can_dig {
+        } else if !self.level.can_dig_down(&self.topology, here) && !cell.can_dig {
             match trap {
                 Some(kind) if !is_hole(kind) && !is_pit(kind) => DigCheck::DestroysTrap,
                 Some(_) => DigCheck::CannotDig,
@@ -1809,7 +1809,7 @@ impl Game {
             } else {
                 let charges = i32::from(self.objects.get(wand).special);
                 let shallow = self.rng.below(charges) < 3
-                    || (!self.can_dig_down(self.hero.level)
+                    || (!self.level.can_dig_down(&self.topology, self.hero.level)
                         && !self.level.cell(at).expect("on the map").can_dig);
                 let kind = if shallow { PIT } else { HOLE };
                 self.make_dug_hole(Digger::BrokenWand, at, kind);

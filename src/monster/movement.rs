@@ -2471,7 +2471,9 @@ impl Game {
         else {
             return false;
         };
-        let elbereth = self.engraving_text_at_strict(x, y, "Elbereth");
+        let elbereth = self
+            .level
+            .engraving_text_at_strict(&self.clock, x, y, "Elbereth");
         let hero_level = self.hero.level;
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();

@@ -164,7 +164,7 @@ impl Game {
     pub(crate) fn make_monster_angry(&mut self, monster: MonsterId, via_attack: bool) {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if via_attack
-            && self.engraving_text_at_strict(hero_x, hero_y, "Elbereth")
+            && self.level.engraving_text_at_strict(&self.clock, hero_x, hero_y, "Elbereth")
             // Only hypocritical if monster is vulnerable to Elbereth (or is
             // peaceful but not vulnerable).
             && (self.is_scary_square(hero_x, hero_y, monster)
