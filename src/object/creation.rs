@@ -1730,10 +1730,15 @@ impl Game {
         if !b.worn_mask.is_empty() && carried {
             // #adjust merging wielded stacks: the better slot wins.
             let both = self.object(object).worn_mask | b.worn_mask;
-            let worn_mask = [W_WEP, W_SWAPWEP, W_QUIVER]
+            let weapon_slot = [W_WEP, W_SWAPWEP, W_QUIVER]
                 .into_iter()
-                .find(|&w| both.contains(w))
-                .expect("merging strangely worn items");
+                .find(|&w| both.contains(w));
+            // Only a damaged file has the hero wear a stack that merges
+            // elsewhere.
+            let worn_mask = weapon_slot.unwrap_or_else(|| {
+                self.impossible(&format!("merging strangely worn items ({:x})", both.bits()));
+                self.object(object).worn_mask
+            });
             if self.object(object).worn_mask.intersects(!worn_mask) {
                 self.set_not_worn(Some(object));
             }

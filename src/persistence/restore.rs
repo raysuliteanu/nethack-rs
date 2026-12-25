@@ -2044,6 +2044,38 @@ mod tests {
         });
     }
 
+    /// Worn masks are kept as read; C reports merging a stack worn
+    /// elsewhere than as a weapon and goes on.
+    #[test]
+    fn strangely_worn_stacks_merge_as_c_does() {
+        use nethack_data::tables::ids::{ARROW, W_ARMC};
+        let save = damaged_save(|g| {
+            let kept = g.make_object(ARROW, false, false);
+            g.add_to_inventory(kept);
+            let worn = g.make_object(ARROW, false, false);
+            g.objects.get_mut(worn).cursed = true;
+            g.add_to_inventory(worn);
+            let worn = g.objects.get_mut(worn);
+            worn.cursed = false;
+            worn.worn_mask = W_ARMC;
+        });
+        let merged = |g: &mut Game| {
+            let arrows = g.objects.object_chain(g.hero_extras.inventory);
+            let arrows: Vec<_> = arrows
+                .into_iter()
+                .filter(|&o| g.objects.get(o).kind == ARROW)
+                .collect();
+            assert_eq!(g.merged(arrows[0], arrows[1]), Some(arrows[0]));
+            let reported = format!("merging strangely worn items ({:x})", W_ARMC.bits());
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, merged), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.
