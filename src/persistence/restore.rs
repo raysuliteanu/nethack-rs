@@ -1259,6 +1259,11 @@ impl Game {
         if !alignments.iter().all(|a| (-1..=1).contains(a)) {
             return Err(SaveError::Invalid("alignment"));
         }
+        // C indexes the hit points and energy gained at each level with it.
+        let most = nethack_data::tables::ids::MAXULEV as i32;
+        if !(1..=most).contains(&self.hero.experience_level) {
+            return Err(SaveError::Invalid("experience level"));
+        }
         // C indexes the monster types with these.
         let species = LOW_PM.0..NUMMONS;
         let hero = &self.hero;
@@ -3481,6 +3486,15 @@ mod tests {
         }
         for id in SPE_DIG.0..SPE_BLANK_PAPER.0 {
             assert_eq!(panic_from(&spell(ObjectTypeId(id), None), |_| {}), None);
+        }
+    }
+
+    /// The hero is past the highest experience level, or below the first.
+    #[test]
+    fn impossible_experience_levels_are_refused() {
+        for level in [31, 0, -4] {
+            let save = damaged_save(|g| g.hero.experience_level = level);
+            assert_refused(&save, |g| g.lose_experience_level(None));
         }
     }
 
