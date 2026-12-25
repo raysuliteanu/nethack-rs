@@ -220,172 +220,19 @@ impl Game {
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
             .expect("on the map");
-        let mut test_diagonal = false;
         if location.terrain.is_obstructed() || location.terrain == Terrain::IronBars {
-            if self.hero.blind() && mode == DO_MOVE {
-                self.feel_location(x, y);
-            }
-            let you = self.hero.current_species.index();
-            if self.hero.passes_walls() && self.level.may_pass_wall(x, y) {
-                // Do nothing.
-            } else if self.underwater() {
-                if mode == DO_MOVE {
-                    self.there("is an obstacle there.");
-                }
-                return false;
-            } else if location.terrain == Terrain::IronBars {
-                if mode == DO_MOVE
-                    && (self.catalog.monster_types[you]
-                        .has_damage_type(nethack_data::tables::ids::AD_RUST)
-                        || self.catalog.monster_types[you]
-                            .has_damage_type(nethack_data::tables::ids::AD_CORR)
-                        || self.catalog.monster_types[you].metallivorous())
-                    && self.still_chewing(x, y)
-                {
-                    return false;
-                }
-                if !(self.hero.passes_walls() || self.catalog.monster_types[you].passes_bars()) {
-                    if mode == DO_MOVE && self.flags.mention_walls {
-                        self.you("cannot pass through the bars.");
-                    }
-                    return false;
-                }
-            } else if self.catalog.monster_types[you].tunnels()
-                && !self.catalog.monster_types[you].needs_pick()
-            {
-                if mode == DO_MOVE && self.still_chewing(x, y) {
-                    return false;
-                }
-            } else if self.flags.autodig
-                && self.context.action.run_mode == 0
-                && !self.context.action.no_pickup
-                && self.hero_extras.worn.weapon.is_some_and(|w| {
-                    let object_type = self.objects.get(w).kind;
-                    object_type == nethack_data::tables::ids::PICK_AXE
-                        || object_type == nethack_data::tables::ids::DWARVISH_MATTOCK
-                })
-            {
-                if mode == DO_MOVE {
-                    let tool = self.hero_extras.worn.weapon.expect("a digging tool");
-                    self.use_digging_tool(tool);
-                }
-                return false;
-            } else {
-                if mode == DO_MOVE {
-                    if location.terrain == Terrain::DrawbridgeWall {
-                        self.print_message("That drawbridge is up!");
-                    } else if self.hero.passes_walls()
-                        && !self.level.may_pass_wall(x, y)
-                        && self.topology.in_sokoban(self.hero.level)
-                    {
-                        self.print_message_the("Sokoban walls resist your ability.");
-                    } else if self.flags.mention_walls {
-                        let glyph = self.back_to_glyph(x, y);
-                        let symbol = if crate::display::glyph_is_map_symbol(glyph) {
-                            Some(crate::display::glyph_map_symbol(glyph))
-                        } else {
-                            None
-                        };
-                        let buf = match symbol {
-                            Some(s) if s == nethack_data::tables::ids::S_stone => {
-                                "solid stone".to_owned()
-                            }
-                            Some(s) => crate::object::names::grammar::an(
-                                nethack_data::tables::DEFSYMS[s as usize]
-                                    .explanation
-                                    .unwrap_or_default(),
-                            ),
-                            None => format!("impossible [background glyph={glyph}]"),
-                        };
-                        let direction =
-                            crate::command::direction_from_delta(i32::from(dx), i32::from(dy));
-                        self.print_message_direction(
-                            direction.unwrap_or(usize::MAX),
-                            &format!("It's {buf}."),
-                        );
-                    }
-                }
+            if !self.may_move_into_rock(&location, x, y, dx, dy, mode) {
                 return false;
             }
         } else if location.terrain == Terrain::Door {
-            if self.level.closed_door(x, y) {
-                if self.hero.blind() && mode == DO_MOVE {
-                    self.feel_location(x, y);
-                }
-                let you = self.hero.current_species.index();
-                if self.hero.passes_walls() {
-                    // Do nothing.
-                } else if self.can_ooze(crate::monster::traits::Creature::Hero) {
-                    if mode == DO_MOVE {
-                        self.you("ooze under the door.");
-                    }
-                } else if self.underwater() {
-                    if mode == DO_MOVE {
-                        self.print_message("There is an obstacle there.");
-                    }
-                    return false;
-                } else if self.catalog.monster_types[you].tunnels()
-                    && !self.catalog.monster_types[you].needs_pick()
-                {
-                    if mode == DO_MOVE && self.still_chewing(x, y) {
-                        return false;
-                    }
-                } else {
-                    if mode == DO_MOVE {
-                        if self.catalog.monster_types[you].amorphous() {
-                            self.you(
-                                "try to ooze under the door, but can't squeeze your possessions through.",
-                            );
-                        }
-                        if self.flags.autoopen
-                            && self.context.action.run_mode == 0
-                            && !self.hero.confusion()
-                            && !self.hero.stunned()
-                            && !self.hero.fumbling()
-                        {
-                            let result = self.open_door_in_direction(Coord { x, y });
-                            // Option `autounlock` may have queued a kick at the
-                            // door. That is the next command if the door counts
-                            // as opened.
-                            let will_kick = result == crate::command::CommandResult::OK
-                                && self.context.is_command_queued("kick");
-                            self.context.action.door_opened =
-                                will_kick || !self.level.closed_door(x, y);
-                            self.context.action.hero_moved =
-                                hero_x != self.hero.position.x || hero_y != self.hero.position.y;
-                        } else if x == hero_x || y == hero_y {
-                            if self.hero.blind()
-                                || self.hero.stunned()
-                                || self.current_attribute(nethack_data::tables::ids::A_DEX) < 10
-                                || self.hero.fumbling()
-                            {
-                                if let Some(steed) = self.hero.steed {
-                                    let name = self.monster_name_your(steed);
-                                    self.you_cant(&format!(
-                                        "lead {name} through that closed door."
-                                    ));
-                                } else {
-                                    self.print_message("Ouch!  You bump into a door.");
-                                    self.exercise(nethack_data::tables::ids::A_DEX, false);
-                                }
-                                // Use this move; running stops by hand.
-                                self.context.action.door_opened = true;
-                                self.context.action.hero_moved = true;
-                                self.set_multi_turn(0);
-                            } else {
-                                self.print_message("That door is closed.");
-                            }
-                        }
-                    } else if mode == TEST_TRAV || mode == TEST_TRAP {
-                        test_diagonal = true;
-                    }
-                    if !test_diagonal {
-                        return false;
-                    }
+            let test_diagonal = if self.level.closed_door(x, y) {
+                match self.approach_closed_door(x, y, hero_x, hero_y, mode) {
+                    Some(test_diagonal) => test_diagonal,
+                    None => return false,
                 }
             } else {
-                test_diagonal = true;
-            }
+                true
+            };
             if test_diagonal
                 && dx != 0
                 && dy != 0
@@ -442,32 +289,12 @@ impl Game {
             return false;
         }
         // A travel path that crosses no known trap and no water or lava.
-        if self.context.action.run_mode == 8 && mode != DO_MOVE && !self.hero.is_at(x, y) {
-            let at = nethack_data::support::coord::Coord { x, y };
-            if let Some(t) = self.level.trap_at(at) {
-                let trap = &self.level.traps[t];
-                if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE
-                {
-                    return mode == TEST_TRAP;
-                }
-            }
-            if self.level.seen_angles_at(at) != 0
-                && (self.is_pool(x, y) || self.level.is_lava(x, y))
-                && (self.level.is_water_wall(x, y)
-                    || self.level.terrain_at(x, y) == Terrain::LavaWall
-                    || !(self.hero.levitation()
-                        || self.flying()
-                        || (if self.is_pool(x, y) {
-                            self.known_water_walking()
-                        } else {
-                            self.known_lava_walking()
-                                && self
-                                    .level
-                                    .is_lava(self.hero.position.x, self.hero.position.y)
-                        })))
-            {
-                return mode == TEST_TRAP;
-            }
+        if self.context.action.run_mode == 8
+            && mode != DO_MOVE
+            && !self.hero.is_at(x, y)
+            && self.travel_sees_danger_at(x, y)
+        {
+            return mode == TEST_TRAP;
         }
         if mode == TEST_TRAP {
             // Do not move through traps.
@@ -526,37 +353,267 @@ impl Game {
                 }
                 // Don't pick two boulders in a row, unless there's a way
                 // through.
-                if self.level.object_kind_at(
-                    &self.objects,
-                    nethack_data::tables::ids::BOULDER,
-                    hero_x,
-                    hero_y,
-                ) && !self.hero.passes_walls()
-                    && !self.could_move_onto_boulder(hero_x, hero_y)
-                    && !(self.catalog.monster_types[you.index()].tunnels()
-                        && !self.catalog.monster_types[you.index()].needs_pick())
-                    && self
-                        .hero_extras
-                        .carrying(&self.objects, nethack_data::tables::ids::PICK_AXE)
-                        .is_none()
-                    && self
-                        .hero_extras
-                        .carrying(&self.objects, nethack_data::tables::ids::DWARVISH_MATTOCK)
-                        .is_none()
-                    && !self
-                        .hero_extras
-                        .carrying(&self.objects, nethack_data::tables::ids::WAN_DIGGING)
-                        .is_some_and(|o| {
-                            !self.catalog.object_types.types[self.objects.get(o).kind.index()]
-                                .name_known
-                        })
-                {
+                if self.second_boulder_blocks_travel(hero_x, hero_y) {
                     return false;
                 }
             }
             // Assume the hero can push it on arrival.
         }
         true
+    }
+
+    /// Whether the hero may move into the rock, wall or iron bars at (`x`, `y`):
+    /// passing through, chewing, or digging with `autodig`; with `DO_MOVE` it
+    /// says why not.
+    /// C: hack.c:test_move()
+    fn may_move_into_rock(
+        &mut self,
+        location: &crate::dungeon::level::Cell,
+        x: i16,
+        y: i16,
+        dx: i16,
+        dy: i16,
+        mode: i32,
+    ) -> bool {
+        if self.hero.blind() && mode == DO_MOVE {
+            self.feel_location(x, y);
+        }
+        let you = self.hero.current_species.index();
+        if self.hero.passes_walls() && self.level.may_pass_wall(x, y) {
+            // Do nothing.
+        } else if self.underwater() {
+            if mode == DO_MOVE {
+                self.there("is an obstacle there.");
+            }
+            return false;
+        } else if location.terrain == Terrain::IronBars {
+            if mode == DO_MOVE
+                && (self.catalog.monster_types[you]
+                    .has_damage_type(nethack_data::tables::ids::AD_RUST)
+                    || self.catalog.monster_types[you]
+                        .has_damage_type(nethack_data::tables::ids::AD_CORR)
+                    || self.catalog.monster_types[you].metallivorous())
+                && self.still_chewing(x, y)
+            {
+                return false;
+            }
+            if !(self.hero.passes_walls() || self.catalog.monster_types[you].passes_bars()) {
+                if mode == DO_MOVE && self.flags.mention_walls {
+                    self.you("cannot pass through the bars.");
+                }
+                return false;
+            }
+        } else if self.catalog.monster_types[you].tunnels()
+            && !self.catalog.monster_types[you].needs_pick()
+        {
+            if mode == DO_MOVE && self.still_chewing(x, y) {
+                return false;
+            }
+        } else if self.flags.autodig
+            && self.context.action.run_mode == 0
+            && !self.context.action.no_pickup
+            && self.hero_extras.worn.weapon.is_some_and(|w| {
+                let object_type = self.objects.get(w).kind;
+                object_type == nethack_data::tables::ids::PICK_AXE
+                    || object_type == nethack_data::tables::ids::DWARVISH_MATTOCK
+            })
+        {
+            if mode == DO_MOVE {
+                let tool = self.hero_extras.worn.weapon.expect("a digging tool");
+                self.use_digging_tool(tool);
+            }
+            return false;
+        } else {
+            if mode == DO_MOVE {
+                self.report_wall(location, x, y, dx, dy);
+            }
+            return false;
+        }
+        true
+    }
+
+    /// Says what stops the hero moving by (`dx`, `dy`) into the wall or rock
+    /// at (`x`, `y`).
+    /// C: hack.c:test_move()
+    fn report_wall(
+        &mut self,
+        location: &crate::dungeon::level::Cell,
+        x: i16,
+        y: i16,
+        dx: i16,
+        dy: i16,
+    ) {
+        if location.terrain == Terrain::DrawbridgeWall {
+            self.print_message("That drawbridge is up!");
+        } else if self.hero.passes_walls()
+            && !self.level.may_pass_wall(x, y)
+            && self.topology.in_sokoban(self.hero.level)
+        {
+            self.print_message_the("Sokoban walls resist your ability.");
+        } else if self.flags.mention_walls {
+            let glyph = self.back_to_glyph(x, y);
+            let symbol = if crate::display::glyph_is_map_symbol(glyph) {
+                Some(crate::display::glyph_map_symbol(glyph))
+            } else {
+                None
+            };
+            let buf = match symbol {
+                Some(s) if s == nethack_data::tables::ids::S_stone => "solid stone".to_owned(),
+                Some(s) => crate::object::names::grammar::an(
+                    nethack_data::tables::DEFSYMS[s as usize]
+                        .explanation
+                        .unwrap_or_default(),
+                ),
+                None => format!("impossible [background glyph={glyph}]"),
+            };
+            let direction = crate::command::direction_from_delta(i32::from(dx), i32::from(dy));
+            self.print_message_direction(direction.unwrap_or(usize::MAX), &format!("It's {buf}."));
+        }
+    }
+
+    /// What the hero does at the closed door at (`x`, `y`): passes through,
+    /// oozes under, chews, opens it or bumps into it. `None` if they may not
+    /// move there; otherwise whether the rule against moving diagonally into
+    /// a doorway still applies.
+    /// C: hack.c:test_move()
+    fn approach_closed_door(
+        &mut self,
+        x: i16,
+        y: i16,
+        hero_x: i16,
+        hero_y: i16,
+        mode: i32,
+    ) -> Option<bool> {
+        let mut test_diagonal = false;
+        if self.hero.blind() && mode == DO_MOVE {
+            self.feel_location(x, y);
+        }
+        let you = self.hero.current_species.index();
+        if self.hero.passes_walls() {
+            // Do nothing.
+        } else if self.can_ooze(crate::monster::traits::Creature::Hero) {
+            if mode == DO_MOVE {
+                self.you("ooze under the door.");
+            }
+        } else if self.underwater() {
+            if mode == DO_MOVE {
+                self.print_message("There is an obstacle there.");
+            }
+            return None;
+        } else if self.catalog.monster_types[you].tunnels()
+            && !self.catalog.monster_types[you].needs_pick()
+        {
+            if mode == DO_MOVE && self.still_chewing(x, y) {
+                return None;
+            }
+        } else {
+            if mode == DO_MOVE {
+                if self.catalog.monster_types[you].amorphous() {
+                    self.you(
+                        "try to ooze under the door, but can't squeeze your possessions through.",
+                    );
+                }
+                if self.flags.autoopen
+                    && self.context.action.run_mode == 0
+                    && !self.hero.confusion()
+                    && !self.hero.stunned()
+                    && !self.hero.fumbling()
+                {
+                    let result = self.open_door_in_direction(Coord { x, y });
+                    // Option `autounlock` may have queued a kick at the
+                    // door. That is the next command if the door counts
+                    // as opened.
+                    let will_kick = result == crate::command::CommandResult::OK
+                        && self.context.is_command_queued("kick");
+                    self.context.action.door_opened = will_kick || !self.level.closed_door(x, y);
+                    self.context.action.hero_moved =
+                        hero_x != self.hero.position.x || hero_y != self.hero.position.y;
+                } else if x == hero_x || y == hero_y {
+                    if self.hero.blind()
+                        || self.hero.stunned()
+                        || self.current_attribute(nethack_data::tables::ids::A_DEX) < 10
+                        || self.hero.fumbling()
+                    {
+                        if let Some(steed) = self.hero.steed {
+                            let name = self.monster_name_your(steed);
+                            self.you_cant(&format!("lead {name} through that closed door."));
+                        } else {
+                            self.print_message("Ouch!  You bump into a door.");
+                            self.exercise(nethack_data::tables::ids::A_DEX, false);
+                        }
+                        // Use this move; running stops by hand.
+                        self.context.action.door_opened = true;
+                        self.context.action.hero_moved = true;
+                        self.set_multi_turn(0);
+                    } else {
+                        self.print_message("That door is closed.");
+                    }
+                }
+            } else if mode == TEST_TRAV || mode == TEST_TRAP {
+                test_diagonal = true;
+            }
+            if !test_diagonal {
+                return None;
+            }
+        }
+        Some(test_diagonal)
+    }
+
+    /// Whether travel sees at (`x`, `y`) a known trap, or known water or lava
+    /// that the hero cannot cross.
+    /// C: hack.c:test_move()
+    fn travel_sees_danger_at(&mut self, x: i16, y: i16) -> bool {
+        let at = nethack_data::support::coord::Coord { x, y };
+        if let Some(t) = self.level.trap_at(at) {
+            let trap = &self.level.traps[t];
+            if trap.seen && i32::from(trap.kind) != nethack_data::tables::ids::VIBRATING_SQUARE {
+                return true;
+            }
+        }
+        self.level.seen_angles_at(at) != 0
+            && (self.is_pool(x, y) || self.level.is_lava(x, y))
+            && (self.level.is_water_wall(x, y)
+                || self.level.terrain_at(x, y) == Terrain::LavaWall
+                || !(self.hero.levitation()
+                    || self.flying()
+                    || (if self.is_pool(x, y) {
+                        self.known_water_walking()
+                    } else {
+                        self.known_lava_walking()
+                            && self
+                                .level
+                                .is_lava(self.hero.position.x, self.hero.position.y)
+                    })))
+    }
+
+    /// Whether travel would push a second boulder in a row from the boulder at
+    /// (`hero_x`, `hero_y`), with no way through it.
+    /// C: hack.c:test_move()
+    fn second_boulder_blocks_travel(&mut self, hero_x: i16, hero_y: i16) -> bool {
+        let you = self.hero.current_species;
+        self.level.object_kind_at(
+            &self.objects,
+            nethack_data::tables::ids::BOULDER,
+            hero_x,
+            hero_y,
+        ) && !self.hero.passes_walls()
+            && !self.could_move_onto_boulder(hero_x, hero_y)
+            && !(self.catalog.monster_types[you.index()].tunnels()
+                && !self.catalog.monster_types[you.index()].needs_pick())
+            && self
+                .hero_extras
+                .carrying(&self.objects, nethack_data::tables::ids::PICK_AXE)
+                .is_none()
+            && self
+                .hero_extras
+                .carrying(&self.objects, nethack_data::tables::ids::DWARVISH_MATTOCK)
+                .is_none()
+            && !self
+                .hero_extras
+                .carrying(&self.objects, nethack_data::tables::ids::WAN_DIGGING)
+                .is_some_and(|o| {
+                    !self.catalog.object_types.types[self.objects.get(o).kind.index()].name_known
+                })
     }
 }
 
