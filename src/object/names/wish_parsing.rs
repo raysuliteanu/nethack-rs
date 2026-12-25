@@ -1212,6 +1212,54 @@ impl Game {
         };
         let o = self.objects.get(object);
         (d.kind, d.class) = (o.kind, o.class);
+        self.set_wished_quantity(object, d);
+        if d.lit
+            && (matches!(d.kind, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL)
+                || matches!(d.kind, TALLOW_CANDLE | WAX_CANDLE))
+        {
+            // Make it viable light source.
+            let hero = self.hero.position;
+            self.place_object(object, hero.x, hero.y);
+            self.begin_burn(object, false);
+            self.extract_object(object);
+        }
+        let luck = self.luck();
+        self.adjust_wished_enchantment(object, d, luck);
+        self.set_wished_special(object, d);
+        if d.species >= LOW_PM {
+            self.set_wished_species(object, d.kind, d.species, d.zombify);
+        }
+        self.apply_wished_curse_and_erosion(object, d, luck);
+        self.apply_wished_details(object, d, luck);
+        let object = self.name_wished_object(object, d);
+        if self.objects.is_permanently_poisoned(object) {
+            self.objects.get_mut(object).trapped = true;
+        }
+        if self.deny_wished_artifact(object) {
+            return Ok(Wish::Denied);
+        }
+        if d.half_eaten && self.objects.get(object).class == FOOD_CLASS {
+            // Skip "partly eaten" for food that couldn't take more than one
+            // bite.
+            let nutrition = self.objects.object_nutrition(&self.catalog, object);
+            if nutrition > 1 {
+                self.objects.get_mut(object).nutrition_left = nutrition;
+                self.consume_eaten_nutrition(object, 1);
+            }
+        }
+        let object_weight = self.objects.weight(&self.catalog, object) as u32;
+        let o = self.objects.get_mut(object);
+        o.weight = object_weight;
+        if d.very != 0 && o.kind == HEAVY_IRON_BALL {
+            o.weight += WT_IRON_BALL_INCR;
+        }
+        Ok(Wish::Object(object))
+    }
+
+    /// Sets how many of the wished-for object there are, or a glob's weight.
+    /// C: objnam.c:readobjnam()
+    fn set_wished_quantity(&mut self, object: ObjectId, d: &mut ObjectNameParse) {
+        let o = self.objects.get(object);
         let class = &self.catalog.object_types.types[d.kind.index()];
         if o.globby {
             // Asking for two globs or for two small globs produces one small
@@ -1248,19 +1296,13 @@ impl Game {
                 self.objects.get_mut(object).quantity = i64::from(d.count);
             }
         }
-        if d.lit
-            && (matches!(d.kind, OIL_LAMP | MAGIC_LAMP | BRASS_LANTERN | POT_OIL)
-                || matches!(d.kind, TALLOW_CANDLE | WAX_CANDLE))
-        {
-            // Make it viable light source.
-            let hero = self.hero.position;
-            self.place_object(object, hero.x, hero.y);
-            self.begin_burn(object, false);
-            self.extract_object(object);
-        }
+    }
+
+    /// Limits the enchantment or charges wished for to what the wish grants.
+    /// C: objnam.c:readobjnam()
+    fn adjust_wished_enchantment(&mut self, object: ObjectId, d: &mut ObjectNameParse, luck: i32) {
         let o = self.objects.get(object);
         let class = &self.catalog.object_types.types[d.kind.index()];
-        let luck = self.luck();
         if d.enchantment_sign == 0 {
             d.enchantment = i32::from(o.special);
         } else if self.options.wizard_mode {
@@ -1291,6 +1333,12 @@ impl Game {
         if d.enchantment_sign == -1 {
             d.enchantment = -d.enchantment;
         }
+    }
+
+    /// Sets the object's special value by its kind: tin contents, wetness,
+    /// fruit, gender, charges or enchantment.
+    /// C: objnam.c:readobjnam()
+    fn set_wished_special(&mut self, object: ObjectId, d: &ObjectNameParse) {
         match d.kind {
             TIN => {
                 let o = self.objects.get_mut(object);
@@ -1337,9 +1385,12 @@ impl Game {
             }
             _ => self.objects.get_mut(object).special = d.enchantment as i8,
         }
-        if d.species >= LOW_PM {
-            self.set_wished_species(object, d.kind, d.species, d.zombify);
-        }
+    }
+
+    /// Makes the object cursed, uncursed or blessed, and eroded or proofed,
+    /// as wished.
+    /// C: objnam.c:readobjnam()
+    fn apply_wished_curse_and_erosion(&mut self, object: ObjectId, d: &ObjectNameParse, luck: i32) {
         if d.cursed {
             self.curse(object);
         } else if d.uncursed {
@@ -1376,6 +1427,12 @@ impl Game {
                 o.erosion_proof = luck >= 0 || wizard;
             }
         }
+    }
+
+    /// Applies the rest of what was wished: charges used, poison, traps,
+    /// emptiness, locks, grease, dilution and the variety of a tin.
+    /// C: objnam.c:readobjnam()
+    fn apply_wished_details(&mut self, object: ObjectId, d: &mut ObjectNameParse, luck: i32) {
         if d.class == WAND_CLASS {
             // Prevent wishing abuse.
             if self.objects.get(object).kind == WAN_WISHING && !self.options.wizard_mode {
@@ -1436,7 +1493,12 @@ impl Game {
             self.objects
                 .set_tin_variety(&self.catalog, &mut self.rng, object, d.tin_variety);
         }
-        let mut object = object;
+    }
+
+    /// Gives the object the name wished for, which may make it an artifact;
+    /// returns the object, which naming may replace.
+    /// C: objnam.c:readobjnam()
+    fn name_wished_object(&mut self, mut object: ObjectId, d: &ObjectNameParse) -> ObjectId {
         let given = d
             .name
             .map(|name| String::from_utf8_lossy(d.s(name)).into_owned())
@@ -1467,9 +1529,13 @@ impl Game {
                 self.hero.conduct.artifact_wishes += 1;
             }
         }
-        if self.objects.is_permanently_poisoned(object) {
-            self.objects.get_mut(object).trapped = true;
-        }
+        object
+    }
+
+    /// Takes away a quest artifact or, by chance, another artifact wished
+    /// for, still charging the wish; returns whether it did.
+    /// C: objnam.c:readobjnam()
+    fn deny_wished_artifact(&mut self, object: ObjectId) -> bool {
         // More wishing abuse: don't allow wishing for certain artifacts and
         // make them pay; charge them for the wish anyway!
         let denied = self.objects.is_quest_artifact(&self.hero_extras, object)
@@ -1495,24 +1561,9 @@ impl Game {
                 "For a moment, you feel something in your {hands}, but it disappears!"
             ));
             self.hero.conduct.failed_wishes += 1;
-            return Ok(Wish::Denied);
+            return true;
         }
-        if d.half_eaten && self.objects.get(object).class == FOOD_CLASS {
-            // Skip "partly eaten" for food that couldn't take more than one
-            // bite.
-            let nutrition = self.objects.object_nutrition(&self.catalog, object);
-            if nutrition > 1 {
-                self.objects.get_mut(object).nutrition_left = nutrition;
-                self.consume_eaten_nutrition(object, 1);
-            }
-        }
-        let object_weight = self.objects.weight(&self.catalog, object) as u32;
-        let o = self.objects.get_mut(object);
-        o.weight = object_weight;
-        if d.very != 0 && o.kind == HEAVY_IRON_BALL {
-            o.weight += WT_IRON_BALL_INCR;
-        }
-        Ok(Wish::Object(object))
+        false
     }
 }
 
