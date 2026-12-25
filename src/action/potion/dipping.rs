@@ -221,17 +221,25 @@ impl Game {
         let w = &self.hero_extras.worn;
         let (body_armor, hero_cloak, gloves) = (w.body_armor, w.cloak, w.gloves);
         let cover = if w.body_armor == Some(object) {
-            self.your_object_name(hero_cloak.expect("a cloak"))
+            self.your_object_name(
+                hero_cloak.expect("inaccessible_equipment() found a cloak over the suit"),
+            )
         } else if w.shirt == Some(object) {
             match (hero_cloak, body_armor) {
                 (Some(cloak), Some(suit)) => {
                     let cloak = self.your_object_name(cloak);
                     format!("{cloak} and {}", self.object_name(suit))
                 }
-                (cloak, suit) => self.your_object_name(cloak.or(suit).expect("a cover")),
+                (cloak, suit) => self.your_object_name(
+                    cloak
+                        .or(suit)
+                        .expect("inaccessible_equipment() found a suit or cloak over the shirt"),
+                ),
             }
         } else {
-            self.your_object_name(gloves.expect("gloves"))
+            self.your_object_name(
+                gloves.expect("inaccessible_equipment() found gloves over the ring"),
+            )
         };
         let name = self.your_object_name(object);
         self.you(&format!("need to take off {cover} to {verb} {name}."));

@@ -1339,7 +1339,10 @@ impl Game {
             }
         }
         // Let it fall to the next cases. Could be on trap.
-        let cell = *self.level.cell(at).expect("on the map");
+        let cell = *self
+            .level
+            .cell(at)
+            .expect("do_clear_area() visits only spots on the map");
         if cell.terrain == Terrain::SecretDoor
             || (cell.terrain == Terrain::Door && cell.door_flags & (D_CLOSED | D_LOCKED) != 0)
         {
@@ -1362,13 +1365,19 @@ impl Game {
                 }
                 self.wake_monsters_near(x, y, 11 * 11);
             }
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("do_clear_area() visits only spots on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_ISOPEN };
             self.display.unblock_point(x, y);
             self.update_location(x, y);
             count += 1;
         } else if cell.terrain == Terrain::SecretCorridor {
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+            self.level
+                .cell_mut(at)
+                .expect("do_clear_area() visits only spots on the map")
+                .terrain = Terrain::Corridor;
             self.display.unblock_point(x, y);
             self.update_location(x, y);
             count += 1;
@@ -1628,7 +1637,10 @@ impl Game {
                 || (region.is_some() && was_monster)
                 || glyph_is_invisible(glyph)
             {
-                let cell = *self.level.cell(Coord { x, y }).expect("on the map");
+                let cell = *self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("reveal_terrain() walks the spots of the map");
                 let last_seen = self.level.memory[index].last_seen_terrain;
                 let mimic = self.level.monster_at_position(x, y).filter(|&monster| {
                     self.monsters.get(monster).appearance_kind() == APPEARANCE_FURNITURE
@@ -1657,13 +1669,16 @@ impl Game {
                     // remembered type, but we've got no other choice.
                     self.level
                         .cell_mut(Coord { x, y })
-                        .expect("on the map")
+                        .expect("reveal_terrain() walks the spots of the map")
                         .terrain = last_seen;
                     if last_seen.is_wall() || last_seen == Terrain::SecretDoor {
                         self.level.set_wall_state_at(x, y);
                     }
                     let glyph = self.back_to_glyph(x, y);
-                    *self.level.cell_mut(Coord { x, y }).expect("on the map") = cell;
+                    *self
+                        .level
+                        .cell_mut(Coord { x, y })
+                        .expect("reveal_terrain() walks the spots of the map") = cell;
                     glyph
                 };
             }

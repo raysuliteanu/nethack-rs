@@ -505,7 +505,12 @@ impl Game {
     /// The nutrition of the next bite, for the hero's race.
     /// C: eat.c:adj_victual_nutrition()
     fn adjust_meal_nutrition(&self) -> i32 {
-        let piece = self.context.action.meal.piece.expect("a meal");
+        let piece = self
+            .context
+            .action
+            .meal
+            .piece
+            .expect("start_eating() sets the meal before it is eaten");
         let mut nut = -self.context.action.meal.nutrition_modifier;
         match self.objects.get(piece).kind {
             LEMBAS_WAFER if self.hero_counts_as(PM_ELF, MonsterType::is_elf) => {
@@ -612,7 +617,12 @@ impl Game {
     /// The meal is over.
     /// C: eat.c:done_eating()
     fn done_eating(&mut self, message: bool) {
-        let piece = self.context.action.meal.piece.expect("a meal");
+        let piece = self
+            .context
+            .action
+            .meal
+            .piece
+            .expect("start_eating() sets the meal before it is eaten");
         self.objects.get_mut(piece).in_use = true;
         self.context.loop_state.occupation = None;
         self.update_hunger_state(false);
@@ -1105,7 +1115,9 @@ impl Game {
             return false;
         }
         let (nutrition_modifier, used_time) = (v.nutrition_modifier, v.used_time);
-        let piece = v.piece.expect("a meal");
+        let piece = v
+            .piece
+            .expect("start_eating() sets the meal before it is eaten");
         self.context.loop_state.force_save_hunger_state = true;
         if nutrition_modifier < 0 {
             let nut = self.adjust_meal_nutrition();

@@ -122,7 +122,8 @@ impl Game {
             if let Some(tin) = self.context.action.tin.tin {
                 self.use_up_tin(tin);
             }
-            let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
+            let name = self.catalog.monster_types[species.index()].names[2]
+                .expect("every monster type has a neutral name");
             self.you("turn to stone.");
             let cause = format!("tasting {name} meat");
             self.hero_dies(Death::Petrified, Killer::By(&cause));
@@ -134,8 +135,8 @@ impl Game {
         match species {
             PM_LITTLE_DOG | PM_DOG | PM_LARGE_DOG | PM_KITTEN | PM_HOUSECAT | PM_LARGE_CAT => {
                 if !self.hero_extras.cannibal_allowed() {
-                    let name =
-                        self.catalog.monster_types[species.index()].names[2].expect("a name");
+                    let name = self.catalog.monster_types[species.index()].names[2]
+                        .expect("every monster type has a neutral name");
                     self.you_feel(&format!("that eating the {name} was a bad idea."));
                     self.hero.properties[AGGRAVATE_MONSTER].intrinsic |= FROMOUTSIDE;
                 }
@@ -147,7 +148,8 @@ impl Game {
             }
             PM_DEATH | PM_PESTILENCE | PM_FAMINE => {
                 self.print_message("Eating that is instantly fatal.");
-                let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
+                let name = self.catalog.monster_types[species.index()].names[2]
+                    .expect("every monster type has a neutral name");
                 let cause = format!("unwisely ate the body of {name}");
                 self.hero_dies(Death::Died, Killer::Plain(&cause));
                 // Life-saving needed to reach here.
@@ -313,7 +315,7 @@ impl Game {
         let own = crate::object::names::grammar::an(if self.hero.is_polymorphed() {
             self.hero_form_name()
         } else {
-            self.hero_extras.race.noun.expect("a race noun")
+            self.hero_extras.race.noun.expect("every race has a noun")
         });
         self.context.loop_state.can_move_message = Some(if hallucinating {
             format!("You suddenly dread being peeled and mimic {own} again!")

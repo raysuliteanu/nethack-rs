@@ -471,7 +471,10 @@ impl Game {
     /// C: dig.c:dig_check()
     fn dig_check(&self, digger: Digger, x: i16, y: i16) -> DigCheck {
         let here = self.hero.level;
-        let cell = *self.level.cell(Coord { x, y }).expect("on the map");
+        let cell = *self
+            .level
+            .cell(Coord { x, y })
+            .expect("dig_check() is given the hero's place or a spot is_on_map() passed");
         let trap = self
             .level
             .trap_at(Coord { x, y })
@@ -765,11 +768,18 @@ impl Game {
         let mut damage = None;
         let on_earth = self.topology.is_named(self.hero.level, "earth");
         let dug = |g: &mut Game, terrain: Terrain, flags: u8| {
-            let cell = g.level.cell_mut(at).expect("on the map");
+            let cell = g
+                .level
+                .cell_mut(at)
+                .expect("the place being dug is next to the hero, on the map");
             cell.terrain = terrain;
             cell.door_flags = flags;
         };
-        let flags = self.level.cell(at).expect("on the map").door_flags;
+        let flags = self
+            .level
+            .cell(at)
+            .expect("the place being dug is next to the hero, on the map")
+            .door_flags;
         // A trapped door keeps its flags until it explodes.
         let broken = |flags: u8| {
             if flags & D_TRAPPED != 0 {
@@ -847,7 +857,10 @@ impl Game {
             "You make an opening in the wall.".to_owned()
         } else if terrain == Terrain::SecretDoor {
             self.secret_door_to_door(at);
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("the place being dug is next to the hero, on the map");
             cell.door_flags = broken(cell.door_flags);
             "You break through a secret door!".to_owned()
         } else if self.level.closed_door(x, y) {
@@ -884,7 +897,10 @@ impl Game {
                 self.print_message_the("debris from your digging comes to life!");
             }
         }
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("the place being dug is next to the hero, on the map");
         if cell.terrain == Terrain::Door && cell.door_flags & D_TRAPPED != 0 {
             cell.door_flags = D_NODOOR;
             self.body_part_trapped("door", false);
@@ -928,7 +944,10 @@ impl Game {
             self.window.delay_output();
         }
         if !collapses && in_corridor {
-            self.level.cell_mut(hero).expect("on the map").terrain = Terrain::Room;
+            self.level
+                .cell_mut(hero)
+                .expect("the hero's place is on the map")
+                .terrain = Terrain::Room;
             if was_lit {
                 self.level.set_was_lit(hero, true);
             }
@@ -968,7 +987,10 @@ impl Game {
         if was_lit {
             self.level.set_was_lit(at, !collapses);
         }
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("is_on_map() checked the spot above");
         cell.door_flags = 0;
         cell.lit = !collapses;
         cell.horizontal = false;
@@ -1057,7 +1079,10 @@ impl Game {
             // Not continuing previous dig (with pick-axe).
             self.context.forget_digging();
         }
-        let cell = *self.level.cell(at).expect("on the map");
+        let cell = *self
+            .level
+            .cell(at)
+            .expect("still_chewing() is given the hero's place or a step on the map");
         let terrain = cell.terrain;
         let bars = terrain == Terrain::IronBars;
         let tree = self.level.is_tree(terrain);
@@ -1154,7 +1179,10 @@ impl Game {
         let mut damage = None;
         let shop = !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty();
         let became = |g: &mut Self, terrain: Terrain, flags: u8| {
-            let cell = g.level.cell_mut(at).expect("on the map");
+            let cell = g
+                .level
+                .cell_mut(at)
+                .expect("still_chewing() is given the hero's place or a step on the map");
             cell.terrain = terrain;
             cell.door_flags = flags;
         };
@@ -1180,15 +1208,24 @@ impl Game {
             }
             text = "chew a hole in the wall.";
             if self.level.is_maze {
-                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .terrain = Terrain::Room;
             } else if self.level.is_cavernous && !self.level.in_town(at) {
-                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .terrain = Terrain::Corridor;
             } else {
                 became(self, Terrain::Door, D_NODOOR);
             }
         } else if tree {
             text = "chew through the tree.";
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+            self.level
+                .cell_mut(at)
+                .expect("still_chewing() is given the hero's place or a step on the map")
+                .terrain = Terrain::Room;
         } else if bars {
             if you.metallivorous() {
                 // Arbitrary amount; unlike proper eating, nutrition is
@@ -1204,28 +1241,46 @@ impl Game {
             self.dissolve_iron_bars(x, y);
         } else if terrain == Terrain::SecretDoor {
             if cell.door_flags & D_TRAPPED != 0 {
-                self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .door_flags = D_NODOOR;
                 self.body_part_trapped("secret door", false);
             } else {
                 text = "chew through the secret door.";
-                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .door_flags = D_BROKEN;
             }
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;
+            self.level
+                .cell_mut(at)
+                .expect("still_chewing() is given the hero's place or a step on the map")
+                .terrain = Terrain::Door;
         } else if terrain == Terrain::Door {
             if shop {
                 self.add_damage(x, y, SHOP_DOOR_COST);
                 damage = Some("break");
             }
             if cell.door_flags & D_TRAPPED != 0 {
-                self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .door_flags = D_NODOOR;
                 self.body_part_trapped("door", false);
             } else {
                 text = "chew through the door.";
-                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+                self.level
+                    .cell_mut(at)
+                    .expect("still_chewing() is given the hero's place or a step on the map")
+                    .door_flags = D_BROKEN;
             }
         } else {
             text = "chew a passage through the rock.";
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+            self.level
+                .cell_mut(at)
+                .expect("still_chewing() is given the hero's place or a step on the map")
+                .terrain = Terrain::Corridor;
         }
         self.recalculate_block_point(x, y);
         self.update_location(x, y);
@@ -1451,7 +1506,10 @@ impl Game {
         self.level.set_door_flags(x, y, |_| 0);
         if filling != Terrain::Room {
             if !self.digging_wrecks_furniture(at, true) {
-                self.level.cell_mut(at).expect("on the map").terrain = filling;
+                self.level
+                    .cell_mut(at)
+                    .expect("dig_hole() digs at the hero's place or a spot is_on_map() passed")
+                    .terrain = filling;
                 self.liquid_flows(at, filling, trap, Some(FILLS));
             }
             return true;
@@ -1522,7 +1580,10 @@ impl Game {
             }
             _ => self.print_message_the("grave is unoccupied.  Strange..."),
         }
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("dig_hole() digs at the hero's place or a spot is_on_map() passed");
         cell.terrain = Terrain::Room;
         cell.door_flags = 0;
         cell.horizontal = false;
@@ -1800,7 +1861,10 @@ impl Game {
             }
             let filling = self.hole_filling(x, y, false);
             if filling != Terrain::Room {
-                let cell = self.level.cell_mut(at).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(at)
+                    .expect("do_break_wand() skips the spots off the map");
                 cell.terrain = filling;
                 cell.door_flags = 0;
                 let message = (!*filled).then_some("Some holes are quickly filled with %s!");
@@ -1811,7 +1875,11 @@ impl Game {
                 let charges = i32::from(self.objects.get(wand).special);
                 let shallow = self.rng.below(charges) < 3
                     || (!self.level.can_dig_down(&self.topology, self.hero.level)
-                        && !self.level.cell(at).expect("on the map").can_dig);
+                        && !self
+                            .level
+                            .cell(at)
+                            .expect("do_break_wand() skips the spots off the map")
+                            .can_dig);
                 let kind = if shallow { PIT } else { HOLE };
                 self.make_dug_hole(Digger::BrokenWand, at, kind);
             }
@@ -1860,8 +1928,12 @@ impl Game {
     pub(super) fn zap_digs_from_pit(&mut self, at: Coord) {
         let Coord { x, y } = at;
         let hero = self.hero.position;
-        let with_hero = self.level.trap_at(hero).expect("the hero is in a pit");
-        let direction = direction_from_delta(self.hero.dx, self.hero.dy).expect("zapped sideways");
+        let with_hero = self
+            .level
+            .trap_at(hero)
+            .expect("zap_dig() checked that a trap is under the hero");
+        let direction = direction_from_delta(self.hero.dx, self.hero.dy)
+            .expect("with dz 0, a zap's dx or dy is not 0");
         let is_pit_there = |g: &Self, trap: Option<usize>| {
             trap.filter(|&t| is_pit(i32::from(g.level.traps[t].kind)))
         };
@@ -1901,7 +1973,7 @@ impl Game {
         // The flow changes the trap, so use a copy of what it was.
         let t = &self.level.traps[pit];
         let (at, joined) = (t.position, t.launch_info[0]);
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self.level.cell_mut(at).expect("a pit lies on the map");
         cell.terrain = filling;
         cell.door_flags = 0;
         let message = self
@@ -2042,7 +2114,10 @@ impl Game {
         }
         let shop = !self.level.in_rooms(x, y, Some(RoomKind::Shop)).is_empty();
         let dug = |g: &mut Game, terrain: Terrain, flags: u8| {
-            let cell = g.level.cell_mut(at).expect("on the map");
+            let cell = g
+                .level
+                .cell_mut(at)
+                .expect("the monster has just moved to where it digs, on the map");
             cell.terrain = terrain;
             cell.door_flags = flags;
         };
@@ -2053,7 +2128,13 @@ impl Game {
             }
             // A closed door location is more visible than an open one.
             let saw = self.can_see_monster(monster);
-            let trapped = self.level.cell(at).expect("on the map").door_flags & D_TRAPPED != 0;
+            let trapped = self
+                .level
+                .cell(at)
+                .expect("the monster has just moved to where it digs, on the map")
+                .door_flags
+                & D_TRAPPED
+                != 0;
             dug(
                 self,
                 Terrain::Door,
@@ -2086,7 +2167,14 @@ impl Game {
             return false; // No dig.
         }
         // Only rock, trees, and walls fall through to this point.
-        if self.level.cell(at).expect("on the map").door_flags & W_NONDIGGABLE != 0 {
+        if self
+            .level
+            .cell(at)
+            .expect("the monster has just moved to where it digs, on the map")
+            .door_flags
+            & W_NONDIGGABLE
+            != 0
+        {
             let what = if terrain.is_wall() {
                 "wall"
             } else if self.level.is_tree(terrain) {
@@ -2164,7 +2252,10 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let hero_level = self.hero.level;
         if self.hero.swallowed {
-            let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero is held by the engulfer");
             let t = self.monsters.monster_type_of(&self.catalog, engulfer);
             if !t.is_whirly() {
                 if t.digests() {
@@ -2251,7 +2342,10 @@ impl Game {
             }
             let in_shop = self.level.shop_room_at(x, y) != 0;
             let dug = |g: &mut Game, terrain: Terrain| {
-                let cell = g.level.cell_mut(at).expect("on the map");
+                let cell = g
+                    .level
+                    .cell_mut(at)
+                    .expect("zap_dig() stops at the edge of the map");
                 cell.terrain = terrain;
                 cell.door_flags = D_NODOOR;
             };
@@ -2263,7 +2357,10 @@ impl Game {
                 if terrain != Terrain::SecretDoor && self.display.vision.can_see_location(x, y) {
                     self.print_message_the("door is razed!");
                 }
-                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Door;
+                self.level
+                    .cell_mut(at)
+                    .expect("zap_dig() stops at the edge of the map")
+                    .terrain = Terrain::Door;
                 self.watchman_sees_digging(None, x, y, true);
                 dug(self, Terrain::Door);
                 self.recalculate_block_point(x, y);
@@ -2283,7 +2380,11 @@ impl Game {
                     y += dy;
                     continue;
                 };
-                let flags = self.level.cell(at).expect("on the map").door_flags;
+                let flags = self
+                    .level
+                    .cell(at)
+                    .expect("zap_dig() stops at the edge of the map")
+                    .door_flags;
                 if flags & W_NONDIGGABLE == 0 {
                     if terrain.is_wall() && in_shop {
                         self.add_damage(x, y, crate::action::digging::SHOP_WALL_COST);

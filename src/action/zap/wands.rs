@@ -184,7 +184,10 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         self.do_clear_area(hero_x, hero_y, BOLT_LIM, true, |g, x, y| {
             let at = Coord { x, y };
-            let cell = *g.level.cell(at).expect("on the map");
+            let cell = *g
+                .level
+                .cell(at)
+                .expect("do_clear_area() visits only spots on the map");
             if cell.terrain == Terrain::SecretDoor {
                 let symbol = if cell.horizontal { S_hcdoor } else { S_vcdoor };
                 let glyph = g.topology.map_symbol_glyph(&g.hero, symbol);
@@ -198,7 +201,10 @@ impl Game {
             } else if cell.terrain == Terrain::SecretCorridor {
                 let glyph = g.topology.map_symbol_glyph(&g.hero, S_corr);
                 g.flash_glyph_at(x, y, glyph, FOUND_FLASH_COUNT);
-                g.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                g.level
+                    .cell_mut(at)
+                    .expect("do_clear_area() visits only spots on the map")
+                    .terrain = Terrain::Corridor;
                 g.display.unblock_point(x, y);
                 g.magic_map_background(x, y, false);
                 g.found_one(x, y, glyph);
@@ -219,7 +225,10 @@ impl Game {
                 g.found_one(x, y, glyph);
                 found[2] += 1;
             }
-            let cell = g.level.cell(at).expect("on the map");
+            let cell = g
+                .level
+                .cell(at)
+                .expect("do_clear_area() visits only spots on the map");
             if g.level.closed_door(x, y) && cell.door_flags & D_TRAPPED != 0 {
                 g.find_trapped(at, TRAPPED_DOOR, FOUND_FLASH_COUNT);
                 found[2] += 1;
@@ -538,7 +547,10 @@ impl Game {
             return false;
         }
         self.display.block_point(x, y);
-        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("door_lock() is given a beam's spot, on the map");
         cell.terrain = Terrain::SecretDoor;
         cell.door_flags = D_NODOOR;
         if visible {
@@ -558,12 +570,18 @@ impl Game {
         let quietly = o.class == WAND_CLASS && !o.description_known;
         let opening = matches!(object_type, WAN_OPENING | SPE_KNOCK);
         let locking = matches!(object_type, WAN_LOCKING | SPE_WIZARD_LOCK);
-        let cell = *self.level.cell(at).expect("on the map");
+        let cell = *self
+            .level
+            .cell(at)
+            .expect("door_lock() is given a beam's spot, on the map");
         if cell.terrain == Terrain::SecretDoor {
             if locking {
                 return false;
             }
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("door_lock() is given a beam's spot, on the map");
             cell.terrain = Terrain::Door;
             cell.door_flags = D_CLOSED | (cell.door_flags & D_TRAPPED);
             self.update_location(x, y);
@@ -574,7 +592,11 @@ impl Game {
                 return true;
             }
         }
-        let mask = self.level.cell(at).expect("on the map").door_flags;
+        let mask = self
+            .level
+            .cell(at)
+            .expect("door_lock() is given a beam's spot, on the map")
+            .door_flags;
         let mut msg = None;
         let mut result = true;
         let mut loudness = 0;
@@ -601,13 +623,19 @@ impl Game {
                 _ => result = false,
             }
             self.display.block_point(x, y);
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("door_lock() is given a beam's spot, on the map");
             cell.door_flags = D_LOCKED | (mask & D_TRAPPED);
             self.update_location(x, y);
         } else if opening {
             if mask & D_LOCKED != 0 {
                 msg = Some("The door unlocks!");
-                let cell = self.level.cell_mut(at).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(at)
+                    .expect("door_lock() is given a beam's spot, on the map");
                 cell.door_flags = D_CLOSED | (mask & D_TRAPPED);
             } else {
                 result = false;
@@ -621,7 +649,10 @@ impl Game {
                 None => g.display.vision.can_see_location(x, y),
             };
             let saw = sees(self);
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("door_lock() is given a beam's spot, on the map");
             cell.door_flags = if trapped { D_NODOOR } else { D_BROKEN };
             if trapped {
                 self.display.unblock_point(x, y);
@@ -964,7 +995,10 @@ impl Game {
                 // Some things may be alike now.
                 while self.merge_some_inventory() {}
             }
-            _ => panic!("zapyourself: object {} used?", object_type.0),
+            _ => unreachable!(
+                "zapyourself: object {} used?: every wand and spell zapped is listed",
+                object_type.0
+            ),
         }
         // The effect might have used up the wand (freeing it clears
         // current_wand).
@@ -1361,7 +1395,10 @@ impl Game {
         } else if object_class.direction == IMMEDIATE {
             self.context.loop_state.object_zapped = false;
             if self.hero.swallowed {
-                let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+                let engulfer = self
+                    .hero
+                    .stuck_to
+                    .expect("a swallowed hero is held by the engulfer");
                 self.zap_hits_monster(engulfer, object);
             } else if self.hero.dz != 0 {
                 disclose = self.zap_up_down(object);
@@ -1466,7 +1503,10 @@ impl Game {
                 {
                     self.learn_wand(object);
                 }
-                let door = self.level.cell(Coord { x, y }).expect("on the map");
+                let door = self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("bhit() stops at the edge of the map");
                 if door.door_flags == D_BROKEN && self.level.shop_room_at(x, y) != 0 {
                     broke_shop_door = true;
                     self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
@@ -1581,7 +1621,10 @@ impl Game {
                     learn_it = true;
                 }
             } else if surface == Terrain::SecretCorridor {
-                self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                self.level
+                    .cell_mut(at)
+                    .expect("zap_map() is given a beam's spot, on the map")
+                    .terrain = Terrain::Corridor;
                 self.display.unblock_point(x, y);
                 self.update_location(x, y);
                 self.print_message("Probing exposes a secret corridor.");
@@ -1624,7 +1667,10 @@ impl Game {
         let index = crate::dungeon::level::cell_index(x, y);
         self.level.memory[index].seen_angles = 0xff;
         if self.level.terrain_at(x, y) == Terrain::SecretCorridor {
-            self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+            self.level
+                .cell_mut(at)
+                .expect("show_map_spot() is given a spot on the map")
+                .terrain = Terrain::Corridor;
             self.display.unblock_point(x, y);
         }
         let old_glyph = self.glyph_at(x, y);
@@ -1657,7 +1703,11 @@ impl Game {
             }
         }
         // Possibly update #overview.
-        let room = self.level.cell(at).expect("on the map").room_no;
+        let room = self
+            .level
+            .cell(at)
+            .expect("show_map_spot() is given a spot on the map")
+            .room_no;
         if !confused && room >= crate::dungeon::level::ROOM_OFFSET {
             self.note_room(usize::from(room - crate::dungeon::level::ROOM_OFFSET));
         }

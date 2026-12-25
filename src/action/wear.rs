@@ -80,7 +80,7 @@ impl ArmorSlot {
             ARM_BOOTS => Self::Boots,
             ARM_CLOAK => Self::Cloak,
             ARM_SHIRT => Self::Shirt,
-            _ => unreachable!("not an armor category: {armor_category}"),
+            _ => unreachable!("an armor type has an armor category, not {armor_category}"),
         }
     }
 }
@@ -451,7 +451,10 @@ impl Game {
     /// C: do_wear.c:Shield_off()
     /// C: do_wear.c:Armor_gone()
     pub(crate) fn armor_off(&mut self, slot: ArmorSlot) {
-        let object = self.hero_extras.armor_in(slot).expect("worn armor");
+        let object = self
+            .hero_extras
+            .armor_in(slot)
+            .expect("armor_off() is called for a filled slot");
         let mask = slot.mask();
         let o = self.objects.get(object);
         let (object_type, special, in_use) = (o.kind, o.special, o.in_use);
@@ -756,7 +759,11 @@ impl Game {
     /// Takes off the hero's amulet.
     /// C: do_wear.c:Amulet_off()
     pub(crate) fn amulet_off(&mut self) {
-        let object = self.hero_extras.worn.amulet.expect("a worn amulet");
+        let object = self
+            .hero_extras
+            .worn
+            .amulet
+            .expect("amulet_off() is called while an amulet is worn");
         let object_type = self.objects.get(object).kind;
         self.context.action.takeoff.mask &= !W_AMUL;
         let mut learn_it = false;
@@ -1261,7 +1268,7 @@ impl Game {
                 && w.right_ring.is_none()
                 && w.left_ring.is_none()
                 && w.amulet.is_none(),
-            "a hero starts with no accessories"
+            "the starting gear has no accessories to put on"
         );
         for slot in ArmorSlot::ALL {
             self.armor_on(slot);
@@ -1308,7 +1315,7 @@ impl Game {
             let slot = ArmorSlot::ALL
                 .into_iter()
                 .find(|&slot| self.hero_extras.armor_in(slot) == Some(object))
-                .expect("worn armor");
+                .expect("W_ARMOR in its mask means an armor slot holds it");
             self.armor_off(slot);
         } else if mask.contains(W_AMUL) {
             self.amulet_off();
@@ -1420,7 +1427,7 @@ impl Game {
                 _ => return CommandResult::CANCEL,
             }
         } else {
-            only.expect("one piece")
+            only.expect("with one piece worn, only holds it")
         };
         self.armor_or_accessory_off(object)
     }
@@ -1451,7 +1458,7 @@ impl Game {
                 _ => return CommandResult::CANCEL,
             }
         } else {
-            only.expect("one accessory")
+            only.expect("with one accessory worn, only holds it")
         };
         self.armor_or_accessory_off(object)
     }
@@ -1806,7 +1813,7 @@ impl Game {
             let slot = ArmorSlot::ALL
                 .into_iter()
                 .find(|s| s.mask() == mask)
-                .expect("a slot");
+                .expect("can_wear_object() gives armor one armor slot's mask");
             self.context.loop_state.after_move = Some(AfterMove::ArmorOn(slot));
             let delay = i32::from(self.catalog.object_types.types[object_type.index()].delay);
             if delay != 0 {
@@ -2114,7 +2121,7 @@ impl Game {
         let (_, mask) = slots
             .into_iter()
             .find(|&(slot, _)| is(slot))
-            .expect("something worn");
+            .expect("select_off() is called for a worn object");
         self.context.action.takeoff.mask |= mask;
     }
 
@@ -2129,7 +2136,9 @@ impl Game {
         let w = self.hero_extras.worn;
         match what {
             W_WEP => {
-                let weapon = w.weapon.expect("a weapon");
+                let weapon = w
+                    .weapon
+                    .expect("take_off() picks W_WEP only while wielding");
                 if !self.cursed(weapon) {
                     self.set_weapon(None);
                     if was_two_weapon {
@@ -2153,7 +2162,9 @@ impl Game {
                 self.you("no longer have ammunition readied.");
             }
             W_TOOL => {
-                let object = w.blindfold.expect("eyewear");
+                let object = w
+                    .blindfold
+                    .expect("take_off() picks W_TOOL only while eyewear is worn");
                 if !self.cursed(object) {
                     self.blindfold_off(object);
                 }
@@ -2164,7 +2175,7 @@ impl Game {
                     W_RINGL => w.left_ring,
                     _ => w.right_ring,
                 }
-                .expect("an accessory");
+                .expect("take_off() picks only a filled accessory slot");
                 taken = Some(object);
                 if !self.cursed(object) {
                     if what == W_AMUL {
@@ -2178,8 +2189,11 @@ impl Game {
                 let slot = ArmorSlot::ALL
                     .into_iter()
                     .find(|s| s.mask() == what)
-                    .expect("an armor slot");
-                let object = self.hero_extras.armor_in(slot).expect("worn armor");
+                    .expect("the masks left are those of armor slots");
+                let object = self
+                    .hero_extras
+                    .armor_in(slot)
+                    .expect("take_off() picks only a filled armor slot");
                 taken = Some(object);
                 if !self.cursed(object) {
                     self.armor_off(slot);

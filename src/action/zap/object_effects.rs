@@ -167,7 +167,7 @@ impl Game {
                         }
                     } else {
                         let new = self.polymorph_object(object, STRANGE_OBJECT);
-                        let o = self.objects.get(new.expect("on the floor"));
+                        let o = self.objects.get(new.expect("polymorph_object() fails only for worn objects, which beams do not polymorph"));
                         let (x, y) = (o.position.x, o.position.y);
                         self.update_location(x, y);
                     }
@@ -272,7 +272,10 @@ impl Game {
             SPE_STONE_TO_FLESH => result = self.stone_to_flesh_object(object),
             WAN_SLOW_MONSTER | SPE_SLOW_MONSTER | WAN_SPEED_MONSTER | WAN_NOTHING | SPE_HEALING
             | SPE_EXTRA_HEALING => result = 0,
-            object_type => panic!("What an interesting effect ({})", object_type.0),
+            object_type => unreachable!(
+                "What an interesting effect ({}): every wand and spell that hits objects is listed",
+                object_type.0
+            ),
         }
         if learn_it {
             self.learn_wand(wand);

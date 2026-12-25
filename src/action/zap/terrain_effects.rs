@@ -149,7 +149,10 @@ impl Game {
                 use crate::dungeon::level::W_NONDIGGABLE;
                 const SHOP_BARS_COST: i64 = 300;
                 let acid = damage_type == ZT_ACID;
-                let cell = self.level.cell(at).expect("on the map");
+                let cell = self
+                    .level
+                    .cell(at)
+                    .expect("a ray passes only over spots on the map");
                 if cell.door_flags & W_NONDIGGABLE != 0 {
                     if see_it {
                         let how = if acid { "corrode" } else { "melt" };
@@ -236,7 +239,10 @@ impl Game {
                             self.add_damage(x, y, 0); // Caused by monster.
                         }
                     }
-                    self.level.cell_mut(at).expect("on the map").door_flags = mask;
+                    self.level
+                        .cell_mut(at)
+                        .expect("a ray passes only over spots on the map")
+                        .door_flags = mask;
                     self.recalculate_block_point(x, y);
                     if see_it {
                         self.print_message(seen);
@@ -305,7 +311,10 @@ impl Game {
         let pool = self.level.terrain_at(x, y) == Terrain::Pool;
         let mut trap = None;
         if pool {
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("a ray passes only over spots on the map");
             cell.terrain = Terrain::Room;
             cell.door_flags = 0;
             trap = self.make_trap(at, PIT);
@@ -378,7 +387,10 @@ impl Game {
             crate::dungeon::level::is_on_map(x, y) && g.level.terrain_at(x, y).is_wall()
         };
         let vertical = wall(self, y - 1) || wall(self, y + 1);
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("a ray passes only over spots on the map");
         if terrain == Terrain::DrawbridgeUp {
             cell.door_flags &= !DB_UNDER;
             cell.door_flags |= if lava { DB_FLOOR } else { DB_ICE };

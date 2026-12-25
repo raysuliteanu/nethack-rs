@@ -70,7 +70,12 @@ impl Game {
     /// The hero pays for the tin they opened, if it is a shop's: the one tin.
     /// C: eat.c:costly_tin()
     fn pay_for_tin(&mut self, alteration: crate::shop::goods::Alteration) -> ObjectId {
-        let mut tin = self.context.action.tin.tin.expect("a tin");
+        let mut tin = self
+            .context
+            .action
+            .tin
+            .tin
+            .expect("start_tin() sets the tin before it is opened");
         let o = self.objects.get(tin);
         let costly = if self.objects.carried(tin) {
             o.unpaid
@@ -95,7 +100,12 @@ impl Game {
         // A metal eater who has eaten the tin itself can't refuse its contents.
         let eats_metal =
             self.catalog.monster_types[self.hero.current_species.index()].metallivorous();
-        let tin = self.context.action.tin.tin.expect("a tin");
+        let tin = self
+            .context
+            .action
+            .tin
+            .tin
+            .expect("start_tin() sets the tin before it is opened");
         let r = self.objects.tin_variety(&mut self.rng, tin, false);
         let o = self.objects.get(tin);
         let (cursed, blessed, species) = (o.cursed, o.blessed, o.corpse_species);
@@ -180,7 +190,8 @@ impl Game {
             return;
         }
         let species = Species(species as i16);
-        let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
+        let name = self.catalog.monster_types[species.index()].names[2]
+            .expect("every monster type has a neutral name");
         let chicken = species == PM_COCKATRICE || species == PM_CHICKATRICE;
         let what = if chicken && (hallucinating || self.hero.has_property(STONE_RES)) {
             "chicken".to_owned()
@@ -264,7 +275,12 @@ impl Game {
     /// Goes on opening a tin, as an occupation: 1 if it is not open yet.
     /// C: eat.c:opentin()
     pub(crate) fn open_tin(&mut self) -> i32 {
-        let tin = self.context.action.tin.tin.expect("a tin");
+        let tin = self
+            .context
+            .action
+            .tin
+            .tin
+            .expect("start_tin() sets the tin before it is opened");
         if !self.objects.carried(tin) && (!self.object_here(tin) || !self.can_reach_floor(true)) {
             return 0;
         }
@@ -361,7 +377,7 @@ impl Game {
         self.context.action.tin.tin = Some(object);
         self.context.action.tin.tin_id = self.objects.get(object).id;
         if tmp == 0 {
-            self.consume_tin(message.expect("opened at once"));
+            self.consume_tin(message.expect("every way to open a tin at once says how"));
         } else {
             self.context.action.tin.required_time = tmp;
             self.context.action.tin.used_time = 0;

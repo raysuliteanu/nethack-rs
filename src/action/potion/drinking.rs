@@ -382,7 +382,10 @@ impl Game {
                     }
                 }
             }
-            object_type => panic!("What a funny potion! ({})", object_type.0),
+            object_type => unreachable!(
+                "What a funny potion! ({}): a potion drunk has a potion's type",
+                object_type.0
+            ),
         }
         false
     }
@@ -547,7 +550,7 @@ impl Game {
                 if is_lycanthrope {
                     let kind = self.catalog.monster_types[lycanthropy.index()].names
                         [nethack_data::tables::monster_type::NEUTRAL as usize]
-                        .expect("a werecreature's name");
+                        .expect("every monster type has a neutral name");
                     let kind = crate::object::names::grammar::plural(kind);
                     self.your(&format!("affinity to {kind} disappears!"));
                     if self.hero.current_species == lycanthropy {

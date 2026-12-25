@@ -27,6 +27,7 @@ use crate::command::CommandResult;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Level, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::Context;
 use crate::game::Game;
 use crate::game::Hero;
@@ -594,7 +595,7 @@ impl Game {
             self.leave_levels_for_good(leaves_tutorial);
         } else {
             self.save_level_and_keep()
-                .unwrap_or_else(|why| panic!("{why}"));
+                .unwrap_or_else(|why| game_panic(why));
         }
     }
 
@@ -657,7 +658,7 @@ impl Game {
             let data_dir = self.program.data_dir.clone();
             let strong_seed = self.program.strong_seed;
             self.make_level(&data_dir, strong_seed)
-                .unwrap_or_else(|e| panic!("mklev: {e:?}"));
+                .unwrap_or_else(|e| game_panic(format_args!("mklev: {e:?}")));
             familiar = self.level.died_here_before(&self.hero_extras);
         } else {
             // Returning to a level: C reseeds from a strong seed, then
@@ -989,7 +990,7 @@ impl Game {
             kind,
             None,
         )
-        .expect("placing the hero makes nothing");
+        .expect("placing the hero builds nothing that can fail");
         // Might have just left solid rock and unblocked levitation.
         self.switch_terrain();
     }

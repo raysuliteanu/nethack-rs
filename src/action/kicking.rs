@@ -123,7 +123,10 @@ impl Game {
     pub(crate) fn kick_command(&mut self) -> CommandResult {
         match self.cannot_kick() {
             None => {
-                let steed = self.hero.steed.expect("the hero rides");
+                let steed = self
+                    .hero
+                    .steed
+                    .expect("cannot_kick() says None only for a hero who rides");
                 if self.ask_yes_no("Kick your steed?", "yn", b'y', true) != b'y' {
                     return CommandResult::OK;
                 }
@@ -788,7 +791,7 @@ impl Game {
             .context
             .loop_state
             .kicked_object
-            .expect("something is kicked");
+            .expect("kick_at() sets the kicked object before kick_object()");
         let (kind, class) = {
             let o = self.objects.get(object);
             (o.kind, o.class)
@@ -1188,7 +1191,7 @@ impl Game {
                 // Refer to the drawbridge.
                 at = self.level.drawbridge_span(x, y);
             }
-            let Coord { x, y } = at.expect("the drawbridge has a span");
+            let Coord { x, y } = at.expect("is_drawbridge_wall() found a span next to the wall");
             self.wake_monsters_near(x, y, 5 * 5);
         }
         if self.rng.below(3) == 0 {
@@ -1482,7 +1485,11 @@ impl Game {
     /// C: dokick.c:kick_nondoor()
     fn kick_grave(&mut self, x: i16, y: i16) {
         let at = Coord { x, y };
-        let disturbed = self.level.cell(at).expect("on the map").horizontal;
+        let disturbed = self
+            .level
+            .cell(at)
+            .expect("terrain_at() found a grave there, so it is on the map")
+            .horizontal;
         if self.rng.below(4) != 0 {
             self.kick_hurts(x, y, ""); // Minor injury.
         } else if !disturbed && self.rng.below(2) == 0 {
@@ -1495,7 +1502,10 @@ impl Game {
             {
                 self.adjust_alignment(-i32::from(alignment.kind).signum());
             }
-            let cell = self.level.cell_mut(at).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(at)
+                .expect("terrain_at() found a grave there, so it is on the map");
             cell.terrain = Terrain::Room;
             cell.door_flags = 0;
             cell.horizontal = false;

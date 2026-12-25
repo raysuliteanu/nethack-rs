@@ -79,7 +79,11 @@ impl Game {
                     self.feel_location(x, y);
                 }
                 let at = Coord { x, y };
-                let terrain = self.level.cell(at).expect("on the map").terrain;
+                let terrain = self
+                    .level
+                    .cell(at)
+                    .expect("is_on_map() checked the spot above")
+                    .terrain;
                 if terrain == Terrain::SecretDoor {
                     let luck = self.luck();
                     if self.rng.luck_adjusted(7 - spot_found, luck) != 0 {
@@ -98,7 +102,10 @@ impl Game {
                     if self.rng.luck_adjusted(7 - spot_found, luck) != 0 {
                         continue;
                     }
-                    self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
+                    self.level
+                        .cell_mut(at)
+                        .expect("is_on_map() checked the spot above")
+                        .terrain = Terrain::Corridor;
                     self.display.unblock_point(x, y);
                     self.exercise(A_WIS, true);
                     self.set_multi_turn(0);

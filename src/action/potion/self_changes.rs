@@ -243,7 +243,7 @@ impl Game {
         } else {
             name.male
         };
-        self.hero_extras.role_name = name.expect("a role name").to_owned();
+        self.hero_extras.role_name = name.expect("every role has a male name").to_owned();
         if !polymorphed {
             self.hero.current_species = self.hero.original_species;
         } else if self.hero.current_species == PM_AMOROUS_DEMON {

@@ -19,6 +19,7 @@ use crate::action::engrave::wipeout_text;
 use crate::command::CommandResult;
 use crate::display::{DISP_BEAM, DISP_END};
 use crate::dungeon::level::{Level, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::Clock;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
@@ -528,7 +529,8 @@ impl Game {
                     self.print_message("It reads:");
                 }
                 let species = RED_MONS[o_id as usize % RED_MONS.len()];
-                let name = self.catalog.monster_types[species.index()].names[2].expect("a name");
+                let name = self.catalog.monster_types[species.index()].names[2]
+                    .expect("every monster type has a neutral name");
                 let mut name = name.as_bytes().to_vec();
                 nethack_data::support::util::capitalize_words(&mut name);
                 let name = String::from_utf8_lossy(&name);
@@ -961,10 +963,9 @@ impl Game {
             self.hero.skills_advanced -= 1;
             drained[skill] = true;
             let s = &mut self.hero.weapon_skills[skill];
-            assert!(
-                s.skill > i16::from(P_UNSKILLED),
-                "drain_weapon_skill ({skill})"
-            );
+            if s.skill <= i16::from(P_UNSKILLED) {
+                game_panic(format_args!("drain_weapon_skill ({skill})"));
+            }
             s.skill -= 1;
             let level = i32::from(s.skill);
             self.hero.skill_slots += self.hero.slots_required(SkillKind(skill as i8));
@@ -1285,7 +1286,10 @@ impl Game {
                 self.do_stinking_cloud(object, known);
                 false
             }
-            _ => panic!("What weird effect is this? ({})", object_type.0),
+            _ => unreachable!(
+                "What weird effect is this? ({}): a scroll read has a scroll's type",
+                object_type.0
+            ),
         };
         if gone {
             self.update_inventory();
@@ -2145,7 +2149,10 @@ impl Game {
         }
         let mut gremlins = Vec::new();
         let mut light = |g: &mut Self, x, y| {
-            g.level.cell_mut(Coord { x, y }).expect("on the map").lit = on;
+            g.level
+                .cell_mut(Coord { x, y })
+                .expect("set_lit() lights spots of a room or in sight, on the map")
+                .lit = on;
             if on {
                 gremlins.extend(
                     g.level
@@ -2159,7 +2166,11 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         if rogue {
             // Lighting must light the entire room; hallways remain dark.
-            let room = self.level.cell(Coord { x, y }).expect("on the map").room_no;
+            let room = self
+                .level
+                .cell(Coord { x, y })
+                .expect("the hero's place is on the map")
+                .room_no;
             if let Some(room) =
                 usize::from(room).checked_sub(crate::level_generation::caves::ROOMOFFSET)
             {

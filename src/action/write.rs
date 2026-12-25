@@ -302,7 +302,9 @@ impl Catalog {
             SCR_ENCHANT_ARMOR | SCR_REMOVE_CURSE | SCR_ENCHANT_WEAPON | SCR_CHARGING => 16,
             SCR_SCARE_MONSTER | SCR_STINKING_CLOUD | SCR_TAMING | SCR_TELEPORTATION => 20,
             SCR_GENOCIDE => 30,
-            _ => panic!("You can't write such a weird scroll!"),
+            _ => unreachable!(
+                "You can't write such a weird scroll!: blank paper is refused, every other scroll has a cost"
+            ),
         }
     }
 

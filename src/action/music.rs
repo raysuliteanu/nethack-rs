@@ -384,7 +384,7 @@ impl Game {
             Terrain::SecretCorridor => {
                 self.level
                     .cell_mut(Coord { x, y })
-                    .expect("on the map")
+                    .expect("earthquake() keeps to the map")
                     .terrain = Terrain::Corridor;
                 self.display.unblock_point(x, y);
                 if seen(self) {

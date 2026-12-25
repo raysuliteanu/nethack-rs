@@ -863,7 +863,10 @@ impl Game {
             }
             Terrain::SecretCorridor => {
                 self.you_hear("a hollow sound.  This must be a secret passage!");
-                let cell = self.level.cell_mut(at).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(at)
+                    .expect("use_stethoscope() checked the spot with is_on_map()");
                 cell.terrain = Terrain::Corridor;
                 cell.door_flags = 0;
                 self.display.unblock_point(target_x, target_y);

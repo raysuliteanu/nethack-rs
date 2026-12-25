@@ -245,8 +245,8 @@ impl Game {
                     && !self.resists_stoning(Creature::Hero)
                     && self.hero.properties[STONED].intrinsic == 0
                 {
-                    let name =
-                        self.catalog.monster_types[species as usize].names[2].expect("a name");
+                    let name = self.catalog.monster_types[species as usize].names[2]
+                        .expect("every monster type has a neutral name");
                     self.make_stoned(5, None, Some(Killer::An(&format!("{name} egg"))));
                 }
             }

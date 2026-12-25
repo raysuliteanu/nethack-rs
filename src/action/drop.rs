@@ -225,7 +225,7 @@ impl Game {
         let terrain = self
             .level
             .cell(self.hero.position)
-            .expect("on the map")
+            .expect("the hero's place is on the map")
             .terrain;
         if (class == RING_CLASS || object_type == MEAT_RING) && terrain == Terrain::Sink {
             self.drop_ring_down_sink(object);
@@ -287,7 +287,7 @@ impl Game {
         if self
             .level
             .cell(self.hero.position)
-            .expect("on the map")
+            .expect("the hero's place is on the map")
             .terrain
             == Terrain::Altar
         {
@@ -751,7 +751,7 @@ impl Game {
         let trap = self
             .level
             .trap_at(Coord { x, y })
-            .expect("a pit or hole is there");
+            .expect("lands_on_floor() found a pit or hole there");
         let t = &self.level.traps[trap];
         let (kind, seen) = (i32::from(t.kind), t.seen);
         let here = self.hero.is_at(x, y);
@@ -874,7 +874,10 @@ impl Game {
             chance != 0
         };
         if fills {
-            let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(Coord { x, y })
+                .expect("a boulder lands on a spot on the map");
             if terrain == Terrain::DrawbridgeUp {
                 use crate::dungeon::drawbridge::{DB_FLOOR, DB_UNDER};
                 cell.door_flags &= !DB_UNDER; // Clear lava.
@@ -1880,7 +1883,11 @@ impl Game {
                 continue;
             };
             self.place_object(object, x, y);
-            let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+            let terrain = self
+                .level
+                .cell(Coord { x, y })
+                .expect("a stairway, like the hero, is on the map")
+                .terrain;
             let soft = matches!(terrain, Terrain::Air | Terrain::Cloud)
                 || (Terrain::Pool..=Terrain::Water).contains(&terrain);
             if !no_breaking && !soft {
@@ -1908,7 +1915,10 @@ impl Game {
             // Bug-compatible with C (UB-026): nothing scatters, since
             // every `how` with a spot shares a bit with MIGR_WITH_HERO,
             // which C tests instead of MIGR_NOSCATTER.
-            assert!(how & MIGR_WITH_HERO != 0);
+            assert!(
+                how & MIGR_WITH_HERO != 0,
+                "every way of arriving at a spot shares a bit with MIGR_WITH_HERO"
+            );
             self.update_location(x, y);
         }
     }

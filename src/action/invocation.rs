@@ -308,7 +308,7 @@ impl Game {
         let center = self
             .level
             .invocation_position
-            .expect("the hero is on the invocation position");
+            .expect("invoke() checked that the hero is on the invocation position");
         let breaks = |g: &Game, places: &[Coord]| {
             places.iter().any(|at| g.level.invocation_breaks_wall(*at))
         };
@@ -384,7 +384,10 @@ impl Game {
         let memory = &mut self.level.memory[crate::dungeon::level::cell_index(x, y)];
         memory.seen_angles = 0;
         memory.was_lit = true;
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("the invocation area around the vibrating square lies on the map");
         cell.door_flags = 0;
         if distance < 6 {
             cell.lit = true;
@@ -402,16 +405,29 @@ impl Game {
             // Fire traps.
             1 => {
                 if !self.is_pool(x, y) {
-                    self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room;
+                    self.level
+                        .cell_mut(at)
+                        .expect("the invocation area around the vibrating square lies on the map")
+                        .terrain = Terrain::Room;
                     if let Some(trap) = self.make_trap(at, FIRE_TRAP) {
                         self.level.traps[trap].seen = true;
                     }
                 }
             }
             // Pools (aka a wide moat). No kelp!
-            4 | 5 => self.level.cell_mut(at).expect("on the map").terrain = Terrain::Moat,
+            4 | 5 => {
+                self.level
+                    .cell_mut(at)
+                    .expect("the invocation area around the vibrating square lies on the map")
+                    .terrain = Terrain::Moat
+            }
             // Room locations, lit but for the outermost.
-            _ => self.level.cell_mut(at).expect("on the map").terrain = Terrain::Room,
+            _ => {
+                self.level
+                    .cell_mut(at)
+                    .expect("the invocation area around the vibrating square lies on the map")
+                    .terrain = Terrain::Room
+            }
         }
 
         if let Some(monster) = self.level.monster_at_position(x, y) {

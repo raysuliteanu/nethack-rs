@@ -254,7 +254,8 @@ impl Game {
         {
             if self.objects.split_from(&self.context, weapon) {
                 self.unsplit_object(w);
-                return self.already_wielding(weapon.expect("split from"));
+                return self
+                    .already_wielding(weapon.expect("split_from() is true only for an object"));
             }
             self.finish_splitting(w);
             return self.wield_it(new_weapon);
@@ -614,7 +615,7 @@ impl Game {
             } else {
                 self.hero_extras.role.name.male
             };
-            let role = make_plural(role.expect("a role name").as_bytes());
+            let role = make_plural(role.expect("every role has a male name").as_bytes());
             let role = String::from_utf8_lossy(&role).into_owned();
             self.print_message(&format!("{role} aren't able to use two weapons at once."));
             return false;
@@ -688,7 +689,7 @@ impl Game {
             .hero_extras
             .worn
             .swap_weapon
-            .expect("an alternate weapon");
+            .expect("drop_swap_weapon() is called while an alternate weapon is readied");
         let hand = self.hero.hands(&self.catalog, false);
         if !self.objects.get(object).cursed {
             let name = self.your_object_with_verb_capitalized(object, Some("slip"));

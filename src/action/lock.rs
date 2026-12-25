@@ -72,7 +72,14 @@ impl Game {
         let work = self.context.loop_state.lock_work;
         if let Some(door) = work.door {
             // Target is currently unlocked: trying to lock it.
-            if self.level.cell(door).expect("on the map").door_flags & D_LOCKED == 0 {
+            if self
+                .level
+                .cell(door)
+                .expect("the lock work's door is next to the hero, on the map")
+                .door_flags
+                & D_LOCKED
+                == 0
+            {
                 return "locking the door";
             }
         } else if let Some(container) = work.container {
@@ -121,10 +128,12 @@ impl Game {
                 return 0;
             }
         } else {
-            let flags = work
-                .door
-                .filter(|&door| door == ahead)
-                .map(|door| self.level.cell(door).expect("on the map").door_flags);
+            let flags = work.door.filter(|&door| door == ahead).map(|door| {
+                self.level
+                    .cell(door)
+                    .expect("the lock work's door is next to the hero, on the map")
+                    .door_flags
+            });
             let problem = match flags {
                 None => Some(None), // You moved.
                 Some(D_NODOOR) => Some(Some("This doorway has no door.")),
@@ -161,8 +170,12 @@ impl Game {
     fn lock_yields(&mut self) {
         let work = self.context.loop_state.lock_work;
         let door_flags = |g: &Game| {
-            work.door
-                .map_or(0, |door| g.level.cell(door).expect("on the map").door_flags)
+            work.door.map_or(0, |door| {
+                g.level
+                    .cell(door)
+                    .expect("the lock work's door is next to the hero, on the map")
+                    .door_flags
+            })
         };
         let trapped = match work.container {
             Some(container) => self.objects.get(container).trapped,
@@ -185,8 +198,13 @@ impl Game {
                     o.trap_known = true; // Known not to be trapped.
                     (if o.kind == CHEST { "chest" } else { "box" }, o.locked)
                 } else {
-                    let door = work.door.expect("a door");
-                    let cell = self.level.cell_mut(door).expect("on the map");
+                    let door = work
+                        .door
+                        .expect("lock work is on a container or else a door");
+                    let cell = self
+                        .level
+                        .cell_mut(door)
+                        .expect("the lock work's door is next to the hero, on the map");
                     cell.door_flags &= !D_TRAPPED;
                     ("door", cell.door_flags & D_LOCKED != 0)
                 };
@@ -208,15 +226,20 @@ impl Game {
             let flags = door_flags(self);
             if flags & D_TRAPPED != 0 {
                 self.body_part_trapped("door", true);
-                self.level.cell_mut(door).expect("on the map").door_flags = D_NODOOR;
+                self.level
+                    .cell_mut(door)
+                    .expect("the lock work's door is next to the hero, on the map")
+                    .door_flags = D_NODOOR;
                 self.display.unblock_point(door.x, door.y);
                 if self.level.shop_room_at(door.x, door.y) != 0 {
                     self.add_damage(door.x, door.y, crate::action::digging::SHOP_DOOR_COST);
                 }
                 self.update_location(door.x, door.y);
             } else {
-                self.level.cell_mut(door).expect("on the map").door_flags = if flags & D_LOCKED != 0
-                {
+                self.level
+                    .cell_mut(door)
+                    .expect("the lock work's door is next to the hero, on the map")
+                    .door_flags = if flags & D_LOCKED != 0 {
                     D_CLOSED
                 } else {
                     D_LOCKED
@@ -425,7 +448,11 @@ impl Game {
         }
         if self.hero.swallowed {
             let or = if kind == CREDIT_CARD { "" } else { "lock or " };
-            let name = self.monster_name(self.hero.stuck_to.expect("an engulfer"));
+            let name = self.monster_name(
+                self.hero
+                    .stuck_to
+                    .expect("a swallowed hero is held by the engulfer"),
+            );
             self.you_cant(&format!("{or}unlock {name}."));
             return false;
         }
@@ -663,7 +690,11 @@ impl Game {
             }
             return Err(learned);
         }
-        let flags = self.level.cell(at).expect("on the map").door_flags;
+        let flags = self
+            .level
+            .cell(at)
+            .expect("terrain_at() found a door there, so it is on the map")
+            .door_flags;
         let problem = match flags {
             D_NODOOR => Some("This doorway has no door."),
             D_ISOPEN => Some("You cannot lock an open door."),
@@ -817,7 +848,11 @@ impl Game {
             self.cant_reach_floor(x, y, true, false);
             return CommandResult::OK;
         }
-        let weapon = self.hero_extras.worn.weapon.expect("a forcing weapon");
+        let weapon = self
+            .hero_extras
+            .worn
+            .weapon
+            .expect("has_forcing_weapon() found a wielded weapon");
         let pries = self.objects.is_blade(&self.catalog, weapon)
             && !self.objects.is_pick(&self.catalog, weapon);
         let work = self.context.loop_state.lock_work;
@@ -971,7 +1006,10 @@ impl Game {
                 result = CommandResult::TIME; // Learned something.
             }
         }
-        let door = *self.level.cell(spot).expect("on the map");
+        let door = *self
+            .level
+            .cell(spot)
+            .expect("open_at() is given a spot next to the hero, on the map");
         if let Some(raised) = self.level.drawbridge_state(x, y) {
             if raised {
                 self.there("is no obvious way to open the drawbridge.");
@@ -1039,12 +1077,18 @@ impl Game {
             self.print_message_the("door opens.");
             if door.door_flags & D_TRAPPED != 0 {
                 self.body_part_trapped("door", true);
-                self.level.cell_mut(spot).expect("on the map").door_flags = D_NODOOR;
+                self.level
+                    .cell_mut(spot)
+                    .expect("open_at() is given a spot next to the hero, on the map")
+                    .door_flags = D_NODOOR;
                 if self.level.shop_room_at(x, y) != 0 {
                     self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
                 }
             } else {
-                self.level.cell_mut(spot).expect("on the map").door_flags = D_ISOPEN;
+                self.level
+                    .cell_mut(spot)
+                    .expect("open_at() is given a spot next to the hero, on the map")
+                    .door_flags = D_ISOPEN;
             }
             self.feel_or_update_location(x, y); // The hero knows the door is open.
             self.recalculate_block_point(x, y); // Vision: new see through there.
@@ -1137,7 +1181,10 @@ impl Game {
             result = CommandResult::TIME; // Learned something.
         }
         let at = Coord { x, y };
-        let door = *self.level.cell(at).expect("on the map");
+        let door = *self
+            .level
+            .cell(at)
+            .expect("close_command() checked the spot with is_on_map()");
         if let Some(raised) = self.level.drawbridge_state(x, y) {
             if raised {
                 self.print_message_the("drawbridge is already closed.");
@@ -1175,7 +1222,10 @@ impl Game {
             }
             if riding || self.rng.below(25) < self.door_handling() {
                 self.print_message_the("door closes.");
-                self.level.cell_mut(at).expect("on the map").door_flags = D_CLOSED;
+                self.level
+                    .cell_mut(at)
+                    .expect("close_command() checked the spot with is_on_map()")
+                    .door_flags = D_CLOSED;
                 self.feel_or_update_location(x, y); // The hero knows she closed it.
                 self.display.block_point(x, y); // Vision: no longer see there.
             } else {

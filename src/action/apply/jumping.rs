@@ -315,7 +315,10 @@ impl Game {
         let trajectory = kind(abs_x, abs_y);
         // Whether an open door at `c` is in the way.
         let door_blocks = |c: Coord| {
-            let cell = self.level.cell(c).expect("on the map");
+            let cell = self
+                .level
+                .cell(c)
+                .expect("the landing spot is on the map, and so is the path to it");
             cell.terrain == Terrain::Door
                 && cell.door_flags & D_ISOPEN != 0
                 && (trajectory == DIAG || (trajectory & HORZ != 0) == cell.horizontal)

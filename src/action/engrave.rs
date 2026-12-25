@@ -938,7 +938,7 @@ impl Game {
         let cell = self
             .level
             .cell_mut(nethack_data::support::coord::Coord { x, y })
-            .expect("a grave");
+            .expect("disturb_grave() is given a grave, which is on the map");
         cell.horizontal = true;
         self.make_monster(Some(PM_GHOUL), Coord { x, y }, NO_MM_FLAGS);
         self.exercise(A_WIS, false);
@@ -1062,7 +1062,7 @@ impl Game {
             };
             // In a grave, C's `disturbed` is the same bit as `horizontal`.
             let at = self.hero.position;
-            let cell = self.level.cell(at).expect("a grave");
+            let cell = self.level.cell(at).expect("the hero's place is on the map");
             if !cell.horizontal {
                 self.disturb_grave(at);
                 return None;
@@ -1107,7 +1107,10 @@ impl Game {
             }
         }
         if attempt.teleporting {
-            let i = self.level.engraving_at(x, y).expect("an engraving");
+            let i = self
+                .level
+                .engraving_at(x, y)
+                .expect("teleporting is set only for an engraving here");
             self.relocate_engraving(i);
             // The old engraving's mark probably still shows (if the hero is
             // invisible, say): remove it now that the hero was told.
@@ -1135,7 +1138,10 @@ impl Game {
             );
             if !self.hero.blind() {
                 self.print_message_the(&format!("engraving now reads: \"{buf}\"."));
-                let i = self.level.engraving_at(x, y).expect("just made");
+                let i = self
+                    .level
+                    .engraving_at(x, y)
+                    .expect("make_engraving_at() has just put one here");
                 let engraving_index = &mut self.level.engravings[i];
                 engraving_index.read = true;
                 engraving_index.revealed = true;
@@ -1413,7 +1419,7 @@ impl Game {
             .action
             .engraving
             .next_char
-            .expect("something to engrave");
+            .expect("doengrave() sets where to go on before the occupation");
         let mut end = start;
         let mut left = rate;
         while end < text.len() && left > 0 {
@@ -1500,7 +1506,10 @@ impl Game {
         buf.push_str(&String::from_utf8_lossy(&text[start..end]));
         let time = self.clock.moves - i64::from(self.context.multi_turn);
         self.make_engraving_at(x, y, &buf, None, time, kind);
-        let i = self.level.engraving_at(x, y).expect("just made");
+        let i = self
+            .level
+            .engraving_at(x, y)
+            .expect("make_engraving_at() has just put one here");
         let engraving = &mut self.level.engravings[i];
         engraving.read = true;
         engraving.revealed = true;
@@ -1527,7 +1536,11 @@ impl Game {
     /// C: engrave.c:make_grave()
     pub fn make_grave_at(&mut self, at: Coord, text: Option<&str>) {
         let Coord { x, y } = at;
-        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self
+            .level
+            .cell(Coord { x, y })
+            .expect("make_grave_at() is given a spot on the map")
+            .terrain;
         if !matches!(terrain, Terrain::Room | Terrain::Grave)
             || self.level.trap_at(Coord { x, y }).is_some()
         {

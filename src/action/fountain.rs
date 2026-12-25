@@ -56,12 +56,22 @@ impl Game {
         if self.level.terrain_at(x, y) != Terrain::Fountain {
             return;
         }
-        let warned = |g: &Self| g.level.cell(at).expect("a fountain").door_flags & WARNED != 0;
+        let warned = |g: &Self| {
+            g.level
+                .cell(at)
+                .expect("terrain_at() found a fountain there, so it is on the map")
+                .door_flags
+                & WARNED
+                != 0
+        };
         if self.rng.below(3) != 0 && !warned(self) {
             return;
         }
         if by_hero && self.level.in_town(at) && !warned(self) {
-            self.level.cell_mut(at).expect("a fountain").door_flags |= WARNED;
+            self.level
+                .cell_mut(at)
+                .expect("terrain_at() found a fountain there, so it is on the map")
+                .door_flags |= WARNED;
             // Warn about future fountain use.
             let told = self
                 .monsters
@@ -87,7 +97,10 @@ impl Game {
         }
         // Replace the fountain with ordinary floor.
         self.set_terrain_if_allowed(x, y, Terrain::Room as i8);
-        let cell = self.level.cell_mut(at).expect("a fountain");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("terrain_at() found a fountain there, so it is on the map");
         cell.door_flags = 0;
         cell.horizontal = false; // It is no longer blessed.
         // The location is seen if the hero/monster is invisible or felt if the
@@ -285,7 +298,10 @@ impl Game {
         *pools += 1;
         // Put a pool at x, y.
         self.set_terrain_if_allowed(x, y, Terrain::Pool as i8);
-        self.level.cell_mut(at).expect("on the map").door_flags = 0;
+        self.level
+            .cell_mut(at)
+            .expect("do_clear_area() visits only spots on the map")
+            .door_flags = 0;
         // No kelp!
         self.level.delete_engraving_at(x, y);
         let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
@@ -321,7 +337,11 @@ impl Game {
     pub(super) fn drink_from_fountain(&mut self) {
         // What happens when you drink from a fountain?
         let hero = self.hero.position;
-        let magic = self.level.cell(hero).expect("on the map").horizontal;
+        let magic = self
+            .level
+            .cell(hero)
+            .expect("the hero's place is on the map")
+            .horizontal;
         let fate = self.rng.roll(30);
         if self.hero.levitation() {
             self.report_floating_above("fountain");
@@ -446,7 +466,10 @@ impl Game {
         self.print_message("A wisp of vapor escapes the fountain...");
         self.exercise(A_WIS, true);
         let hero = self.hero.position;
-        self.level.cell_mut(hero).expect("on the map").horizontal = false;
+        self.level
+            .cell_mut(hero)
+            .expect("the hero's place is on the map")
+            .horizontal = false;
     }
 
     /// C: fountain.c:drinkfountain()
@@ -709,7 +732,10 @@ impl Game {
             self.print_message_the("pipes break!  Water spurts out!");
         }
         self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
-        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("break_sink() is given a sink, which is on the map");
         cell.horizontal = false;
         cell.door_flags = LOOTED;
         self.update_location(x, y);
@@ -963,7 +989,10 @@ impl Game {
         self.update_location(x, y);
         self.exercise(A_DEX, true);
         self.exercise(A_WIS, true); // A discovery!
-        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("sink_backs_up() is given a sink, which is on the map");
         cell.door_flags |= SINK_RING_FOUND;
     }
 
@@ -979,7 +1008,10 @@ impl Game {
         let symbol = match self.rng.below(4) {
             0 => {
                 self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("the hero's place is on the map");
                 cell.horizontal = false;
                 if looted {
                     cell.door_flags |= LOOTED;
@@ -1053,7 +1085,10 @@ impl Game {
             self.update_location(hero.x, hero.y);
             // Create sink at new position.
             self.set_terrain_if_allowed(x, y, Terrain::Sink as i8);
-            self.level.cell_mut(at).expect("on the map").door_flags = u8::from(looted != 0);
+            self.level
+                .cell_mut(at)
+                .expect("terrain_at() found floor there, so it is on the map")
+                .door_flags = u8::from(looted != 0);
             self.update_location(x, y);
             return true;
         }
@@ -1276,7 +1311,10 @@ impl Level {
 
     fn furniture_flags_mut(&mut self, hero: &Hero) -> &mut u8 {
         let hero = hero.position;
-        &mut self.cell_mut(hero).expect("on the map").door_flags
+        &mut self
+            .cell_mut(hero)
+            .expect("the hero's place is on the map")
+            .door_flags
     }
 }
 
