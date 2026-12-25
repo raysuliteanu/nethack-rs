@@ -145,7 +145,7 @@ impl Game {
         self.parse_config_text(&text, |game, line| {
             match game.read_object_name(Some(line.as_bytes())) {
                 Ok(Wish::Object(object)) => {
-                    game.remember_wish(line);
+                    game.context.remember_wish(&game.options, line);
                     game.add_kit_object(object);
                     true
                 }

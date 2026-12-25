@@ -149,26 +149,6 @@ pub(crate) const GC_ECHOFIRST: u32 = 0x04;
 const ESC: u8 = 0x1b;
 
 impl Game {
-    /// Clears the state of the command being run.
-    /// C: cmd.c:reset_cmd_vars()
-    fn reset_command_state(&mut self, reset_queue: bool) {
-        self.context.action.run_mode = 0;
-        self.context.action.no_pickup = false;
-        self.context.action.force_fight = false;
-        self.context.action.hero_moved = false;
-        self.context.action.multi_turn_move = false;
-        self.context.move_attempt = 0;
-        self.context.multi_turn = 0;
-        self.options.instance_flags.menu_requested = false;
-        self.context.action.travel = false;
-        self.context.action.travel_first_step = false;
-        self.context.loop_state.travel_map = None;
-        if reset_queue {
-            self.context.loop_state.canned_queue.clear();
-            self.context.loop_state.repeat_queue.clear();
-        }
-    }
-
     /// Whether the hero may use command `extended_command` now, saying why not.
     /// C: cmd.c:can_do_extcmd()
     fn can_do_extended_command(&mut self, extended_command: usize) -> bool {
@@ -223,7 +203,7 @@ impl Game {
                 } else {
                     self.window.ring_bell();
                 }
-                self.reset_command_state(true);
+                self.context.reset_command_state(&mut self.options, true);
                 return;
             }
             // Most movement commands.
@@ -254,7 +234,7 @@ impl Game {
             let mut flags = command_info(prefix_text).flags;
             let result;
             if !self.can_do_extended_command(prefix_text) {
-                self.reset_command_state(true);
+                self.context.reset_command_state(&mut self.options, true);
                 result = ECMD_OK;
             } else if let Some(prefix) = prefix_seen
                 && flags & PREFIXCMD == 0
@@ -344,7 +324,7 @@ impl Game {
                     // A prefix: mark it and read another command.
                     if r & ECMD_CANCEL != 0 {
                         // Prefixes cancel when pressed twice.
-                        self.reset_command_state(true);
+                        self.context.reset_command_state(&mut self.options, true);
                         return;
                     }
                     prefix_seen = Some(prefix_text);
@@ -360,7 +340,7 @@ impl Game {
                 {
                     // A grid bug moving diagonally.
                     self.you_cant("get there from here...");
-                    self.reset_command_state(true);
+                    self.context.reset_command_state(&mut self.options, true);
                     return;
                 } else if self.context.move_attempt & DOMOVE_WALK != 0 {
                     if self.context.multi_turn != 0 {
@@ -388,9 +368,10 @@ impl Game {
             }
             // Time used takes precedence over cancelling.
             if result & (ECMD_CANCEL | ECMD_FAIL) != 0 {
-                self.reset_command_state(true);
+                self.context.reset_command_state(&mut self.options, true);
             } else if result & (ECMD_OK | ECMD_TIME) == ECMD_OK {
-                self.reset_command_state(self.context.multi_turn < 0);
+                self.context
+                    .reset_command_state(&mut self.options, self.context.multi_turn < 0);
             }
             // reset_cmd_vars() clears context.move.
             if result & ECMD_TIME != 0 {
@@ -1125,7 +1106,8 @@ impl Game {
         match self.read_input() {
             Input::Key(key) => key,
             Input::Click { x, y, button } => {
-                self.click_to_command(Coord { x, y }, button);
+                self.context
+                    .click_to_command(&mut self.options, Coord { x, y }, button);
                 0
             }
         }
@@ -1138,7 +1120,8 @@ impl Game {
         self.program.state.input_state = InputState::Position;
         let input = self.read_input();
         if let Input::Click { x, y, button } = input {
-            self.click_to_command(Coord { x, y }, button);
+            self.context
+                .click_to_command(&mut self.options, Coord { x, y }, button);
         }
         input
     }
@@ -1321,16 +1304,6 @@ impl Game {
         self.window.read_char().unwrap_or(ESC)
     }
 
-    /// Puts the command that mouse button `button` runs in the queue.
-    /// C: cmd.c:click_to_cmd()
-    fn click_to_command(&mut self, at: Coord, button: usize) {
-        self.context.loop_state.click_position = at;
-        if let Some(command) = self.options.key_bindings.mouse_buttons[button - 1] {
-            self.context.queue_command(command_info(command).name);
-            self.options.instance_flags.get_direction_click = button as i32;
-        }
-    }
-
     /// The `#mouseaction` command: does what seems right where the player
     /// clicked.
     /// C: cmd.c:domouseaction()
@@ -1432,6 +1405,38 @@ impl Game {
                 self.print_message("Use #optionsfull to set any option instead.");
                 ECMD_OK
             }
+        }
+    }
+}
+
+impl Context {
+    /// Clears the state of the command being run.
+    /// C: cmd.c:reset_cmd_vars()
+    fn reset_command_state(&mut self, options: &mut Options, reset_queue: bool) {
+        self.action.run_mode = 0;
+        self.action.no_pickup = false;
+        self.action.force_fight = false;
+        self.action.hero_moved = false;
+        self.action.multi_turn_move = false;
+        self.move_attempt = 0;
+        self.multi_turn = 0;
+        options.instance_flags.menu_requested = false;
+        self.action.travel = false;
+        self.action.travel_first_step = false;
+        self.loop_state.travel_map = None;
+        if reset_queue {
+            self.loop_state.canned_queue.clear();
+            self.loop_state.repeat_queue.clear();
+        }
+    }
+
+    /// Puts the command that mouse button `button` runs in the queue.
+    /// C: cmd.c:click_to_cmd()
+    fn click_to_command(&mut self, options: &mut Options, at: Coord, button: usize) {
+        self.loop_state.click_position = at;
+        if let Some(command) = options.key_bindings.mouse_buttons[button - 1] {
+            self.queue_command(command_info(command).name);
+            options.instance_flags.get_direction_click = button as i32;
         }
     }
 }

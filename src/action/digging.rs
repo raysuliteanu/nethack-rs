@@ -23,6 +23,7 @@ use crate::dungeon::level::{RoomKind, Terrain, W_NONDIGGABLE, cell_index};
 use crate::dungeon::trap::TT_WEB;
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
+use crate::game::Clock;
 use crate::game::{Context, Game, Hero, MonsterId, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::monster::body_parts::FOOT;
@@ -811,7 +812,7 @@ impl Game {
                     || (!blessed && self.rng.below(6) == 0)
                 {
                     self.change_cave_around_hero(!extends);
-                    self.stop_digging();
+                    self.context.stop_digging(&self.clock);
                     return;
                 }
             }
@@ -891,15 +892,7 @@ impl Game {
             self.recalculate_block_point(x, y);
             self.update_location(x, y);
         }
-        self.stop_digging();
-    }
-
-    /// The hero is done digging for now.
-    /// C: dig.c:dig(), at cleanup
-    fn stop_digging(&mut self) {
-        self.context.action.digging.last_dig_time = self.clock.moves;
-        self.context.action.digging.quiet = false;
-        self.context.finish_digging();
+        self.context.stop_digging(&self.clock);
     }
 
     /// On the Plane of Earth, a cave opens around the hero, or if it `collapses`
@@ -2339,6 +2332,16 @@ impl Game {
         if let Some(how) = shop_damage {
             self.pay_for_damage(how, false);
         }
+    }
+}
+
+impl Context {
+    /// The hero is done digging for now.
+    /// C: dig.c:dig(), at cleanup
+    fn stop_digging(&mut self, clock: &Clock) {
+        self.action.digging.last_dig_time = clock.moves;
+        self.action.digging.quiet = false;
+        self.finish_digging();
     }
 }
 

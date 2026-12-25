@@ -11,6 +11,8 @@
 //! C: zap.c, potion.c
 
 use crate::dungeon::level::Terrain;
+use crate::game::Context;
+use crate::game::Options;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::object::names::wish_parsing::Wish;
@@ -68,25 +70,6 @@ impl Game {
         }
         self.window.display_window(window, true);
         self.destroy_window(window);
-    }
-
-    /// A wizard-mode player can repeat wish `text` later.
-    /// C: zap.c:wish_history_add()
-    pub(crate) fn remember_wish(&mut self, text: &str) {
-        if !self.options.wizard_mode {
-            return;
-        }
-        let history = &mut self.context.loop_state.wish_history;
-        let repeated = history.iter().any(|old| {
-            text.get(..old.len())
-                .is_some_and(|start| start.eq_ignore_ascii_case(old))
-        });
-        if !repeated {
-            history.push(text.to_owned());
-            if history.len() > HISTORY_LENGTH {
-                history.remove(0);
-            }
-        }
     }
 
     /// Asks which earlier wish to repeat.
@@ -179,7 +162,7 @@ impl Game {
                 }
             }
         };
-        self.remember_wish(&text);
+        self.context.remember_wish(&self.options, &text);
         let object = match wish {
             Wish::Object(object) => Some(object),
             _ => None,
@@ -291,5 +274,26 @@ impl Game {
         self.temporary_glyph_at(x, y);
         self.make_wish();
         self.temporary_glyph_at(crate::display::DISP_END, 0);
+    }
+}
+
+impl Context {
+    /// A wizard-mode player can repeat wish `text` later.
+    /// C: zap.c:wish_history_add()
+    pub(crate) fn remember_wish(&mut self, options: &Options, text: &str) {
+        if !options.wizard_mode {
+            return;
+        }
+        let history = &mut self.loop_state.wish_history;
+        let repeated = history.iter().any(|old| {
+            text.get(..old.len())
+                .is_some_and(|start| start.eq_ignore_ascii_case(old))
+        });
+        if !repeated {
+            history.push(text.to_owned());
+            if history.len() > HISTORY_LENGTH {
+                history.remove(0);
+            }
+        }
     }
 }
