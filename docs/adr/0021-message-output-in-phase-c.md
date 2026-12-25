@@ -89,6 +89,9 @@ call swaps them back in, prints as today, and swaps them out.
   waited for messages. Functions that print nothing and reach one loose
   field of `Game` (424) or two parts (521) are still phase C's, as NH-184
   and NH-185.
+  Second note of 2026-12-24: those two counts came from a list made with a
+  stale index. The right ones were 269 and 455; "Phase C as done" in the
+  stage 2 plan has what moved.
 - Phase D (the tty port and the program as crates) does not need
   messages freed: `interface/terminal` does not name `Game` today. It
   needs the window port's trait and types on the engine's public surface.

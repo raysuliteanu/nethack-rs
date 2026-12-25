@@ -411,6 +411,97 @@ anything already reaches a second group. Calls through `dyn WindowPort`,
 function pointers and Lua are not followed, so each candidate is to be
 read before it moves.
 
+## Phase C as done
+
+Phase C ran on 2026-12-24, after release 0.3.0, in about 80 commits (NH-171 to
+NH-179, NH-184, NH-185, NH-188). ADR 0021 decided its first step: message
+output keeps taking the game. A spike showed why (NH-174):
+`print_message()` recalculates vision and flushes the screen before each
+message, so it reads every part of the game, and queueing messages to
+print later moved a status update ahead of its message. Steps 2 and 3 went
+ahead for the functions that print nothing.
+
+### What moved
+
+| Step | Task | Functions |
+| --- | --- | ---: |
+| `oracle_offsets` gets its own type, `OracleOffsets` | NH-177 | |
+| reach one group struct: methods of it | NH-176 | 233 |
+| reach one loose field: methods of its type | NH-184 | 296 |
+| reach only the RNG: take `rng: &mut GameRng` | NH-173 | 86 |
+| reach two parts: methods of one, taking the other | NH-185 | 414 |
+| names that repeated the type (`hero.hero_at()`) | NH-188 | 46 renamed |
+
+A function that reaches two parts is a method of the part it writes;
+where it writes neither or both, of the first of objects, monsters, level,
+hero, hero extras; and where that reads badly, of the part the function is
+about (`hero_extras.carrying(&objects, …)`). The commit bodies say which
+rule chose.
+
+### Measured
+
+Same method as before, on the last commit (scripts and results in
+`tmp/dependency-graph-phase-c-end/`, not in version control).
+
+| | Start of C | End of C |
+| --- | ---: | ---: |
+| functions that take the whole game | 4,726 | 3,687 |
+| of those, reaching neither `print_message()` nor the RNG | 1,570 | 657 |
+| `impl Game` functions | 4,639 | 3,623 |
+| functions reaching `print_message()`, with callees | 2,858 | 2,858 |
+| functions in the call-graph cycle | 2,125 | 2,125 |
+| largest module cycle, all edges | 190 of 199 | 190 of 199 |
+| largest module cycle, edges of three symbols or more | 153 | 153 |
+| references from `nethack-data` to the game | 0 | 0 |
+
+A fifth of the functions no longer take the game: 1,039 of 4,726. The
+cycles did not move, as ADR 0021 expected: the functions in the cycle are
+the ones that print, and they still take the game.
+
+### What still takes the game, and why
+
+The 3,687, by the number of parts each reaches with its callees:
+
+| Parts | Functions | Why they stay |
+| ---: | ---: | --- |
+| 4 or more | 3,375 | The game's orchestration. 2,822 of the 3,687 reach `print_message()` with their callees, and ADR 0021 leaves them; most of the others create, destroy or name objects and monsters. |
+| 3 | 190 | Phase C stopped at two parts: a method of one part with two more as parameters was judged to read no better than `&mut Game`. |
+| 2 | 50 | 19 use the window port (below). The others are filters handed to `get_object()`, functions that take or pass a function taking the game, Lua glue, callers of a function that stays (`underwater()`, `end_program()`, `fail_early()`), and the ten corridor-digging functions (level and RNG) that go through `CorridorHooks`. |
+| 1 | 40 | 12 use only the window port. The others are `get_object()` filters, accessors that return the field of the same name (`object()`, `monster()`), hooks called through function pointers, and Lua glue. |
+| 0 | 32 | Functions in `impl Game` that use no state, thin wrappers whose callee the measurement does not follow, and hooks with a fixed signature. The stateless ones can become free functions (NH-189). |
+
+- **The window port.** `Game::window` is a `Box<dyn WindowPort>`, and
+  calls through it are not followed by the measurement. A function that
+  only draws could take the port alone, but the port's methods call back
+  into the game in the tty implementation; phase D, which moves the tty
+  port into its own crate, is the place to settle that.
+- **Filters and hooks.** `get_object()` takes `fn(&Game, …)`; so do the
+  occupation, timer and corridor hooks (`CorridorHooks`). Their signature
+  is one decision for all of them, not a move.
+- **Lua glue.** The functions that Lua calls get the game from a raw
+  pointer. They stay as they are until the scripting boundary is looked at
+  as a whole.
+- **Display state.** Making `print_message()` independent of the game
+  means the display reading a model that the game updates, which cannot
+  be proven equal to C by today's comparisons. That is NH-181, after
+  stage 2.
+
+Found on the way and left for their own tasks: predicates that exist
+twice under two names (NH-183), and a save-sweep comparison that misses
+an address followed by a name in the wizard-mode timer list (in
+`scripts/replay-sessions.py`).
+
+### Verified
+
+On the last code commit of phase C (the NH-188 renames): `just verify` on
+macOS, on Linux arm64 (`just linux verify`) and on native x86-64 Linux
+(`just linux-remote verify`), each with exit status 0; `just
+port-coverage` unchanged at 4,881 of 5,453. On macOS it was also run on
+the last commit of each task (NH-176, NH-184 twice, NH-173, NH-185 twice),
+in a copy of the workspace, and `just check` on every commit. The nightly
+soak and the fuzzers named under "Risks" have not run on these commits
+yet: they run from `main` once it is pushed.
+
 ## Carried over from stage 1
 
 Small items stage 1 left, each with its reason in the stage 1 plan:
