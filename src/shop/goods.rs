@@ -1564,7 +1564,7 @@ impl Game {
             let amount = self.objects.pricing_units(&self.catalog, absorbed) * unit_price;
             if self.is_saleable(shopkeeper, absorbed) {
                 let kind = self.objects.get(absorbed).kind;
-                let name = self.object_type_name(kind);
+                let name = self.catalog.object_type_name(&self.hero_extras, kind);
                 self.credit_donated_glob(shopkeeper, &name, amount);
             }
         } else if let Some(index) = kept_index {
@@ -1576,7 +1576,7 @@ impl Game {
             let amount = self.monsters.shop_of(shopkeeper).bill[index].price;
             self.bill_dummy_object(absorbed);
             let kind = self.objects.get(absorbed).kind;
-            let name = self.object_type_name(kind);
+            let name = self.catalog.object_type_name(&self.hero_extras, kind);
             let zorkmids = self.hero.currency(&mut self.rng, amount);
             let (how, end) = if self.monsters.is_angry(shopkeeper) {
                 ("had the audacity to mix", " stinking batch!")

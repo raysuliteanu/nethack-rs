@@ -123,41 +123,6 @@ impl Game {
         );
     }
 
-    /// Whether discovered object type `kind` is worth listing.
-    /// C: o_init.c:interesting_to_discover()
-    fn is_worth_listing(&self, kind: ObjectTypeId) -> bool {
-        let types = &self.catalog.object_types;
-        let i = kind.index();
-        // Pre-discovered objects are now printed with a '*'.
-        self.hero_extras.has_samurai_name(kind)
-            || types.called_names[i].is_some()
-            || ((types.types[i].name_known || types.encountered[i])
-                && types.description(i).is_some())
-    }
-
-    /// What object type `kind` is called in the list of discoveries, with
-    /// the prices that the hero was quoted. A Samurai is told its ordinary name
-    /// too.
-    /// C: o_init.c:disco_append_typename()
-    fn discovery_name(&self, kind: ObjectTypeId) -> String {
-        let mut name = self.object_type_name(kind);
-        if self.hero_extras.has_samurai_name(kind) {
-            name = self.catalog.add_ordinary_name(kind, name);
-        }
-        name.push_str(&self.catalog.price_quote(kind));
-        name
-    }
-
-    /// The types of `class` that the hero knows of, in order of discovery.
-    fn discovered_types(&self, class: i8) -> Vec<ObjectTypeId> {
-        let types = &self.catalog.object_types;
-        (types.bases[class as usize] as usize..types.types.len())
-            .take_while(|&i| types.types[i].class == class)
-            .map(|i| types.discoveries[i])
-            .filter(|&kind| kind != ObjectTypeId(0) && self.is_worth_listing(kind))
-            .collect()
-    }
-
     /// Lists the discovered artifacts in `window`: how many there are.
     /// C: artifact.c:disp_artifact_discoveries()
     fn list_discovered_artifacts(&mut self, window: WindowId) -> usize {
@@ -179,7 +144,9 @@ impl Game {
                 "unaligned" => "non-aligned",
                 alignment => alignment,
             };
-            let kind = self.simple_type_name(a.object_type);
+            let kind = self
+                .catalog
+                .simple_type_name(&self.hero_extras, a.object_type);
             self.put_discovery(window, &format!("  {name} [{alignment} {kind}]"));
         }
         found.len()
@@ -225,7 +192,7 @@ impl Game {
         } else {
             String::new()
         };
-        let name = self.discovery_name(kind);
+        let name = self.catalog.discovery_name(&self.hero_extras, kind);
         (format!("{key}{name}"), format!("{mark}{name}"))
     }
 
@@ -270,7 +237,7 @@ impl Game {
         let special = count != 0;
         let mut sorted = Vec::new();
         for class in self.flags.classes_to_discover() {
-            let found = self.discovered_types(class);
+            let found = self.catalog.discovered_types(&self.hero_extras, class);
             count += found.len();
             if !found.is_empty() && !across_classes {
                 // Output previous class.
@@ -316,7 +283,11 @@ impl Game {
             choices.push((Choice::Artifacts, 0, "artifacts".to_owned()));
         }
         for class in self.flags.classes_to_discover() {
-            if !self.discovered_types(class).is_empty() {
+            if !self
+                .catalog
+                .discovered_types(&self.hero_extras, class)
+                .is_empty()
+            {
                 let symbol = nethack_data::tables::DEF_OC_SYMS[class as usize].symbol as u8;
                 let name = self.class_heading_text(class, false, false);
                 choices.push((Choice::Class(class), symbol, name.to_lowercase()));
@@ -434,7 +405,7 @@ impl Game {
                 };
                 self.put_discovery(window, &format!("Discovered {name} in {how}"));
                 let mut sorted = Vec::new();
-                let kinds = self.discovered_types(class);
+                let kinds = self.catalog.discovered_types(&self.hero_extras, class);
                 if kinds.is_empty() {
                     missing = Some(name.to_lowercase());
                 }
@@ -494,7 +465,7 @@ impl Game {
         let order = self.flags.inventory_order;
         for class in order.into_iter().take_while(|&c| c != 0) {
             let mut headed = false;
-            for kind in self.discovered_types(class) {
+            for kind in self.catalog.discovered_types(&self.hero_extras, class) {
                 any = true;
                 if !self.catalog.object_type_is_callable(kind) {
                     continue;
@@ -505,7 +476,7 @@ impl Game {
                     lines.push(STRANGE_OBJECT);
                     headed = true;
                 }
-                let name = self.discovery_name(kind);
+                let name = self.catalog.discovery_name(&self.hero_extras, kind);
                 self.add_discovery_choice(window, 0, 0, &name, MENU_ITEMFLAGS_NONE);
                 lines.push(kind);
             }
@@ -535,6 +506,43 @@ impl Game {
             }
         }
         self.destroy_window(window);
+    }
+}
+
+impl Catalog {
+    /// Whether discovered object type `kind` is worth listing.
+    /// C: o_init.c:interesting_to_discover()
+    fn is_worth_listing(&self, hero_extras: &HeroExtras, kind: ObjectTypeId) -> bool {
+        let types = &self.object_types;
+        let i = kind.index();
+        // Pre-discovered objects are now printed with a '*'.
+        hero_extras.has_samurai_name(kind)
+            || types.called_names[i].is_some()
+            || ((types.types[i].name_known || types.encountered[i])
+                && types.description(i).is_some())
+    }
+
+    /// What object type `kind` is called in the list of discoveries, with
+    /// the prices that the hero was quoted. A Samurai is told its ordinary name
+    /// too.
+    /// C: o_init.c:disco_append_typename()
+    fn discovery_name(&self, hero_extras: &HeroExtras, kind: ObjectTypeId) -> String {
+        let mut name = self.object_type_name(hero_extras, kind);
+        if hero_extras.has_samurai_name(kind) {
+            name = self.add_ordinary_name(kind, name);
+        }
+        name.push_str(&self.price_quote(kind));
+        name
+    }
+
+    /// The types of `class` that the hero knows of, in order of discovery.
+    fn discovered_types(&self, hero_extras: &HeroExtras, class: i8) -> Vec<ObjectTypeId> {
+        let types = &self.object_types;
+        (types.bases[class as usize] as usize..types.types.len())
+            .take_while(|&i| types.types[i].class == class)
+            .map(|i| types.discoveries[i])
+            .filter(|&kind| kind != ObjectTypeId(0) && self.is_worth_listing(hero_extras, kind))
+            .collect()
     }
 }
 

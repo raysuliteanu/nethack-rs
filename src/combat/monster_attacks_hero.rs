@@ -352,7 +352,9 @@ impl Game {
         let form = an(self.hero_form_name());
         if seen {
             let who = self.monster_exact_name(monster);
-            let what = self.posing_object_name(pose, self.hero.appearance);
+            let what =
+                self.catalog
+                    .posing_object_name(&self.hero_extras, pose, self.hero.appearance);
             let name = self.hero_extras.player_name.clone();
             self.print_message(&format!(
                 "Wait, {who}!  That {what} is really {form} named {name}!"

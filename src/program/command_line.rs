@@ -323,7 +323,7 @@ impl Game {
             let name = if kind == nethack_data::tables::ids::SLIME_MOLD {
                 "slime mold".to_owned()
             } else {
-                self.simple_type_name(kind)
+                self.catalog.simple_type_name(&self.hero_extras, kind)
             };
             let named = if unique {
                 self.the(&name)

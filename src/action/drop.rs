@@ -1093,7 +1093,7 @@ impl Game {
             } else {
                 ""
             };
-            let what = self.object_type_name(kind);
+            let what = self.catalog.object_type_name(&self.hero_extras, kind);
             let what = crate::object::names::grammar::make_plural(what.as_bytes());
             let what = String::from_utf8_lossy(&what).into_owned();
             let place = if in_pack { " inside your pack" } else { "" };

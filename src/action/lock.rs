@@ -588,7 +588,7 @@ impl Game {
             }
             if kind == CREDIT_CARD && !locked {
                 // Credit cards are only good for unlocking.
-                let name = an(&self.simple_type_name(kind));
+                let name = an(&self.catalog.simple_type_name(&self.hero_extras, kind));
                 self.you_cant(&format!("do that with {name}."));
                 return Err(true);
             }

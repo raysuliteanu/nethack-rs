@@ -24,6 +24,7 @@
 //!
 //! C: u_init.c
 
+use crate::game::Catalog;
 use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT, ObjectStore};
 use nethack_data::rng::GameRng;
@@ -1097,17 +1098,6 @@ impl Game {
         }
     }
 
-    /// Whether the role cannot learn the school of spellbook `object_type`.
-    /// C: u_init.c:restricted_spell_discipline()
-    fn restricted_spell_discipline(&self, object_type: ObjectTypeId) -> bool {
-        let this_skill = self.catalog.spell_skill_type(object_type);
-        !self
-            .hero_extras
-            .skills_for_role()
-            .iter()
-            .any(|&(skill, _)| skill == this_skill)
-    }
-
     /// A random type of object of class `class` that is neither too
     /// powerful nor useless for a new hero.
     /// C: u_init.c:ini_inv_mkobj_filter()
@@ -1136,7 +1126,9 @@ impl Game {
             || (self.catalog.object_types.types[object_type.index()].class == SPBOOK_CLASS
                 && (i32::from(self.catalog.object_types.types[object_type.index()].spell_level())
                     > if got_level1_spellbook { 3 } else { 1 }
-                    || self.restricted_spell_discipline(object_type)))
+                    || self
+                        .hero_extras
+                        .restricted_spell_discipline(&self.catalog, object_type)))
             || object_type == SPE_NOVEL
         {
             tries += 1;
@@ -1737,6 +1729,18 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+impl HeroExtras {
+    /// Whether the role cannot learn the school of spellbook `object_type`.
+    /// C: u_init.c:restricted_spell_discipline()
+    fn restricted_spell_discipline(&self, catalog: &Catalog, object_type: ObjectTypeId) -> bool {
+        let this_skill = catalog.spell_skill_type(object_type);
+        !self
+            .skills_for_role()
+            .iter()
+            .any(|&(skill, _)| skill == this_skill)
+    }
 }
 
 impl ObjectStore {

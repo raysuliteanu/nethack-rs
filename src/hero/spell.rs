@@ -1347,7 +1347,9 @@ impl Game {
             match pick {
                 SpellPick::Sort => {
                     if let Some(choice) = self.spell_sort_menu(sort_mode) {
-                        sort_mode = self.sort_spells(choice, &mut order);
+                        sort_mode = self
+                            .hero_extras
+                            .sort_spells(&self.catalog, choice, &mut order);
                     }
                 }
                 SpellPick::Spell(i) => {
@@ -1396,53 +1398,6 @@ impl Game {
             [first, second, ..] if first == sort_mode => Some(second),
             [first, ..] => Some(first),
         }
-    }
-
-    /// Sorts the order spells are listed in, or the spells themselves:
-    /// the sort mode after that.
-    /// C: spell.c:sortspells()
-    /// C: spell.c:spell_cmp()
-    fn sort_spells(&mut self, sort_mode: usize, order: &mut [usize]) -> usize {
-        let n = self.hero_extras.spell_count();
-        if sort_mode == SORTBY_CURRENT || n < 2 {
-            return sort_mode;
-        }
-        if sort_mode == SORTRETAINORDER {
-            // C leaves the mode alone if nothing was sorted yet.
-            if order.iter().enumerate().all(|(i, &o)| i == o) {
-                return SORTRETAINORDER;
-            }
-            let book: Vec<KnownSpell> = order
-                .iter()
-                .map(|&i| self.hero_extras.spellbook[i])
-                .collect();
-            for (i, spell) in book.into_iter().enumerate() {
-                self.hero_extras.spellbook[i] = spell;
-                order[i] = i;
-            }
-            return SORTBY_LETTER;
-        }
-        let key = |i: usize| {
-            let object_type = self.hero_extras.spellbook[i].id;
-            let object_class = &self.catalog.object_types.types[object_type.index()];
-            let (level, skill) = (
-                i32::from(object_class.spell_level()),
-                i32::from(object_class.subtype),
-            );
-            let name = self.catalog.spell_name(object_type).to_ascii_lowercase();
-            match sort_mode {
-                SORTBY_LETTER => (i as i32, 0, String::new()),
-                SORTBY_ALPHA => (0, 0, name),
-                SORTBY_LVL_LO => (level, 0, name),
-                SORTBY_LVL_HI => (-level, 0, name),
-                SORTBY_SKL_AL => (skill, 0, name),
-                SORTBY_SKL_LO => (skill, level, name),
-                SORTBY_SKL_HI => (skill, -level, name),
-                _ => unreachable!("a sort mode"),
-            }
-        };
-        order[..n].sort_by_key(|&i| key(i));
-        sort_mode
     }
 
     /// Writes the hero's spells to the dumplog.
@@ -1655,6 +1610,52 @@ impl Game {
         };
         let percent = accuracy * ((percent - 1) / accuracy + 1);
         format!("{}%-{percent}%", percent - accuracy + 1)
+    }
+}
+
+impl HeroExtras {
+    /// Sorts the order spells are listed in, or the spells themselves:
+    /// the sort mode after that.
+    /// C: spell.c:sortspells()
+    /// C: spell.c:spell_cmp()
+    fn sort_spells(&mut self, catalog: &Catalog, sort_mode: usize, order: &mut [usize]) -> usize {
+        let n = self.spell_count();
+        if sort_mode == SORTBY_CURRENT || n < 2 {
+            return sort_mode;
+        }
+        if sort_mode == SORTRETAINORDER {
+            // C leaves the mode alone if nothing was sorted yet.
+            if order.iter().enumerate().all(|(i, &o)| i == o) {
+                return SORTRETAINORDER;
+            }
+            let book: Vec<KnownSpell> = order.iter().map(|&i| self.spellbook[i]).collect();
+            for (i, spell) in book.into_iter().enumerate() {
+                self.spellbook[i] = spell;
+                order[i] = i;
+            }
+            return SORTBY_LETTER;
+        }
+        let key = |i: usize| {
+            let object_type = self.spellbook[i].id;
+            let object_class = &catalog.object_types.types[object_type.index()];
+            let (level, skill) = (
+                i32::from(object_class.spell_level()),
+                i32::from(object_class.subtype),
+            );
+            let name = catalog.spell_name(object_type).to_ascii_lowercase();
+            match sort_mode {
+                SORTBY_LETTER => (i as i32, 0, String::new()),
+                SORTBY_ALPHA => (0, 0, name),
+                SORTBY_LVL_LO => (level, 0, name),
+                SORTBY_LVL_HI => (-level, 0, name),
+                SORTBY_SKL_AL => (skill, 0, name),
+                SORTBY_SKL_LO => (skill, level, name),
+                SORTBY_SKL_HI => (skill, -level, name),
+                _ => unreachable!("a sort mode"),
+            }
+        };
+        order[..n].sort_by_key(|&i| key(i));
+        sort_mode
     }
 }
 

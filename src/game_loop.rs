@@ -239,7 +239,10 @@ impl Game {
         } else {
             NHCORE_RESTORE_OLD_GAME
         });
-        if !new_game && self.hero.hero_polymorphed() && self.hero_is_genocided() {
+        if !new_game
+            && self.hero.hero_polymorphed()
+            && self.hero_extras.hero_is_genocided(&self.catalog)
+        {
             // Death via self-genocide is pending.
             let dead = self.dead_inside();
             self.print_message(&format!("You're back, but you still feel {dead} inside."));

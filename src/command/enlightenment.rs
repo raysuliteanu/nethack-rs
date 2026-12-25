@@ -960,7 +960,7 @@ impl Game {
         let mut you_too = "You ".to_owned();
         if self.hero.hero_polymorphed() {
             let mut text = "transformed".to_owned();
-            if self.hero_is_genocided() {
+            if self.hero_extras.hero_is_genocided(&self.catalog) {
                 let feel = if over { "felt" } else { "feel" };
                 let inside = self.dead_inside();
                 text.push_str(&format!(" and {feel} {inside} inside"));
@@ -1317,7 +1317,9 @@ impl Game {
         match self.hero.appearance_type {
             APPEARANCE_NOTHING => {}
             APPEARANCE_OBJECT => {
-                let what = self.simple_type_name(ObjectTypeId(self.hero.appearance as i16));
+                let what = self
+                    .catalog
+                    .simple_type_name(&self.hero_extras, ObjectTypeId(self.hero.appearance as i16));
                 return format!("mimicking {}", an(&what));
             }
             APPEARANCE_FURNITURE => return "mimicking something".to_owned(),

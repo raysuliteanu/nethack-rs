@@ -556,7 +556,9 @@ impl Game {
                     self.set_mimic_appearance(monster);
                     self.update_location(x, y);
                 } else {
-                    let what = self.simple_type_name(ObjectTypeId(appearance as i16));
+                    let what = self
+                        .catalog
+                        .simple_type_name(&self.hero_extras, ObjectTypeId(appearance as i16));
                     let what = self.the_upper(&what);
                     let color = self.catalog.object_types.types[appearance as usize].color;
                     let color = crate::action::apply::OBJ_COLORS[color as usize];

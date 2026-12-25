@@ -21,6 +21,7 @@ use super::grammar::{
     an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
 };
 use crate::game::Catalog;
+use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::object::ObjectStore;
@@ -76,104 +77,6 @@ fn called_name(buf: &mut String, size: usize, prefix: &str, suffix: &str) {
 }
 
 impl Game {
-    /// The name of object type `object_type` the hero would see, with its
-    /// description, and what the player calls it.
-    /// C: objnam.c:obj_typename()
-    pub(crate) fn object_type_name(&self, object_type: ObjectTypeId) -> String {
-        self.type_name(
-            object_type,
-            self.catalog.object_types.called_names[object_type.index()].as_deref(),
-        )
-    }
-
-    /// [`Game::object_type_name`] with the player's name `un`.
-    fn type_name(&self, object_type: ObjectTypeId, un: Option<&str>) -> String {
-        let object_class = &self.catalog.object_types.types[object_type.index()];
-        let mut actual_name = object_class.name;
-        let mut description = self.catalog.object_types.description(object_type.index());
-        let mut name_known = object_class.name_known;
-        if self.hero_extras.role.species == PM_SAMURAI {
-            actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
-            if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
-                description = Some("koto");
-            }
-        }
-        let actual_name = actual_name.unwrap_or(
-            if object_type > ObjectTypeId(0) && object_type.index() < MAXOCLASSES as usize {
-                "generic"
-            } else {
-                "object?"
-            },
-        );
-        let mut buf = String::new();
-        let with_description = |mut buf: String| {
-            if let Some(un) = un {
-                let room = description.map_or(0, |description| description.len() + 3);
-                called_name(&mut buf, crate::interface::message::BUFSZ - room, "", un);
-            }
-            if let Some(description) = description {
-                buf.push_str(&format!(" ({description})"));
-            }
-            buf
-        };
-        match object_class.class {
-            COIN_CLASS => return actual_name.to_owned(),
-            POTION_CLASS => buf.push_str("potion"),
-            SCROLL_CLASS => buf.push_str("scroll"),
-            WAND_CLASS => buf.push_str("wand"),
-            SPBOOK_CLASS => {
-                if object_type != SPE_NOVEL {
-                    buf.push_str("spellbook");
-                } else {
-                    buf.push_str(if name_known { "novel" } else { "book" });
-                    name_known = false;
-                }
-            }
-            RING_CLASS => buf.push_str("ring"),
-            AMULET_CLASS => {
-                buf.push_str(if name_known { actual_name } else { "amulet" });
-                return with_description(buf);
-            }
-            _ => {
-                if object_class.class == ARMOR_CLASS {
-                    if object_class.subtype == ARM_GLOVES || object_class.subtype == ARM_BOOTS {
-                        buf.push_str("pair of ");
-                    } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
-                        buf.push_str("set of ");
-                    }
-                }
-                if name_known {
-                    buf.push_str(actual_name);
-                    if gem_stone(object_type, object_class.material) {
-                        buf.push_str(" stone");
-                    }
-                    return with_description(buf);
-                }
-                buf.push_str(description.unwrap_or(actual_name));
-                if object_class.class == GEM_CLASS {
-                    buf.push_str(if object_class.material == MINERAL {
-                        " stone"
-                    } else {
-                        " gem"
-                    });
-                }
-                if let Some(un) = un {
-                    called_name(&mut buf, crate::interface::message::BUFSZ, "", un);
-                }
-                return buf;
-            }
-        }
-        // Rings, scrolls, potions, wands and spellbooks.
-        if name_known {
-            if object_class.unique {
-                buf = actual_name.to_owned();
-            } else {
-                buf.push_str(&format!(" of {actual_name}"));
-            }
-        }
-        with_description(buf)
-    }
-
     /// Whether `object`'s name is a proper name: an artifact's, once it is
     /// identified.
     /// C: objnam.c:obj_is_pname()
@@ -1651,36 +1554,6 @@ impl Game {
         capitalized(self.full_object_name(object))
     }
 
-    /// The name of the type of `object_type` without the hero's name for it or
-    /// its description.
-    /// C: objnam.c:simple_typename()
-    pub(crate) fn simple_type_name(&self, object_type: ObjectTypeId) -> String {
-        let s = self.type_name(object_type, None);
-        match s.find(" (") {
-            Some(i) => s[..i].to_owned(),
-            None => s,
-        }
-    }
-
-    /// [`Game::simple_type_name`] as if the type were discovered, for
-    /// debugging feedback.
-    /// C: objnam.c:safe_typename()
-    #[expect(dead_code, reason = "ported from C, not called yet")]
-    fn safe_type_name(&mut self, object_type: ObjectTypeId) -> String {
-        if !(0..NUM_OBJECTS).contains(&object_type.0)
-            || self.catalog.object_types.types[object_type.index()]
-                .name
-                .is_none()
-        {
-            return format!("glorkum[{}]", object_type.0);
-        }
-        let save = self.catalog.object_types.types[object_type.index()].name_known;
-        self.catalog.object_types.types[object_type.index()].name_known = true;
-        let result = self.simple_type_name(object_type);
-        self.catalog.object_types.types[object_type.index()].name_known = save;
-        result
-    }
-
     /// What armor `armor` is called simply: "suit", "cloak", "helm" and
     /// so on.
     /// C: objnam.c:armor_simple_name()
@@ -1780,21 +1653,8 @@ impl Game {
     #[expect(dead_code, reason = "ported from C, not called yet")]
     fn mimic_object_name(&self, monster: crate::game::MonsterId) -> String {
         let m = self.monsters.get(monster);
-        self.posing_object_name(m.appearance_kind(), m.appearance)
-    }
-
-    /// What someone posing as object type `appearance` is called.
-    /// C: objnam.c:mimic_obj_name()
-    pub(crate) fn posing_object_name(&self, appearance_type: u8, appearance: u32) -> String {
-        if appearance_type == crate::monster::creation::APPEARANCE_OBJECT {
-            if appearance == GOLD_PIECE.0 as u32 {
-                return "gold".to_owned();
-            }
-            if appearance != STRANGE_OBJECT.0 as u32 {
-                return self.simple_type_name(ObjectTypeId(appearance as i16));
-            }
-        }
-        "whatcha-may-callit".to_owned()
+        self.catalog
+            .posing_object_name(&self.hero_extras, m.appearance_kind(), m.appearance)
     }
 
     /// Whether `word` starts with a capitalized monster name (real or
@@ -1870,6 +1730,167 @@ impl Game {
             }
         }
         self.catalog.capitalized_monsters = Some(names);
+    }
+}
+
+impl Catalog {
+    /// The name of object type `object_type` the hero would see, with its
+    /// description, and what the player calls it.
+    /// C: objnam.c:obj_typename()
+    pub(crate) fn object_type_name(
+        &self,
+        hero_extras: &HeroExtras,
+        object_type: ObjectTypeId,
+    ) -> String {
+        self.type_name(
+            hero_extras,
+            object_type,
+            self.object_types.called_names[object_type.index()].as_deref(),
+        )
+    }
+
+    /// [`Catalog::object_type_name`] with the player's name `un`.
+    fn type_name(
+        &self,
+        hero_extras: &HeroExtras,
+        object_type: ObjectTypeId,
+        un: Option<&str>,
+    ) -> String {
+        let object_class = &self.object_types.types[object_type.index()];
+        let mut actual_name = object_class.name;
+        let mut description = self.object_types.description(object_type.index());
+        let mut name_known = object_class.name_known;
+        if hero_extras.role.species == PM_SAMURAI {
+            actual_name = actual_name.map(|n| japanese_item_name(object_type, n));
+            if object_type == WOODEN_HARP || object_type == MAGIC_HARP {
+                description = Some("koto");
+            }
+        }
+        let actual_name = actual_name.unwrap_or(
+            if object_type > ObjectTypeId(0) && object_type.index() < MAXOCLASSES as usize {
+                "generic"
+            } else {
+                "object?"
+            },
+        );
+        let mut buf = String::new();
+        let with_description = |mut buf: String| {
+            if let Some(un) = un {
+                let room = description.map_or(0, |description| description.len() + 3);
+                called_name(&mut buf, crate::interface::message::BUFSZ - room, "", un);
+            }
+            if let Some(description) = description {
+                buf.push_str(&format!(" ({description})"));
+            }
+            buf
+        };
+        match object_class.class {
+            COIN_CLASS => return actual_name.to_owned(),
+            POTION_CLASS => buf.push_str("potion"),
+            SCROLL_CLASS => buf.push_str("scroll"),
+            WAND_CLASS => buf.push_str("wand"),
+            SPBOOK_CLASS => {
+                if object_type != SPE_NOVEL {
+                    buf.push_str("spellbook");
+                } else {
+                    buf.push_str(if name_known { "novel" } else { "book" });
+                    name_known = false;
+                }
+            }
+            RING_CLASS => buf.push_str("ring"),
+            AMULET_CLASS => {
+                buf.push_str(if name_known { actual_name } else { "amulet" });
+                return with_description(buf);
+            }
+            _ => {
+                if object_class.class == ARMOR_CLASS {
+                    if object_class.subtype == ARM_GLOVES || object_class.subtype == ARM_BOOTS {
+                        buf.push_str("pair of ");
+                    } else if (GRAY_DRAGON_SCALES..=YELLOW_DRAGON_SCALES).contains(&object_type) {
+                        buf.push_str("set of ");
+                    }
+                }
+                if name_known {
+                    buf.push_str(actual_name);
+                    if gem_stone(object_type, object_class.material) {
+                        buf.push_str(" stone");
+                    }
+                    return with_description(buf);
+                }
+                buf.push_str(description.unwrap_or(actual_name));
+                if object_class.class == GEM_CLASS {
+                    buf.push_str(if object_class.material == MINERAL {
+                        " stone"
+                    } else {
+                        " gem"
+                    });
+                }
+                if let Some(un) = un {
+                    called_name(&mut buf, crate::interface::message::BUFSZ, "", un);
+                }
+                return buf;
+            }
+        }
+        // Rings, scrolls, potions, wands and spellbooks.
+        if name_known {
+            if object_class.unique {
+                buf = actual_name.to_owned();
+            } else {
+                buf.push_str(&format!(" of {actual_name}"));
+            }
+        }
+        with_description(buf)
+    }
+
+    /// The name of the type of `object_type` without the hero's name for it or
+    /// its description.
+    /// C: objnam.c:simple_typename()
+    pub(crate) fn simple_type_name(
+        &self,
+        hero_extras: &HeroExtras,
+        object_type: ObjectTypeId,
+    ) -> String {
+        let s = self.type_name(hero_extras, object_type, None);
+        match s.find(" (") {
+            Some(i) => s[..i].to_owned(),
+            None => s,
+        }
+    }
+
+    /// [`Catalog::simple_type_name`] as if the type were discovered, for
+    /// debugging feedback.
+    /// C: objnam.c:safe_typename()
+    #[expect(dead_code, reason = "ported from C, not called yet")]
+    fn safe_type_name(&mut self, hero_extras: &HeroExtras, object_type: ObjectTypeId) -> String {
+        if !(0..NUM_OBJECTS).contains(&object_type.0)
+            || self.object_types.types[object_type.index()].name.is_none()
+        {
+            return format!("glorkum[{}]", object_type.0);
+        }
+        let save = self.object_types.types[object_type.index()].name_known;
+        self.object_types.types[object_type.index()].name_known = true;
+        let result = self.simple_type_name(hero_extras, object_type);
+        self.object_types.types[object_type.index()].name_known = save;
+        result
+    }
+
+    /// What someone posing as object type `appearance` is called.
+    /// C: objnam.c:mimic_obj_name()
+    pub(crate) fn posing_object_name(
+        &self,
+        hero_extras: &HeroExtras,
+        appearance_type: u8,
+        appearance: u32,
+    ) -> String {
+        if appearance_type == crate::monster::creation::APPEARANCE_OBJECT {
+            if appearance == GOLD_PIECE.0 as u32 {
+                return "gold".to_owned();
+            }
+            if appearance != STRANGE_OBJECT.0 as u32 {
+                return self.simple_type_name(hero_extras, ObjectTypeId(appearance as i16));
+            }
+        }
+        "whatcha-may-callit".to_owned()
     }
 }
 

@@ -490,7 +490,7 @@ impl Game {
                             self.objects.remove(shown);
                             what
                         }
-                        None => self.simple_type_name(kind),
+                        None => self.catalog.simple_type_name(&self.hero_extras, kind),
                     }
                 }
                 APPEARANCE_MONSTER => {

@@ -34,6 +34,7 @@ use crate::combat::monster_attacks_monster::{
 use crate::display::light::{LS_MONSTER, LightId};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
 use crate::end_of_game::{Death, Killer};
+use crate::game::HeroExtras;
 use crate::game::{Catalog, Context, Game, Hero, MonsterId, ObjectId};
 use crate::monster::body_parts::NECK;
 use crate::monster::death::XKILL_NOMSG;
@@ -192,7 +193,7 @@ impl Game {
         self.update_location(x, y);
         self.urgent_message(message);
         // Whether player foolishly genocided self while polymorphed.
-        if self.hero_is_genocided() {
+        if self.hero_extras.hero_is_genocided(&self.catalog) {
             let killer = self.context.delayed_killer_of(POLYMORPH);
             self.context.free_killer(POLYMORPH);
             let name = killer
@@ -252,14 +253,6 @@ impl Game {
         } else {
             "condemned" // Undead plus manes.
         }
-    }
-
-    /// Whether the hero's role or race has been genocided.
-    /// C: polyself.c:ugenocided()
-    pub(crate) fn hero_is_genocided(&self) -> bool {
-        [self.hero_extras.role.species, self.hero_extras.race.species]
-            .iter()
-            .any(|&s| self.catalog.genocided(s))
     }
 
     /// The hero becomes a new person, perhaps of another level and sex.
@@ -2101,6 +2094,16 @@ impl Game {
         self.context.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
+    }
+}
+
+impl HeroExtras {
+    /// Whether the hero's role or race has been genocided.
+    /// C: polyself.c:ugenocided()
+    pub(crate) fn hero_is_genocided(&self, catalog: &Catalog) -> bool {
+        [self.role.species, self.race.species]
+            .iter()
+            .any(|&s| catalog.genocided(s))
     }
 }
 
