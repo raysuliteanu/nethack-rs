@@ -1540,7 +1540,9 @@ impl Game {
             return;
         }
         let before = self.hero.can_advance(&self.options, skill);
-        self.hero.weapon_skills[skill.index()].advance += degree as u16;
+        // C's practice is an unsigned short, which wraps.
+        let advance = &mut self.hero.weapon_skills[skill.index()].advance;
+        *advance = advance.wrapping_add(degree as u16);
         if !before && self.hero.can_advance(&self.options, skill) {
             self.give_may_advance_message(skill);
         }

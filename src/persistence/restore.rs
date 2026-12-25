@@ -3489,6 +3489,21 @@ mod tests {
         }
     }
 
+    /// Practice in a skill wraps past the most an unsigned short holds, as
+    /// in C.
+    #[test]
+    fn skill_practice_wraps() {
+        use nethack_data::tables::ids::P_LONG_SWORD;
+        let save = damaged_save(|g| {
+            g.hero.weapon_skills[P_LONG_SWORD.index()].advance = u16::MAX;
+        });
+        let practise = |g: &mut Game| {
+            g.use_skill(P_LONG_SWORD, 2);
+            assert_eq!(g.hero.weapon_skills[P_LONG_SWORD.index()].advance, 1);
+        };
+        assert_eq!(panic_from(&save, practise), None);
+    }
+
     /// The hero is past the highest experience level, or below the first.
     #[test]
     fn impossible_experience_levels_are_refused() {
