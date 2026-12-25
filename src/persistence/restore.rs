@@ -1094,6 +1094,12 @@ impl Game {
         context.seer_turn = context.seer_turn.wrapping_add(self.clock.moves);
         context.digging.last_dig_time =
             context.digging.last_dig_time.wrapping_add(self.clock.moves);
+        // C indexes its map with the place being dug, which a game sets only
+        // to places of the map (zeros before any digging).
+        let dug = context.digging.position;
+        if !(0..COLNO as i16).contains(&dug.x) || !(0..ROWNO as i16).contains(&dug.y) {
+            return Err(SaveError::Invalid("place being dug"));
+        }
         let new_flags = self.flags.clone();
         self.flags = reader.structure(self.flags.clone())?;
         // C indexes its names of menu styles with this.
@@ -2936,6 +2942,19 @@ mod tests {
             g.topology.named_levels.remove("bigrm");
         });
         assert_eq!(panic_from(&save, fall_in_quest), None);
+    }
+
+    #[test]
+    fn digging_off_the_map_is_refused() {
+        use nethack_data::support::coord::Coord;
+        for at in [
+            Coord { x: -1, y: 5 },
+            Coord { x: 80, y: 5 },
+            Coord { x: 3, y: -1 },
+        ] {
+            let save = damaged_save(|g| g.context.action.digging.position = at);
+            assert_refused(&save, |_| {});
+        }
     }
 
     #[test]
