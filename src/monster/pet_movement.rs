@@ -249,7 +249,7 @@ impl Game {
         let memory = self
             .monsters
             .tame_pet_memory_mut(monster)
-            .expect("a pet eats");
+            .expect("only a pet with its memory eats: callers see to it");
         memory.hungry_time = memory.hungry_time.max(moves);
         let mut nutrition = self.pet_nutrition(monster, object);
         if devour {
@@ -264,7 +264,7 @@ impl Game {
         let memory = self
             .monsters
             .tame_pet_memory_mut(monster)
-            .expect("a pet eats");
+            .expect("only a pet with its memory eats: callers see to it");
         memory.hungry_time += i64::from(nutrition);
         let penalty = std::mem::take(&mut memory.max_hit_points_penalty);
         let m = self.monsters.get_mut(monster);
@@ -364,7 +364,7 @@ impl Game {
                 let memory = self
                     .monsters
                     .tame_pet_memory_mut(monster)
-                    .expect("a pet eats");
+                    .expect("only a pet with its memory eats: callers see to it");
                 let since = i64::from(memory.drop_distance) + moves - memory.drop_time;
                 memory.training += (200 / since) as i32;
                 if memory.training <= 0 {
@@ -372,7 +372,7 @@ impl Game {
                     let memory = self
                         .monsters
                         .tame_pet_memory_mut(monster)
-                        .expect("a pet eats");
+                        .expect("only a pet with its memory eats: callers see to it");
                     memory.training = 1;
                 }
             }
@@ -429,7 +429,7 @@ impl Game {
             // But not too high; it might polymorph.
             self.monsters
                 .tame_pet_memory_mut(monster)
-                .expect("checked above")
+                .expect("the start returned unless the pet has its memory")
                 .hungry_time = moves + PET_WEAK;
         } else if memory.max_hit_points_penalty == 0 {
             // Starving pets are limited in healing.
@@ -442,7 +442,7 @@ impl Game {
             let (x, y, dead) = (m.position.x, m.position.y, m.is_dead());
             self.monsters
                 .tame_pet_memory_mut(monster)
-                .expect("checked above")
+                .expect("the start returned unless the pet has its memory")
                 .max_hit_points_penalty = penalty;
             if dead {
                 self.pet_starves(monster);
@@ -477,7 +477,10 @@ impl Game {
             return None;
         }
         let (x, y, invisible) = (m.position.x, m.position.y, m.invisible);
-        let memory = *self.monsters.tame_pet_memory(monster).expect("a pet");
+        let memory = *self
+            .monsters
+            .tame_pet_memory(monster)
+            .expect("move_pet() calls this only for a pet with its memory");
         // If we are carrying something then we drop it (perhaps near you).
         // Note: if apport == 1 then our behavior is independent of udist.
         // Use udist+1 so steed won't cause divide by zero.
@@ -487,7 +490,10 @@ impl Game {
             {
                 self.monster_drops_all(monster, invisible, true);
                 let moves = self.clock.moves;
-                let memory = self.monsters.tame_pet_memory_mut(monster).expect("a pet");
+                let memory = self
+                    .monsters
+                    .tame_pet_memory_mut(monster)
+                    .expect("move_pet() calls this only for a pet with its memory");
                 if memory.training > 1 {
                     memory.training -= 1;
                 }
@@ -1133,7 +1139,10 @@ impl Game {
                 Some(false) => return self.finish_pet_move(monster, None, None),
                 None => {}
             }
-            let memory = self.monsters.tame_pet_memory(monster).expect("a pet");
+            let memory = self
+                .monsters
+                .tame_pet_memory(monster)
+                .expect("has_memory says the pet has its memory");
             whistled = self.clock.moves - memory.whistle_time < 5;
         }
         let Some((goal, approach)) = self.choose_pet_goal(monster, after, hero_distance, whistled)
@@ -1253,7 +1262,7 @@ impl Game {
                         let hungry_time = self
                             .monsters
                             .tame_pet_memory(monster)
-                            .expect("a pet")
+                            .expect("has_memory says the pet has its memory")
                             .hungry_time;
                         if food < MANFOOD && (food < ACCFOOD || hungry_time <= self.clock.moves) {
                             // Note: our dog likes the food so much that he
@@ -1461,7 +1470,7 @@ impl Game {
         let direction = COMPASS
             .iter()
             .position(|&d| d == (dx, dy))
-            .expect("a leashed pet is not where the hero is");
+            .expect("the caller drags only a pet more than two squares from the hero");
         // Right beside the hero on the pet's side, or else where it is.
         let mut candidates = vec![(hero.x + dx, hero.y + dy)];
         // Upstream bug UB-030 (docs/upstream-bugs.md): bug-compatible with C,

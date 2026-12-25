@@ -537,7 +537,9 @@ impl Program {
         }
         let gender = rng.below_on_display_rng(2) as usize;
         let names = &catalog.monster_types[name as usize].names;
-        let name = names[gender].or(names[2]).expect("a name");
+        let name = names[gender]
+            .or(names[2])
+            .expect("every monster type has a neutral name");
         (name.to_owned(), None)
     }
 }

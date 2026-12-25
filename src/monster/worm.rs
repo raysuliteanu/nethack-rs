@@ -98,9 +98,11 @@ impl Game {
         let head = w.position;
         let segments = self.level.worms.segments[number]
             .as_mut()
-            .expect("a long worm has segments");
+            .expect("a monster with a worm number has its segments");
         // Place a segment at the old head.
-        let old_head = *segments.last().expect("the head's own segment");
+        let old_head = *segments
+            .last()
+            .expect("a worm's segments always keep the head's own");
         segments.push(head);
         self.level.monster_at[crate::dungeon::level::cell_index(old_head.x, old_head.y)] =
             Some(worm);
@@ -252,7 +254,7 @@ impl Game {
         // Find the segment that was attacked.
         let segments = self.level.worms.segments[number]
             .as_mut()
-            .expect("a long worm has segments");
+            .expect("a monster with a worm number has its segments");
         let Some(at) = segments.iter().position(|s| (s.x, s.y) == (x, y)) else {
             self.impossible(&format!("cutworm: no segment at ({x},{y})"));
             return;
@@ -316,7 +318,9 @@ impl Game {
         w.hit_points = w.hit_points.min(maximum);
         // Place the new monster at all the segment locations.
         let mut tail = tail;
-        let head = tail.pop().expect("the segment that was hit");
+        let head = tail
+            .pop()
+            .expect("the tail holds at least the segment that was hit");
         for segment in &tail {
             self.level.monster_at[crate::dungeon::level::cell_index(segment.x, segment.y)] =
                 Some(clone);
@@ -436,7 +440,7 @@ impl MonsterStore {
         }
         let segments = level.worms.segments[number]
             .as_ref()
-            .expect("a long worm has segments");
+            .expect("a monster with a worm number has its segments");
         segments
             .iter()
             .position(|s| *s == Coord { x, y })

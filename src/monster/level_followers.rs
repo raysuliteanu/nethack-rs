@@ -203,7 +203,9 @@ impl Game {
                     .monster_chain(self.off_level_lists.migrating_monsters)
                     .into_iter()
                     .find(|&p| self.monsters.get(p).next == Some(monster))
-                    .expect("it is in the list");
+                    .expect(
+                        "the monster is still in the list: only those placed before it left it",
+                    );
                 self.monsters.get_mut(previous).next = next;
             }
             self.monster_arrives(monster, false, failed);

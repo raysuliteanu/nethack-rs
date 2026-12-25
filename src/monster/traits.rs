@@ -644,7 +644,11 @@ impl Game {
             let t = &self.level.traps[trap];
             (t.position, i32::from(t.kind))
         };
-        let lit = self.level.cell(position).expect("a trap is on the map").lit;
+        let lit = self
+            .level
+            .cell(position)
+            .expect("a trap's spot is on the map")
+            .lit;
         let max_distance = if lit { 7 * 7 } else { 2 };
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);

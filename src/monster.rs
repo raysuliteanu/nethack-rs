@@ -53,6 +53,7 @@ pub(crate) mod worm;
 
 use std::collections::HashMap;
 
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{MonsterId, ObjectId};
 use nethack_data::support::coord::Coord;
@@ -525,27 +526,40 @@ impl MonsterStore {
     pub(crate) fn insert(&mut self, monster: Monster) -> MonsterId {
         let id = monster.id();
         let previous = self.monsters.insert(id, monster);
-        assert!(previous.is_none(), "monster id {} is already in use", id.0);
+        assert!(
+            previous.is_none(),
+            "monster id {} is already in use: ids are fresh, and restore refuses repeated ones",
+            id.0
+        );
         id
     }
 
     /// Removes and returns the monster `id`.
     pub(crate) fn remove(&mut self, id: MonsterId) -> Monster {
-        self.monsters
-            .remove(&id)
-            .unwrap_or_else(|| panic!("no monster {}", id.0))
+        self.monsters.remove(&id).unwrap_or_else(|| {
+            unreachable!(
+                "no monster {}: callers hold ids of live monsters only",
+                id.0
+            )
+        })
     }
 
     pub fn get(&self, id: MonsterId) -> &Monster {
-        self.monsters
-            .get(&id)
-            .unwrap_or_else(|| panic!("no monster {}", id.0))
+        self.monsters.get(&id).unwrap_or_else(|| {
+            unreachable!(
+                "no monster {}: callers hold ids of live monsters only",
+                id.0
+            )
+        })
     }
 
     pub(crate) fn get_mut(&mut self, id: MonsterId) -> &mut Monster {
-        self.monsters
-            .get_mut(&id)
-            .unwrap_or_else(|| panic!("no monster {}", id.0))
+        self.monsters.get_mut(&id).unwrap_or_else(|| {
+            unreachable!(
+                "no monster {}: callers hold ids of live monsters only",
+                id.0
+            )
+        })
     }
 
     pub(crate) fn contains(&self, id: MonsterId) -> bool {
@@ -674,7 +688,7 @@ impl crate::game::Game {
                 .monster_chain(self.level.monsters)
                 .into_iter()
                 .find(|&m| self.monsters.get(m).next == Some(id))
-                .expect("relmon: mon not in list");
+                .unwrap_or_else(|| game_panic("relmon: mon not in list."));
             self.monsters.get_mut(previous).next = next;
         }
         self.monsters.get_mut(id).next = None;

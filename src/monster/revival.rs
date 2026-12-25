@@ -21,6 +21,7 @@
 
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -364,7 +365,10 @@ impl Game {
                 self.update_location(x, y);
                 self.delete_object(corpse, None);
             }
-            OBJ_MINVENT => self.monster_uses_up(carrier.expect("carried"), corpse),
+            OBJ_MINVENT => self.monster_uses_up(
+                carrier.expect("an object in a monster's inventory knows its carrier"),
+                corpse,
+            ),
             OBJ_CONTAINED => {
                 self.extract_object(corpse);
                 self.delete_object(corpse, None);
@@ -373,7 +377,7 @@ impl Game {
                 self.extract_object(corpse);
                 self.delete_object(corpse, None);
             }
-            other => panic!("revive default case {other}"),
+            other => game_panic(format_args!("revive default case {other}")),
         }
         Some(monster)
     }
@@ -596,7 +600,7 @@ impl Game {
                 }
             }
             OBJ_CONTAINED => {
-                let container = container.expect("contained");
+                let container = container.expect("a contained object knows its container");
                 let who = if self.can_spot_monster(monster) {
                     self.a_monster_name_upper(monster)
                 } else {
@@ -635,7 +639,9 @@ impl Game {
                 }
                 self.fill_pit(x, y);
             }
-            other => panic!("revive_corpse: lost corpse @ {other}"),
+            other => unreachable!(
+                "revive_corpse: lost corpse @ {other}: revive() takes corpses only from these places"
+            ),
         }
         true
     }
@@ -809,7 +815,7 @@ impl Game {
             }
         }
         let Some(monster) = monster else { return };
-        let (x, y) = place.expect("hatched somewhere");
+        let (x, y) = place.expect("an egg hatches only where it has a place");
         let location = self.objects.get(egg).location;
         let knows = self.report_hatching(egg, monster, hatched > 1, yours, sees_spot);
         let mut redraw = location == OBJ_FLOOR && sees_spot;
@@ -900,7 +906,11 @@ impl Game {
             }
             OBJ_MINVENT if sees_spot => {
                 // Egg carrying monster might be invisible.
-                let carrier = self.objects.get(egg).carrier.expect("carried");
+                let carrier = self
+                    .objects
+                    .get(egg)
+                    .carrier
+                    .expect("an object in a monster's inventory knows its carrier");
                 let c = self.monsters.get(carrier);
                 let (corpse_x, corpse_y, worm) = (c.position.x, c.position.y, c.worm_number != 0);
                 let m = self.monsters.get(monster);
@@ -1095,7 +1105,10 @@ impl ObjectStore {
         let (mut outer, mut nesting) = (object, 0);
         while self.get(outer).location == OBJ_CONTAINED {
             nesting += 1;
-            outer = self.get(outer).container.expect("contained");
+            outer = self
+                .get(outer)
+                .container
+                .expect("a contained object knows its container");
         }
         (outer, nesting)
     }

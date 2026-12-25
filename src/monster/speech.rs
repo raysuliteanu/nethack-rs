@@ -558,7 +558,7 @@ impl Game {
                 self.aggravate();
                 "shrieks."
             }
-            _ => unreachable!("not an animal's voice: {sound:?}"),
+            _ => unreachable!("the caller sends only animal voices here, not {sound:?}"),
         })
     }
 

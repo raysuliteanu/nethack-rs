@@ -298,7 +298,9 @@ impl Game {
                 self.polymorph_trap_changes_monster(monster, trap);
                 TrapResult::Finished
             }
-            _ => panic!("trap {kind} going off under a monster cannot happen"),
+            _ => unreachable!(
+                "a trap that goes off under a monster is of one of these kinds, not {kind}"
+            ),
         }
     }
 
@@ -913,7 +915,7 @@ impl Game {
                 if self.topology.is_named(here, "castle") {
                     self.topology
                         .named_level("valley")
-                        .expect("the Valley exists")
+                        .expect("a game's dungeon names the Valley")
                 } else if self.topology.is_bottom_level(here) {
                     if in_sight && self.level.traps[trap].seen {
                         let name = self.monster_name_upper(monster);
@@ -1443,7 +1445,7 @@ impl Hero {
         let start = topology
             .dungeon(here)
             .depth_start
-            .expect("the hero's dungeon has a depth");
+            .expect("init_dungeons() and restore give every dungeon its depth");
         let in_quest = topology.in_quest(here);
         let minimum = if in_quest { start } else { 1 };
         let maximum = i32::from(topology.fall_limit(self, here)) + (start - 1);

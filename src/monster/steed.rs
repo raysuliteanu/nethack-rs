@@ -17,6 +17,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 use crate::end_of_game::Killer;
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
@@ -396,7 +397,7 @@ impl Game {
             let trap = self
                 .level
                 .trap_at(at)
-                .expect("a trapped monster is in a trap");
+                .expect("a trapped monster stands on a trap");
             let kind = self.level.traps[trap].kind;
             let (name, (he, what)) = self.in_call_order(
                 |g| g.monster_name(monster),
@@ -1149,7 +1150,9 @@ impl Game {
                 saddle
             }
         };
-        assert!(!self.monster_pick_up(monster, saddle), "merged saddle?");
+        if self.monster_pick_up(monster, saddle) {
+            game_panic("merged saddle?");
+        }
         let m_id = self.monster(monster).id;
         self.monster_mut(monster).worn_mask |= W_SADDLE;
         let o = self.objects.get_mut(saddle);

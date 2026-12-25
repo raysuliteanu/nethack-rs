@@ -240,7 +240,10 @@ impl Game {
         {
             let m = self.monsters.get(monster);
             if self.display.vision.could_see(m.position.x, m.position.y) {
-                let cell = self.level.cell_mut(door).expect("a door is on the map");
+                let cell = self
+                    .level
+                    .cell_mut(door)
+                    .expect("terrain_at() found a door there, so it is on the map");
                 if cell.door_flags & DOOR_WARNED != 0 {
                     self.monster_yells(monster, "Halt, thief!  You're under arrest!");
                     let deaf = self.hero.deaf();
@@ -2083,7 +2086,7 @@ impl Game {
             let other = self
                 .level
                 .monster_at_position(x, y)
-                .expect("a monster to displace");
+                .expect("move choices allow displacing only where a monster stands");
             let result = self.displace_monster(monster, other, false);
             return if result
                 .intersects(AttackOutcome::AGGRESSOR_DIED | AttackOutcome::DEFENDER_DIED)
@@ -2354,7 +2357,7 @@ impl Game {
         let cell = self
             .level
             .cell_mut(Coord { x, y })
-            .expect("iron bars are on the map");
+            .expect("callers pass the spot of iron bars on the map");
         cell.terrain = if cell.edge {
             Terrain::Door
         } else if special {
@@ -2755,7 +2758,9 @@ impl Level {
 
     /// Changes the door flags of (`x`, `y`).
     pub(crate) fn set_door_flags(&mut self, x: i16, y: i16, change: impl FnOnce(u8) -> u8) {
-        let cell = self.cell_mut(Coord { x, y }).expect("a door is on the map");
+        let cell = self
+            .cell_mut(Coord { x, y })
+            .expect("callers pass a spot on the map");
         cell.door_flags = change(cell.door_flags);
     }
 }

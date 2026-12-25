@@ -17,6 +17,7 @@ use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{D_NODOOR, Level, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_MSG, RLOC_NOMSG};
+use crate::end_of_game::game_panic;
 use crate::game::HeroExtras;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::RoomString;
@@ -659,7 +660,10 @@ impl Game {
             // A guard arriving at non-wall implies a door: the vault's wall
             // was dug into an empty doorway.
             let vault = self.monsters.guard_info(guard).vault_room;
-            let room = self.level.room_by_c_index(vault).expect("the vault exists");
+            let room = self
+                .level
+                .room_by_c_index(vault)
+                .expect("a guard's vault is a room of the level");
             let (left, right) = (x == room.low_x - 1, x == room.high_x + 1);
             let (top, bottom) = (y == room.low_y - 1, y == room.high_y + 1);
             terrain = match (left, right, top, bottom) {
@@ -674,7 +678,11 @@ impl Game {
             self.level.set_vault_terrain(door, terrain, 0);
             self.level.set_wall_state_at(x, y);
         }
-        let flags = self.level.cell(door).expect("on the map").door_flags;
+        let flags = self
+            .level
+            .cell(door)
+            .expect("the guard's door is beside the hero in the vault, on the map")
+            .door_flags;
         let info = self.monsters.guard_info_mut(guard);
         info.goal = goal;
         info.corridor_start = 0;
@@ -708,7 +716,10 @@ impl Game {
     /// C: vault.c:wallify_vault()
     fn restore_vault_walls(&mut self, guard: MonsterId) {
         let vault = self.monsters.guard_info(guard).vault_room;
-        let room = self.level.room_by_c_index(vault).expect("the vault exists");
+        let room = self
+            .level
+            .room_by_c_index(vault)
+            .expect("a guard's vault is a room of the level");
         let (low_x, high_x) = (room.low_x - 1, room.high_x + 1);
         let (low_y, high_y) = (room.low_y - 1, room.high_y + 1);
         let mut fixed = false;
@@ -1267,12 +1278,18 @@ impl Game {
         if self.display.vision.can_see_location(to.x, to.y) {
             self.update_location(to.x, to.y);
         }
-        let flags = self.level.cell(to).expect("on the map").door_flags;
+        let flags = self
+            .level
+            .cell(to)
+            .expect("the guard's next spot is beside it, on the map")
+            .door_flags;
         let m = self.monsters.get(guard);
         let at = m.position;
         let info = self.monsters.guard_info_mut(guard);
         if to != info.goal || at != info.goal {
-            assert!(info.corridor.len() < MAX_CORRIDOR, "fakecorr overflow");
+            if info.corridor.len() >= MAX_CORRIDOR {
+                game_panic("fakecorr overflow");
+            }
             info.corridor.push(CorridorSpot {
                 position: to,
                 terrain,
@@ -1442,7 +1459,9 @@ impl MonsterStore {
 impl Level {
     /// Changes what is at (`x`, `y`).
     fn set_vault_terrain(&mut self, at: Coord, terrain: Terrain, flags: u8) {
-        let cell = self.cell_mut(at).expect("on the map");
+        let cell = self
+            .cell_mut(at)
+            .expect("a spot the guard changes is on the map");
         cell.terrain = terrain;
         cell.door_flags = flags;
     }
@@ -1458,7 +1477,7 @@ impl Level {
                     continue;
                 }
                 let at = Coord { x: i, y: j };
-                let cell = self.cell_mut(at).expect("on the map");
+                let cell = self.cell_mut(at).expect("is_on_map() was checked first");
                 if cell.terrain == Terrain::Stone {
                     cell.lit = false;
                     self.set_was_lit(at, false);
@@ -1533,7 +1552,9 @@ impl Level {
 
     /// A spot in vault `room`, which is two squares wide and high.
     fn random_vault_spot(&self, rng: &mut GameRng, room: usize) -> Coord {
-        let room = self.room_by_c_index(room).expect("the vault exists");
+        let room = self
+            .room_by_c_index(room)
+            .expect("a guard's vault is a room of the level");
         let (low_x, low_y) = (room.low_x, room.low_y);
         let x = low_x + rng.below(2) as i16;
         let y = low_y + rng.below(2) as i16;

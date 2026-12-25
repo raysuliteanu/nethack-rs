@@ -341,7 +341,7 @@ impl Game {
                     .get_mut(clone)
                     .extensions
                     .as_mut()
-                    .expect("a pet has its extension")
+                    .expect("tame_monster() succeeded, which gives the clone its pet memory")
                     .pet = pet;
             }
         }

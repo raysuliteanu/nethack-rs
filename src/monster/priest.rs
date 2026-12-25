@@ -718,7 +718,7 @@ impl Game {
             let room = self
                 .level
                 .room_by_c_index(usize::from(room_no - ROOM_OFFSET))
-                .expect("temple_occupied() found it");
+                .expect("temple_occupied() found the room on this level");
             (room.low_x, room.high_x, room.low_y, room.high_y)
         };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
@@ -750,7 +750,7 @@ impl Game {
         let alignment = altar_alignment(
             self.level
                 .cell(altar)
-                .expect("the altar is on the map")
+                .expect("priest_has_shrine() found the altar on the map")
                 .door_flags
                 & 0x07,
         );
@@ -811,7 +811,10 @@ impl Game {
             m.is_priest = false;
             m.is_minion = true;
             let id = m.id;
-            let x = m.extensions.as_mut().expect("a priest has extensions");
+            let x = m
+                .extensions
+                .as_mut()
+                .expect("priest_info() above found its record");
             x.priest = None;
             let minion = x.minion.get_or_insert(MinionInfo {
                 owner_id: id,

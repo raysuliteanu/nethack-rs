@@ -881,8 +881,10 @@ impl Game {
                         .monster_type_of(&self.catalog, monster)
                         .amorphous()
                     && self.level.closed_door(m.position.x, m.position.y)
-                    && let Some(at) =
-                        self.nearby_position(m.position, form.expect("a form was chosen"))
+                    && let Some(at) = self.nearby_position(
+                        m.position,
+                        form.expect("for a vampire, change is set only with a form"),
+                    )
                 {
                     self.relocate_monster_to(monster, at);
                 }

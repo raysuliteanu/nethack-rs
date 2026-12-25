@@ -301,7 +301,7 @@ impl Game {
             .extensions
             .as_mut()
             .and_then(|x| x.minion.as_mut())
-            .expect("MM_EMIN made EMIN");
+            .expect("make_monster() with MM_EMIN gives the roamer its record");
         minion_info.alignment = alignment;
         minion_info.renegade = coaligned && !peaceful;
         m.is_priest = false;

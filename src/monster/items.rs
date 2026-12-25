@@ -22,6 +22,7 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::dungeon::trap::{is_hole, is_pit};
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -848,7 +849,24 @@ impl Game {
         if flees && flee_time != 0 && !m.is_wizard {
             self.monster_flees(monster, flee_time, false, false);
         }
-        let need = |object: Option<ObjectId>| object.expect("this defense uses an item");
+        // C's text, typos included; the other defenses take no item.
+        let missing = match defense {
+            Defense::Bugle => "bugle",
+            Defense::TeleportSelf | Defense::TeleportOther => "wand of teleportation",
+            Defense::TeleportScroll => "scroll of teleportation",
+            Defense::Dig => "wand of digging",
+            Defense::UndeadTurning => "wand of undead turning",
+            Defense::CreateMonsterWand => "wand of create monster",
+            Defense::CreateMonsterScroll => "scroll of create monster",
+            Defense::Healing => "potioh of healing",
+            Defense::ExtraHealing => "potioh of extra healing",
+            Defense::FullHealing => "potioh of full healing",
+            Defense::LizardCorpse => "lizard corpse",
+            _ => "",
+        };
+        let need = |object: Option<ObjectId>| {
+            object.unwrap_or_else(|| game_panic(format_args!("use_defensive: no {missing}")))
+        };
         match defense {
             Defense::UnicornHorn => {
                 if seen {
@@ -1120,7 +1138,10 @@ impl Game {
         seen_place: bool,
         hole: bool,
     ) {
-        let trap = self.level.trap_at(spot).expect("the trap it found");
+        let trap = self
+            .level
+            .trap_at(spot)
+            .expect("find_defensive_item() chose the spot for its trap");
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         if seen_place {
             let verb = crate::object::names::grammar::verb_tense(None, t.locomotion("jump"));
@@ -1132,7 +1153,10 @@ impl Game {
             let into = if hole { "into" } else { "onto" };
             self.print_monster_message(Some(monster), &format!("{name} {verb} {into} a {what}!"));
         }
-        let cell = self.level.cell_mut(spot).expect("a trap is on the map");
+        let cell = self
+            .level
+            .cell_mut(spot)
+            .expect("find_defensive_item() looks only at spots on the map");
         if cell.terrain == Terrain::SecretCorridor {
             // Set rm.flags to 0.
             cell.terrain = Terrain::Corridor;
@@ -1845,7 +1869,10 @@ impl Game {
     fn monster_enters_polymorph_trap(&mut self, monster: MonsterId, at: Coord) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let trap = self.level.trap_at(at).expect("the trap it found");
+        let trap = self
+            .level
+            .trap_at(at)
+            .expect("find_polymorph_trap() chose the spot for its trap");
         let trap_visible = self.display.vision.can_see_location(at.x, at.y);
         let seen = self.can_see_monster(monster);
         if self.display.vision.can_see_location(x, y) || trap_visible {
@@ -2095,7 +2122,18 @@ impl Game {
         let seen_place = self.display.vision.can_see_location(x, y);
         let seen = self.can_see_monster(monster);
         let object_seen = object.is_some() && seen;
-        let item = || object.expect("this use needs an item");
+        // C's text; the other uses take no item.
+        let missing = match use_ {
+            MiscUse::GainLevel => "potion of gain level",
+            MiscUse::MakeInvisible | MiscUse::Invisibility => "potion of invisibility",
+            MiscUse::SpeedWand => "wand of speed monster",
+            MiscUse::SpeedPotion => "potion of speed",
+            MiscUse::PolymorphWand => "wand of polymorph",
+            MiscUse::PolymorphPotion => "potion of polymorph",
+            MiscUse::Bag => "container",
+            _ => "",
+        };
+        let item = || object.unwrap_or_else(|| game_panic(format_args!("use_misc: no {missing}")));
         match use_ {
             MiscUse::GainLevel => {
                 self.report_quaffing(monster, item());

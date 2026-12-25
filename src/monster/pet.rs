@@ -107,7 +107,9 @@ impl Game {
                 .is_some();
             self.see_monster_close_up(monster, photo);
         } else {
-            panic!("makedog() when startingpet_mid is already non-zero?");
+            unreachable!(
+                "makedog() when startingpet_mid is already non-zero?: only a new game, with no starting pet yet, makes one"
+            );
         }
 
         let used = self.hero_extras.pet_name_used;

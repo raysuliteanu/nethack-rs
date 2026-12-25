@@ -15,6 +15,7 @@
 //! C: priest.c
 
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::end_of_game::game_panic;
 use crate::game::A_NONE;
 use crate::game::{Catalog, Game, MonsterId};
 use crate::monster::names::{Article, EXACT_NAME};
@@ -582,7 +583,9 @@ impl Game {
         m.hit_points = hit_points;
         let weapon = self.select_melee_weapon(angel).unwrap_or_else(|| {
             let saber = self.make_object(SILVER_SABER, false, false);
-            assert!(!self.monster_pick_up(angel, saber), "merged weapon?");
+            if self.monster_pick_up(angel, saber) {
+                game_panic("merged weapon?");
+            }
             saber
         });
         self.bless(weapon);
@@ -622,7 +625,7 @@ impl MonsterStore {
             .extensions
             .as_mut()
             .and_then(|x| x.minion.as_mut())
-            .expect("MM_EMIN made it");
+            .expect("callers made the monster with MM_EMIN, which gives it its record");
         info.alignment = alignment;
         info.renegade = renegade;
     }

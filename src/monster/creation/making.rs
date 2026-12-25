@@ -184,7 +184,7 @@ impl Game {
                 y: monster_y,
             })
             .copied()
-            .expect("mimic on the map");
+            .expect("a monster that takes a disguise stands on the map");
         let terrain = cell.terrain;
         let room_number = i32::from(cell.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
         let room_kind = if room_number >= 0 {

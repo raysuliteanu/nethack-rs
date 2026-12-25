@@ -376,7 +376,7 @@ impl Game {
                 .female
                 .filter(|_| self.flags.female)
                 .or(names.male)
-                .expect("a role has a name");
+                .expect("every role has a male name");
             role[..1].to_ascii_lowercase() + &role[1..]
         };
         if matches!(how, Genocide::Reversed | Genocide::Own { reversed: true }) {
@@ -565,7 +565,10 @@ impl Game {
         let (mut candidates, mut results, mut seen_results) = (0, 0, 0);
         if self.hero.swallowed {
             candidates = 1;
-            let engulfer = self.hero.stuck_to.expect("the engulfer");
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero is stuck to the engulfer");
             results = self.maybe_tame(engulfer, object);
             seen_results = results;
         } else {
