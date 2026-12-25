@@ -148,13 +148,34 @@ Done on 2026-12-24 for the tty port only, by
 In the modules that phase C has reached, and not before (reshaping a
 function that is about to change receiver is work done twice):
 
-- the `ECMD_*` and `ATTACK_*` codes become types (a flag set and an enum,
-  by the stage 1 rules: neither is saved);
+- the `ECMD_*` and `ATTACK_*` codes become types (two flag sets, by the
+  stage 1 rules: neither is saved; both are bit flags, so neither is an
+  enum, as this plan first said of the attack codes);
 - out-parameters become return values, 59 functions;
 - the 17 functions over 300 lines are split along the phases their C
   comments already name, each split checked by the sweep nearest it;
 - iterators over the id-linked lists, in C's order, replace hand-written
   walks.
+
+Exit criteria, agreed on 2026-12-25. Phase E is done when every row is
+met, `just verify` passes on all three lanes, and the `linux` workflow
+passes on the pushed commits:
+
+| Item | At the start | Done when |
+|---|---|---|
+| Command result codes (`ECMD_*`) are a flag-set type | 4 constants, 853 uses in 60 files, all `i32` | no `i32` carries a command result |
+| Attack result codes (`ATTACK_*`) are a flag-set type | 5 constants, `i32` | no `i32` carries an attack result |
+| Out-parameters are return values | 59 functions | none, or each one left is listed with its reason |
+| Functions over 300 lines are split | 17 | none, or each one left is listed with its reason |
+| Iterators replace hand-written walks of the id-linked lists | counted as the phase's first step | none, or each one left is listed with its reason |
+| NH-189 (free functions) and NH-183 (duplicate predicates) | open | closed |
+
+What is left is listed, with reasons, in a "Phase E as done" section: a
+function stays as it is where reshaping it would change the order of RNG
+draws, messages or display flushes. The 123 functions over 150 lines are
+not in the phase beyond the 17. The rules of the earlier phases hold: one
+kind of change in a commit, no expected output changes, and
+`just port-coverage` stays at 4,881 of 5,453.
 
 ### F. Errors
 
