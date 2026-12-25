@@ -24,6 +24,7 @@ use crate::game::Catalog;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
+use crate::object::Object;
 use crate::object::ObjectStore;
 use crate::object::creation::is_container;
 use crate::program::Program;
@@ -684,6 +685,90 @@ impl Game {
             prefix = "a ".to_owned();
         }
 
+        let has_contents = o.contents.is_some();
+        prefix = self.add_condition_words(&o, contents_known, known, buc_known, lock_known, prefix);
+        if contents_known && has_contents {
+            let item_count = self.count_contents(object, false, false, true, false);
+            base.push_str(&format!(
+                " containing {item_count} item{}",
+                plural_suffix(item_count)
+            ));
+        }
+
+        (prefix, base) = self.add_class_words(
+            object,
+            &o,
+            known,
+            is_poisoned,
+            with_corpse_genders,
+            (prefix, base),
+        );
+
+        if matches!(o.kind, STATUE | CORPSE | FIGURINE)
+            && self.options.wizard_mode
+            && self.options.instance_flags.wizmgender
+        {
+            let gender = match o.special & CORPSTAT_GENDER {
+                0 => "unspecified gender",
+                CORPSTAT_MALE => "male",
+                CORPSTAT_FEMALE => "female",
+                _ => "neuter",
+            };
+            base.push_str(&format!(" ({gender})"));
+        }
+
+        base = self.add_weapon_slot_words(object, &o, base);
+
+        if self.options.instance_flags.suppress_price == 0 {
+            let suffix = self.price_suffix(object, with_price);
+            // Prices quoted before go after a name with no price, of an
+            // object whose look is known; for an object asked about for its
+            // price, the hero must have seen it even with `override_id`.
+            let seen = if with_price {
+                o.description_known
+            } else {
+                description_known
+            };
+            let quotes = suffix.is_empty()
+                && self.options.instance_flags.price_quotes
+                && seen
+                && !self.catalog.object_types.types[o.kind.index()].name_known;
+            base.push_str(&suffix);
+            if quotes {
+                base.push_str(&self.catalog.price_quote(o.kind));
+            }
+        }
+
+        if let Some(rest) = prefix.strip_prefix("a ") {
+            let rest = rest.to_owned();
+            let article = just_an(if rest.is_empty() { &base } else { &rest });
+            prefix = format!("{article}{rest}");
+        }
+        if self.options.wizard_mode && self.options.instance_flags.wizweight {
+            // C means arbitrary units of measure.
+            let weight = o.weight;
+            match base.strip_suffix(')').filter(|_| with_price) {
+                Some(start) => base = format!("{start}, {weight} aum)"),
+                None => base.push_str(&format!(" ({weight} aum)")),
+            }
+        }
+        let mut out = prefix + &base;
+        out.truncate(crate::interface::message::BUFSZ - 1);
+        out
+    }
+
+    /// Adds to `prefix` the words for the object's condition: empty,
+    /// cursed or blessed, trapped, locked, greased.
+    /// C: objnam.c:doname_base()
+    fn add_condition_words(
+        &self,
+        o: &Object,
+        contents_known: bool,
+        known: bool,
+        buc_known: bool,
+        lock_known: bool,
+        mut prefix: String,
+    ) -> String {
         let is_container = is_container(o.kind);
         let has_contents = o.contents.is_some();
         if contents_known
@@ -736,14 +821,21 @@ impl Game {
         if o.greased {
             prefix.push_str("greased ");
         }
-        if contents_known && has_contents {
-            let item_count = self.count_contents(object, false, false, true, false);
-            base.push_str(&format!(
-                " containing {item_count} item{}",
-                plural_suffix(item_count)
-            ));
-        }
+        prefix
+    }
 
+    /// Adds to the prefix and the base name what the object's class
+    /// shows: worn, erosion, enchantment, charges, lit, eaten, attached.
+    /// C: objnam.c:doname_base()
+    fn add_class_words(
+        &mut self,
+        object: ObjectId,
+        o: &Object,
+        known: bool,
+        is_poisoned: bool,
+        with_corpse_genders: bool,
+        (mut prefix, mut base): (String, String),
+    ) -> (String, String) {
         let class = if self.objects.is_weapon_tool(&self.catalog, object) {
             WEAPON_CLASS
         } else {
@@ -923,20 +1015,13 @@ impl Game {
                 prefix.push_str(&format!("{:+} ", o.special));
             }
         }
+        (prefix, base)
+    }
 
-        if matches!(o.kind, STATUE | CORPSE | FIGURINE)
-            && self.options.wizard_mode
-            && self.options.instance_flags.wizmgender
-        {
-            let gender = match o.special & CORPSTAT_GENDER {
-                0 => "unspecified gender",
-                CORPSTAT_MALE => "male",
-                CORPSTAT_FEMALE => "female",
-                _ => "neuter",
-            };
-            base.push_str(&format!(" ({gender})"));
-        }
-
+    /// Adds to `base` whether the object is wielded, the alternate weapon
+    /// or quivered.
+    /// C: objnam.c:doname_base()
+    fn add_weapon_slot_words(&mut self, object: ObjectId, o: &Object, mut base: String) -> String {
         if o.worn_mask.contains(W_WEP) && !self.context.loop_state.merging_into_wielded {
             let two_weapon_primary =
                 Some(object) == self.hero_extras.worn.weapon && self.hero.two_weapon;
@@ -1040,43 +1125,7 @@ impl Game {
                 _ => " (at the ready)",
             });
         }
-
-        if self.options.instance_flags.suppress_price == 0 {
-            let suffix = self.price_suffix(object, with_price);
-            // Prices quoted before go after a name with no price, of an
-            // object whose look is known; for an object asked about for its
-            // price, the hero must have seen it even with `override_id`.
-            let seen = if with_price {
-                o.description_known
-            } else {
-                description_known
-            };
-            let quotes = suffix.is_empty()
-                && self.options.instance_flags.price_quotes
-                && seen
-                && !self.catalog.object_types.types[o.kind.index()].name_known;
-            base.push_str(&suffix);
-            if quotes {
-                base.push_str(&self.catalog.price_quote(o.kind));
-            }
-        }
-
-        if let Some(rest) = prefix.strip_prefix("a ") {
-            let rest = rest.to_owned();
-            let article = just_an(if rest.is_empty() { &base } else { &rest });
-            prefix = format!("{article}{rest}");
-        }
-        if self.options.wizard_mode && self.options.instance_flags.wizweight {
-            // C means arbitrary units of measure.
-            let weight = o.weight;
-            match base.strip_suffix(')').filter(|_| with_price) {
-                Some(start) => base = format!("{start}, {weight} aum)"),
-                None => base.push_str(&format!(" ({weight} aum)")),
-            }
-        }
-        let mut out = prefix + &base;
-        out.truncate(crate::interface::message::BUFSZ - 1);
-        out
+        base
     }
 
     /// `function`'s name for `object` as if there were only one; a corpse's
