@@ -463,15 +463,7 @@ impl Game {
             self.level
                 .wipe_engraving_at(&mut self.rng, x, y, count as i16, true);
         }
-        let mut shop_damage = false;
-        self.zap_over_floor(
-            x,
-            y,
-            -(10 + i32::from(damage_type.0) - 1),
-            &mut shop_damage,
-            true,
-            None,
-        );
+        self.zap_over_floor(x, y, -(10 + i32::from(damage_type.0) - 1), true, None);
     }
 
     /// The hero is touched by death: damage that also lowers what they can

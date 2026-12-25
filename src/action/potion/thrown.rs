@@ -352,7 +352,11 @@ impl Game {
                     m.can_see = false;
                 }
             }
-            POT_WATER => self.water_breaks_on_monster(monster, potion, &mut angers),
+            POT_WATER => {
+                if self.water_breaks_on_monster(monster, potion) {
+                    angers = false;
+                }
+            }
             POT_OIL if lit => self.explode_oil(potion, x, y),
             POT_ACID => {
                 if !self.resists_acid(creature)
@@ -413,9 +417,11 @@ impl Game {
         }
     }
 
-    /// What a potion of water does to monster `monster`.
+    /// What a potion of water does to monster `monster`: true if that does not
+    /// anger it.
     /// C: potion.c:potionhit()
-    fn water_breaks_on_monster(&mut self, monster: MonsterId, potion: ObjectId, angers: &mut bool) {
+    fn water_breaks_on_monster(&mut self, monster: MonsterId, potion: ObjectId) -> bool {
+        let mut calms = false;
         let o = self.objects.get(potion);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let m = self.monsters.get(monster);
@@ -432,7 +438,7 @@ impl Game {
                     self.change_were(monster); // Revert to human.
                 }
             } else if cursed {
-                *angers = false;
+                calms = true;
                 if self.can_see_monster(monster) {
                     let name = self.monster_name_upper(monster);
                     self.print_message(&format!("{name} looks healthier."));
@@ -444,7 +450,7 @@ impl Game {
                 }
             }
         } else if t.index == i32::from(PM_GREMLIN.0) {
-            *angers = false;
+            calms = true;
             self.split_monster(Creature::Monster(monster), None);
         } else if t.index == i32::from(PM_IRON_GOLEM.0) {
             if self.can_see_monster(monster) {
@@ -457,5 +463,6 @@ impl Game {
                 self.hero_killed(monster);
             }
         }
+        calms
     }
 }

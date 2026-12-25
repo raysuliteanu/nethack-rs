@@ -1083,8 +1083,7 @@ impl Game {
             self.try_call(ring);
             return;
         }
-        let mut sink_gone = false;
-        let mut tells = self.sink_shows_ring_effect(kind, negative, &mut sink_gone);
+        let (mut tells, sink_gone) = self.sink_shows_ring_effect(kind, negative);
         if !self.hero.blind() && !tells {
             // Effects that need eyes.
             tells = true;
@@ -1114,14 +1113,9 @@ impl Game {
     }
 
     /// What a ring of `kind` does in a sink that can be noticed without eyes:
-    /// whether that tells something. Sets `sink_gone` if it goes.
+    /// whether that tells something, and whether the sink goes.
     /// C: do.c:dosinkring()
-    fn sink_shows_ring_effect(
-        &mut self,
-        kind: ObjectTypeId,
-        negative: bool,
-        sink_gone: &mut bool,
-    ) -> bool {
+    fn sink_shows_ring_effect(&mut self, kind: ObjectTypeId, negative: bool) -> (bool, bool) {
         let flow = |g: &mut Self, what: &str| {
             let water = g.hero.hallucination_liquid(&g.program, &mut g.rng, "water");
             g.print_message_the(&format!("{water} flow {what}."));
@@ -1200,27 +1194,26 @@ impl Game {
                     }
                     self.destroy_object(object);
                 }
-                return tells;
+                return (tells, false);
             }
             // Not the same as aggravate monster; besides, it's obvious.
             MEAT_RING => self.print_message("Several flies buzz around the sink."),
             RIN_TELEPORTATION => {
-                *sink_gone = self.teleport_sink();
-                let how = if *sink_gone { "" } else { "momentarily " };
+                let sink_gone = self.teleport_sink();
+                let how = if sink_gone { "" } else { "momentarily " };
                 self.print_message_the(&format!("sink {how}vanishes."));
-                return false;
+                return (false, sink_gone);
             }
             RIN_POLYMORPH => {
                 self.polymorph_sink();
-                *sink_gone = true;
                 // For ordinary floor, same message as for teleportation is
                 // given.
                 let hero = self.hero.position;
-                return self.level.terrain_at(hero.x, hero.y) != Terrain::Room;
+                return (self.level.terrain_at(hero.x, hero.y) != Terrain::Room, true);
             }
-            _ => return false,
+            _ => return (false, false),
         }
-        true
+        (true, false)
     }
 
     /// C: do.c:dosinkring()

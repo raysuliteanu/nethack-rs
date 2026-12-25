@@ -304,7 +304,9 @@ impl Game {
                 // trail of clouds, but not where it is reflected.
                 let mut gas_hit = damage_type == ZT_POISON_GAS;
                 if !fireball && !gas_hit {
-                    range += self.zap_over_floor(x, y, ray.kind, &mut shop_damage, true, None);
+                    let (range_change, damaged) = self.zap_over_floor(x, y, ray.kind, true, None);
+                    range += range_change;
+                    shop_damage |= damaged;
                     // Zap with fire -> melt ice -> drown monster, so monster
                     // found and cached above might not be here any more.
                     monster = self.level.monster_at_position(x, y);
@@ -388,7 +390,7 @@ impl Game {
                     }
                 }
                 if gas_hit {
-                    self.zap_over_floor(x, y, ray.kind, &mut shop_damage, true, None);
+                    shop_damage |= self.zap_over_floor(x, y, ray.kind, true, None).1;
                 }
                 bounces = !zap_position(self.level.terrain_at(x, y))
                     || (self.level.closed_door(x, y) && range >= 0);

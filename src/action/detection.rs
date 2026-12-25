@@ -1319,21 +1319,23 @@ impl Game {
         let hero = self.hero.position;
         let mut count = 0;
         self.do_clear_area(hero.x, hero.y, BOLT_LIM, true, |game, x, y| {
-            game.open_everything_at(x, y, &mut count);
+            count += game.open_everything_at(x, y);
         });
         count
     }
 
+    /// Opens what is at (`x`, `y`): how many things it opened.
     /// C: detect.c:openone()
-    fn open_everything_at(&mut self, x: i16, y: i16, count: &mut i32) {
+    fn open_everything_at(&mut self, x: i16, y: i16) -> i32 {
         use crate::dungeon::level::{D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR};
+        let mut count = 0;
         let at = Coord { x, y };
         let pile = self.level.objects_at[cell_index(x, y)];
         for object in self.objects.next_here_chain(pile) {
             let o = self.objects.get_mut(object);
             if matches!(o.kind, LARGE_BOX | CHEST) && o.locked {
                 o.locked = false;
-                *count += 1;
+                count += 1;
             }
         }
         // Let it fall to the next cases. Could be on trap.
@@ -1364,18 +1366,18 @@ impl Game {
             cell.door_flags = if trapped { D_NODOOR } else { D_ISOPEN };
             self.display.unblock_point(x, y);
             self.update_location(x, y);
-            *count += 1;
+            count += 1;
         } else if cell.terrain == Terrain::SecretCorridor {
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Corridor;
             self.display.unblock_point(x, y);
             self.update_location(x, y);
-            *count += 1;
+            count += 1;
         } else if let Some(trap) = self.level.trap_at(at) {
             let t = &mut self.level.traps[trap];
             if !t.seen && i32::from(t.kind) != STATUE_TRAP {
                 t.seen = true;
                 self.update_location(x, y);
-                *count += 1;
+                count += 1;
             }
             let mut noticed = false;
             let opened = if self.hero.is_at(x, y) {
@@ -1388,13 +1390,14 @@ impl Game {
                 })
             };
             if opened {
-                *count += 1;
+                count += 1;
             }
         } else if let Some(span) = self.level.drawbridge_span(x, y) {
             // Make sure it isn't an open drawbridge.
             self.open_drawbridge(span);
-            *count += 1;
+            count += 1;
         }
+        count
     }
 
     /// Whether the map shows a trapped chest of `kind` at (`x`, `y`).

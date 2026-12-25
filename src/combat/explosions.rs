@@ -351,7 +351,7 @@ impl Game {
                 // Affect the floor unless the player caused the explosion from
                 // inside their engulfer.
                 if !self.hero.swallowed || self.context.action.monster_moving {
-                    self.zap_over_floor(at.x, at.y, kind, &mut shop_damage, false, exploding);
+                    shop_damage |= self.zap_over_floor(at.x, at.y, kind, false, exploding).1;
                 }
                 let Some(monster) = self.level.monster_in_blast(&self.hero, at) else {
                     continue;

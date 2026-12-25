@@ -994,7 +994,9 @@ impl Game {
                 0 => {}
                 _ => dont_start = true,
             }
-        } else if !self.start_on_food(object, already_partly_eaten, logged, &mut dont_start) {
+        } else if let Some(rotten) = self.start_on_food(object, already_partly_eaten, logged) {
+            dont_start = rotten;
+        } else {
             self.do_reset_eat();
             return CommandResult::TIME;
         }
@@ -1026,15 +1028,16 @@ impl Game {
         CommandResult::TIME
     }
 
-    /// Starts on food `object`, not a corpse: false to stop.
+    /// Starts on food `object`, not a corpse: `None` to stop, else whether it
+    /// was rotten and the meal is not to start.
     /// C: eat.c:doeat()
     fn start_on_food(
         &mut self,
         object: ObjectId,
         already_partly_eaten: bool,
         mut logged: bool,
-        dont_start: &mut bool,
-    ) -> bool {
+    ) -> Option<bool> {
+        let mut dont_start = false;
         let o = self.objects.get(object);
         let (object_type, cursed, blessed) = (o.kind, o.cursed, o.blessed);
         let (age, is_rotten) = (o.age, o.erosion != 0);
@@ -1071,11 +1074,11 @@ impl Game {
         {
             if self.rotten_food(object) {
                 self.objects.get_mut(object).erosion = 1;
-                *dont_start = true;
+                dont_start = true;
             }
             self.consume_eaten_nutrition(object, 1);
         } else if !already_partly_eaten {
-            return self.food_pre_effects(object);
+            return self.food_pre_effects(object).then_some(false);
         } else {
             let verb = if self.context.action.meal.required_time == 1 {
                 "eat"
@@ -1085,7 +1088,7 @@ impl Game {
             let name = self.full_object_name(object);
             self.you(&format!("{verb} {name}."));
         }
-        true
+        Some(dont_start)
     }
 
     /// Takes one bite: whether the hero choked on it.

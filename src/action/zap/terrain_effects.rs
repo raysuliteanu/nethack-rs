@@ -57,9 +57,9 @@ pub(crate) const FLASH_TYPES: [&str; 30] = [
 
 impl Game {
     /// A ray or explosion of `kind` (C's beam type, negative if not the
-    /// hero's) passes over (`x`, `y`): the change to its range. `exploding` is
-    /// what exploded, if anything. Sets `shop_damage` if the hero is to pay
-    /// for it.
+    /// hero's) passes over (`x`, `y`): the change to its range, and whether
+    /// it damaged a shop that the hero is to pay for. `exploding` is what
+    /// exploded, if anything.
     /// C: zap.c:zap_over_floor()
     /// C: zap.c:zaptype()
     pub(crate) fn zap_over_floor(
@@ -67,13 +67,12 @@ impl Game {
         x: i16,
         y: i16,
         kind: i32,
-        shop_damage: &mut bool,
         ignore_monster: bool,
         exploding: Option<ObjectTypeId>,
-    ) -> i32 {
+    ) -> (i32, bool) {
         if kind == crate::combat::explosions::FORCE_BLAST {
             // This won't have any effect on the floor.
-            return -1000;
+            return (-1000, false);
         }
         let at = Coord { x, y };
         let beam_type = if (-39..=-30).contains(&kind) {
@@ -87,6 +86,7 @@ impl Game {
         let see_it = self.display.vision.can_see_location(x, y);
         let terrain = self.level.terrain_at(x, y);
         let mut range_change = 0;
+        let mut shop_damage = false;
         match damage_type {
             ZT_FIRE => {
                 if let Some(web) = self
@@ -166,7 +166,7 @@ impl Game {
                     self.dissolve_iron_bars(x, y);
                     if self.level.shop_room_at(x, y) != 0 {
                         self.add_damage(x, y, if hero_s { SHOP_BARS_COST } else { 0 });
-                        *shop_damage |= hero_s;
+                        shop_damage |= hero_s;
                     }
                 }
             }
@@ -231,7 +231,7 @@ impl Game {
                     if self.level.shop_room_at(x, y) != 0 {
                         if hero_s {
                             self.add_damage(x, y, crate::action::digging::SHOP_DOOR_COST);
-                            *shop_damage = true;
+                            shop_damage = true;
                         } else {
                             self.add_damage(x, y, 0); // Caused by monster.
                         }
@@ -276,7 +276,7 @@ impl Game {
         if !ignore_monster && let Some(monster) = self.level.monster_at_position(x, y) {
             self.wake_up(monster, hero_s);
         }
-        range_change
+        (range_change, shop_damage)
     }
 
     /// Fire at `at` boils the water there: how much that takes off a ray's
