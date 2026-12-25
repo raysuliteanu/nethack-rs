@@ -38,6 +38,7 @@ use nethack_data::support::coord::Coord;
 use nethack_data::support::util::sign_of;
 use nethack_data::tables::MonsterCreationFlags;
 use nethack_data::tables::MonsterFlags2;
+use nethack_data::tables::MonsterType;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::Species;
 use nethack_data::tables::WornSlots;
@@ -567,6 +568,92 @@ impl Game {
         {
             return None;
         }
+        let Coord { x, y } =
+            self.choose_new_monster_position(monster_type, at, at_hero, creation_flags, flags)?;
+        let (monster_type, species_index) =
+            self.choose_new_monster_species(monster_type, x, y, flags)?;
+        let chosen_species = self.catalog.monster_types[monster_type.index()];
+        self.catalog.propagate(species_index, count_birth, false);
+
+        let monster = self.allocate_new_monster(monster_type, species_index, creation_flags);
+        self.choose_new_monster_gender(monster, &chosen_species, species_index, creation_flags);
+        self.teach_new_monster_its_level(monster, &chosen_species);
+
+        self.monsters.place_monster(&mut self.level, monster, x, y);
+        let making_level = self.level_generation.making_level;
+        let m = self.monster_mut(monster);
+        m.can_see = true;
+        m.can_move = true;
+        m.made_by_level_generation = making_level;
+        m.seen_resistances = M_SEEN_NOTHING;
+        let peaceful = if creation_flags.contains(MM_ANGRY) {
+            false
+        } else {
+            self.hero
+                .peace_minded(&self.hero_extras, &mut self.rng, &chosen_species)
+        };
+        self.monster_mut(monster).peaceful = peaceful;
+        if creation_flags.contains(MM_MINVIS) {
+            self.make_monster_invisible(monster, false);
+        }
+
+        self.set_up_new_monster_of_class(monster, &chosen_species, species_index, x, y);
+        self.light_new_monster(monster);
+        allow_inventory = self.give_new_monster_special_item(
+            monster,
+            &chosen_species,
+            species_index,
+            creation_flags,
+            allow_inventory,
+        );
+
+        self.settle_new_monster(monster, &chosen_species, species_index, at_hero);
+        if chosen_species.is_demon_prince() && chosen_species.sound == MS_BRIBE {
+            let m = self.monster_mut(monster);
+            m.peaceful = true;
+            m.invisible = true;
+            m.permanently_invisible = true;
+            m.deserves_retaliation = false;
+        }
+        if species_index == PM_LONG_WORM {
+            self.grow_new_long_worm(monster, creation_flags, x, y);
+        }
+        self.make_new_monster_minion(monster, species_index, creation_flags);
+        self.set_malign(monster);
+        if any_monster && !creation_flags.contains(MM_NOGRP) {
+            self.make_new_monster_group(monster, &chosen_species, creation_flags);
+        }
+
+        if allow_inventory {
+            self.equip_new_monster(monster, &chosen_species);
+        } else {
+            self.discard_monster_inventory(monster, true);
+            allow_inventory = false;
+        }
+        self.set_new_monster_strategy(monster, &chosen_species, creation_flags);
+        if allow_inventory && self.off_level_lists.migrating_objects.is_some() {
+            // In case of waiting items.
+            self.deliver_object_to_monster(monster, false);
+        }
+        if !self.level_generation.making_level {
+            self.show_new_monster(monster, creation_flags);
+        }
+        Some(monster)
+    }
+
+    /// Where a new monster goes: a random spot for (0, 0), near the hero for
+    /// the hero's spot, or next to `at` when a monster is there already and
+    /// `MM_ADJACENTOK` allows it; `None` if there is no room.
+    /// C: makemon.c:makemon()
+    fn choose_new_monster_position(
+        &mut self,
+        monster_type: Option<Species>,
+        at: Coord,
+        at_hero: bool,
+        creation_flags: MonsterCreationFlags,
+        flags: MonsterCreationFlags,
+    ) -> Option<Coord> {
+        let Coord { x, y } = at;
         let (mut x, mut y) = (x, y);
         if x == 0 && y == 0 {
             let mut candidate_monster = crate::monster::Monster {
@@ -610,6 +697,19 @@ impl Game {
             x = spot.x;
             y = spot.y;
         }
+        Some(Coord { x, y })
+    }
+
+    /// The species of a new monster: `monster_type` unless it is genocided,
+    /// or a random one that can live at (`x`, `y`); `None` if there is none.
+    /// C: makemon.c:makemon()
+    fn choose_new_monster_species(
+        &mut self,
+        monster_type: Option<Species>,
+        x: i16,
+        y: i16,
+        flags: MonsterCreationFlags,
+    ) -> Option<(Species, Species)> {
         let (monster_type, species_index) = match monster_type {
             Some(p) => {
                 if self.catalog.monster_vitals[p.index()]
@@ -644,9 +744,20 @@ impl Game {
                 (p, p)
             }
         };
-        let chosen_species = self.catalog.monster_types[monster_type.index()];
-        self.catalog.propagate(species_index, count_birth, false);
+        Some((monster_type, species_index))
+    }
 
+    /// Makes the record of a new monster, with the extensions that
+    /// `creation_flags` ask for, links it first in the level's list, and
+    /// gives it its level and hit points.
+    /// C: makemon.c:makemon()
+    fn allocate_new_monster(
+        &mut self,
+        monster_type: Species,
+        species_index: Species,
+        creation_flags: MonsterCreationFlags,
+    ) -> MonsterId {
+        let chosen_species = self.catalog.monster_types[monster_type.index()];
         let m_id = self.context.next_id(&mut self.rng);
         let mut monster_record = crate::monster::Monster {
             id: m_id,
@@ -690,7 +801,20 @@ impl Game {
         }
         self.monster_mut(monster).species_index = species_index;
         self.new_monster_hit_points(monster, species_index);
+        monster
+    }
 
+    /// Makes a new monster female or male: as its species is, as
+    /// `creation_flags` ask, as the quest chose for its leader or nemesis, or
+    /// at random.
+    /// C: makemon.c:makemon()
+    fn choose_new_monster_gender(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        species_index: Species,
+        creation_flags: MonsterCreationFlags,
+    ) {
         let female_allowed = !chosen_species.is_male() && !chosen_species.is_neuter();
         let male_allowed = !chosen_species.is_female() && !chosen_species.is_neuter();
         let female = if chosen_species.is_female()
@@ -711,7 +835,12 @@ impl Game {
             female_allowed && self.rng.below(2) != 0
         };
         self.monster_mut(monster).female = female;
+    }
 
+    /// Teaches a new monster the traps of its level, and makes it used to
+    /// wands where monsters are.
+    /// C: makemon.c:makemon()
+    fn teach_new_monster_its_level(&mut self, monster: MonsterId, chosen_species: &MonsterType) {
         let hero_level = self.hero.level;
         if self.topology.in_sokoban(hero_level) && !chosen_species.mindless() {
             self.monster_mut(monster).monster_learns_traps(PIT);
@@ -732,25 +861,19 @@ impl Game {
         {
             self.monster_mut(monster).wand_experienced = true;
         }
+    }
 
-        self.monsters.place_monster(&mut self.level, monster, x, y);
-        let making_level = self.level_generation.making_level;
-        let m = self.monster_mut(monster);
-        m.can_see = true;
-        m.can_move = true;
-        m.made_by_level_generation = making_level;
-        m.seen_resistances = M_SEEN_NOTHING;
-        let peaceful = if creation_flags.contains(MM_ANGRY) {
-            false
-        } else {
-            self.hero
-                .peace_minded(&self.hero_extras, &mut self.rng, &chosen_species)
-        };
-        self.monster_mut(monster).peaceful = peaceful;
-        if creation_flags.contains(MM_MINVIS) {
-            self.make_monster_invisible(monster, false);
-        }
-
+    /// What a new monster's class makes of it: a mimic's disguise, hiding,
+    /// invisibility, sleep, peacefulness or speed.
+    /// C: makemon.c:makemon()
+    fn set_up_new_monster_of_class(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        species_index: Species,
+        x: i16,
+        y: i16,
+    ) {
         match chosen_species.symbol {
             S_MIMIC => self.set_mimic_appearance(monster),
             S_SPIDER | S_SNAKE => {
@@ -802,6 +925,11 @@ impl Game {
             }
             _ => {}
         }
+    }
+
+    /// Gives a new monster that shines its light source.
+    /// C: makemon.c:makemon()
+    fn light_new_monster(&mut self, monster: MonsterId) {
         let light_range =
             self.catalog.monster_types[self.monster(monster).species.index()].emits_light();
         if light_range > 0 {
@@ -816,6 +944,22 @@ impl Game {
                 crate::display::light::LightId::Monster(monster),
             );
         }
+    }
+
+    /// Makes a new monster a shapeshifter, the Wizard or a named ghost as its
+    /// species is, and gives it its species' special item if
+    /// `allow_inventory`; false if it took a new shape and so may have no
+    /// inventory.
+    /// C: makemon.c:makemon()
+    fn give_new_monster_special_item(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        species_index: Species,
+        creation_flags: MonsterCreationFlags,
+        mut allow_inventory: bool,
+    ) -> bool {
+        let hero_level = self.hero.level;
         let mut item_type = STRANGE_OBJECT;
         if species_index == PM_VLAD_THE_IMPALER {
             item_type = CANDELABRUM_OF_INVOCATION;
@@ -851,7 +995,19 @@ impl Game {
         if item_type != STRANGE_OBJECT && allow_inventory {
             self.give_monster_object(monster, item_type);
         }
+        allow_inventory
+    }
 
+    /// Puts some new monsters of the level to sleep while the level is being
+    /// made, and otherwise shows a new monster made at the hero's spot.
+    /// C: makemon.c:makemon()
+    fn settle_new_monster(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        species_index: Species,
+        at_hero: bool,
+    ) {
         if self.level_generation.making_level {
             if (chosen_species.is_ordinary_demon()
                 || species_index == PM_WUMPUS
@@ -870,28 +1026,42 @@ impl Game {
             self.update_location(monster_x, monster_y);
             self.set_believed_hero_position(monster);
         }
-        if chosen_species.is_demon_prince() && chosen_species.sound == MS_BRIBE {
-            let m = self.monster_mut(monster);
-            m.peaceful = true;
-            m.invisible = true;
-            m.permanently_invisible = true;
-            m.deserves_retaliation = false;
-        }
-        if species_index == PM_LONG_WORM {
-            let worm_number = self.level.free_worm_number();
-            self.monster_mut(monster).worm_number = worm_number;
-            if worm_number != 0 {
-                let segs = if !creation_flags.contains(MM_NOTAIL) {
-                    self.rng.below(5)
-                } else {
-                    0
-                };
-                self.level.init_worm(&self.monsters, monster, segs);
-                if self.monsters.count_worm_segments(&self.level, monster) != 0 {
-                    self.place_worm_tail_randomly(monster, Coord { x, y });
-                }
+    }
+
+    /// Gives a new long worm, made at (`x`, `y`), its worm number and a tail
+    /// of up to four segments.
+    /// C: makemon.c:makemon()
+    fn grow_new_long_worm(
+        &mut self,
+        monster: MonsterId,
+        creation_flags: MonsterCreationFlags,
+        x: i16,
+        y: i16,
+    ) {
+        let worm_number = self.level.free_worm_number();
+        self.monster_mut(monster).worm_number = worm_number;
+        if worm_number != 0 {
+            let segs = if !creation_flags.contains(MM_NOTAIL) {
+                self.rng.below(5)
+            } else {
+                0
+            };
+            self.level.init_worm(&self.monsters, monster, segs);
+            if self.monsters.count_worm_segments(&self.level, monster) != 0 {
+                self.place_worm_tail_randomly(monster, Coord { x, y });
             }
         }
+    }
+
+    /// Makes a new aligned or high cleric, or now and then an Angel, a
+    /// minion of a random alignment, unless the caller sets that up itself.
+    /// C: makemon.c:makemon()
+    fn make_new_monster_minion(
+        &mut self,
+        monster: MonsterId,
+        species_index: Species,
+        creation_flags: MonsterCreationFlags,
+    ) {
         let add_minion_info = if species_index == PM_ALIGNED_CLERIC
             || species_index == PM_HIGH_CLERIC
         {
@@ -927,43 +1097,63 @@ impl Game {
                 renegade
             };
         }
-        self.set_malign(monster);
-        if any_monster && !creation_flags.contains(MM_NOGRP) {
-            let (monster_x, monster_y) = (
-                self.monster(monster).position.x,
-                self.monster(monster).position.y,
-            );
-            if chosen_species.generation_flags.intersects(G_SGROUP) && self.rng.below(2) != 0 {
-                self.make_group(monster, monster_x, monster_y, 3, creation_flags);
-            } else if chosen_species.generation_flags.intersects(G_LGROUP) {
-                if self.rng.below(3) != 0 {
-                    self.make_group(monster, monster_x, monster_y, 10, creation_flags);
-                } else {
-                    self.make_group(monster, monster_x, monster_y, 3, creation_flags);
-                }
-            }
-        }
+    }
 
-        if allow_inventory {
-            if chosen_species.is_armed() {
-                self.give_monster_weapons(monster);
+    /// Makes a small or large group of a new random monster's kind around
+    /// it, as its species is generated.
+    /// C: makemon.c:makemon()
+    fn make_new_monster_group(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        creation_flags: MonsterCreationFlags,
+    ) {
+        let (monster_x, monster_y) = (
+            self.monster(monster).position.x,
+            self.monster(monster).position.y,
+        );
+        if chosen_species.generation_flags.intersects(G_SGROUP) && self.rng.below(2) != 0 {
+            self.make_group(monster, monster_x, monster_y, 3, creation_flags);
+        } else if chosen_species.generation_flags.intersects(G_LGROUP) {
+            if self.rng.below(3) != 0 {
+                self.make_group(monster, monster_x, monster_y, 10, creation_flags);
+            } else {
+                self.make_group(monster, monster_x, monster_y, 3, creation_flags);
             }
-            self.give_monster_inventory(monster);
-            self.monster_wear(monster, true);
-            if self.rng.below(100) == 0
-                && chosen_species.is_domestic()
-                && self.monsters.can_saddle(&self.catalog, monster)
-                && self
-                    .monsters
-                    .which_armor(&self.objects, monster, W_SADDLE)
-                    .is_none()
-            {
-                self.put_saddle_on_monster(None, monster);
-            }
-        } else {
-            self.discard_monster_inventory(monster, true);
-            allow_inventory = false;
         }
+    }
+
+    /// Gives a new monster its weapons, if its species is armed, its other
+    /// starting inventory, puts on what it can wear, and now and then saddles
+    /// a domestic one.
+    /// C: makemon.c:makemon()
+    fn equip_new_monster(&mut self, monster: MonsterId, chosen_species: &MonsterType) {
+        if chosen_species.is_armed() {
+            self.give_monster_weapons(monster);
+        }
+        self.give_monster_inventory(monster);
+        self.monster_wear(monster, true);
+        if self.rng.below(100) == 0
+            && chosen_species.is_domestic()
+            && self.monsters.can_saddle(&self.catalog, monster)
+            && self
+                .monsters
+                .which_armor(&self.objects, monster, W_SADDLE)
+                .is_none()
+        {
+            self.put_saddle_on_monster(None, monster);
+        }
+    }
+
+    /// Makes a new monster wait for the hero, stay close, or announce itself,
+    /// as its species does, unless `MM_NOWAIT`.
+    /// C: makemon.c:makemon()
+    fn set_new_monster_strategy(
+        &mut self,
+        monster: MonsterId,
+        chosen_species: &MonsterType,
+        creation_flags: MonsterCreationFlags,
+    ) {
         if !chosen_species.flags3.is_empty() && !creation_flags.contains(MM_NOWAIT) {
             let m = self.monster_mut(monster);
             if chosen_species.flags3.intersects(M3_WAITFORU) {
@@ -976,27 +1166,26 @@ impl Game {
                 m.strategy |= STRAT_APPEARMSG;
             }
         }
-        if allow_inventory && self.off_level_lists.migrating_objects.is_some() {
-            // In case of waiting items.
-            self.deliver_object_to_monster(monster, false);
+    }
+
+    /// Shows a monster made outside level generation, says that it appears
+    /// unless `MM_NOMSG`, and lets it interrupt what the hero is doing.
+    /// C: makemon.c:makemon()
+    fn show_new_monster(&mut self, monster: MonsterId, creation_flags: MonsterCreationFlags) {
+        let (monster_x, monster_y) = (
+            self.monster(monster).position.x,
+            self.monster(monster).position.y,
+        );
+        self.update_location(monster_x, monster_y);
+        // A new game makes its pet before the hero's vision is first
+        // computed, so C says nothing then.
+        if !creation_flags.contains(MM_NOMSG) {
+            self.report_new_monster(monster, !creation_flags.contains(MM_NOEXCLAM));
         }
-        if !self.level_generation.making_level {
-            let (monster_x, monster_y) = (
-                self.monster(monster).position.x,
-                self.monster(monster).position.y,
-            );
-            self.update_location(monster_x, monster_y);
-            // A new game makes its pet before the hero's vision is first
-            // computed, so C says nothing then.
-            if !creation_flags.contains(MM_NOMSG) {
-                self.report_new_monster(monster, !creation_flags.contains(MM_NOEXCLAM));
-            }
-            // If discernable and a threat, stop fiddling while Rome burns.
-            if self.context.loop_state.occupation.is_some() {
-                self.monster_acts_watched(monster, false);
-            }
+        // If discernable and a threat, stop fiddling while Rome burns.
+        if self.context.loop_state.occupation.is_some() {
+            self.monster_acts_watched(monster, false);
         }
-        Some(monster)
     }
 
     /// Says that new monster `monster` appears, if the hero can see or sense
