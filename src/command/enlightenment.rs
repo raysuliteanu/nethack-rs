@@ -15,6 +15,7 @@
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::flags::Flags;
+use crate::game::Clock;
 use crate::game::Hero;
 use crate::game::{Catalog, Game, Options};
 use crate::hero::role::alignment_text;
@@ -27,6 +28,7 @@ use crate::monster::names::{Article, SUPPRESS_HALLUCINATION, SUPPRESS_SADDLE};
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::plural;
 use crate::object::names::grammar::{an, capitalized, plural_suffix};
+use crate::program::Program;
 use nethack_data::tables::DamageType;
 use nethack_data::tables::MonsterFlags2;
 use nethack_data::tables::ObjectTypeId;
@@ -320,7 +322,7 @@ impl Game {
                 self.you_did(&report, &format!("encountered {count} bones level{s}"));
             }
         }
-        let elapsed = self.elapsed_time_text();
+        let elapsed = self.clock.elapsed_time_text(&self.program);
         self.report_fact(
             &report,
             "Total elapsed playing time ",
@@ -335,35 +337,6 @@ impl Game {
             self.window.display_window(window, true);
         }
         self.destroy_window(window);
-    }
-
-    /// How long the game has been played.
-    /// C: insight.c:fmt_elapsed_time()
-    fn elapsed_time_text(&self) -> String {
-        let mut elapsed = self.clock.play_time.total;
-        if !self.program.state.game_over {
-            elapsed += self.clock.now - self.clock.play_time.counted_until;
-        }
-        let parts = [
-            (elapsed / 86_400, "day"),
-            (elapsed / 3_600 % 24, "hour"),
-            (elapsed / 60 % 60, "minute"),
-            (elapsed % 60, "second"),
-        ];
-        let parts: Vec<String> = parts
-            .into_iter()
-            .filter(|&(count, _)| count != 0)
-            .map(|(count, unit)| {
-                let ending = crate::object::names::grammar::plural_suffix(count);
-                format!("{count} {unit}{ending}")
-            })
-            .collect();
-        match parts.split_last() {
-            None => " none".to_owned(),
-            Some((last, [])) => format!(" {last}"),
-            Some((last, [first])) => format!(" {first} and {last}"),
-            Some((last, rest)) => format!(" {}, and {last}", rest.join(", ")),
-        }
     }
 
     /// The line about the hero that a stethoscope and probing show.
@@ -2849,6 +2822,37 @@ impl Game {
         self.window.display_window(window, true);
         self.destroy_window(window);
         false
+    }
+}
+
+impl Clock {
+    /// How long the game has been played.
+    /// C: insight.c:fmt_elapsed_time()
+    fn elapsed_time_text(&self, program: &Program) -> String {
+        let mut elapsed = self.play_time.total;
+        if !program.state.game_over {
+            elapsed += self.now - self.play_time.counted_until;
+        }
+        let parts = [
+            (elapsed / 86_400, "day"),
+            (elapsed / 3_600 % 24, "hour"),
+            (elapsed / 60 % 60, "minute"),
+            (elapsed % 60, "second"),
+        ];
+        let parts: Vec<String> = parts
+            .into_iter()
+            .filter(|&(count, _)| count != 0)
+            .map(|(count, unit)| {
+                let ending = crate::object::names::grammar::plural_suffix(count);
+                format!("{count} {unit}{ending}")
+            })
+            .collect();
+        match parts.split_last() {
+            None => " none".to_owned(),
+            Some((last, [])) => format!(" {last}"),
+            Some((last, [first])) => format!(" {first} and {last}"),
+            Some((last, rest)) => format!(" {}, and {last}", rest.join(", ")),
+        }
     }
 }
 
