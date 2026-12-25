@@ -644,7 +644,7 @@ impl Game {
                 i32::from(ART_EXCALIBUR.0),
             );
             let sword = self.name_object(sword, name, ONAME_VIA_DIP | ONAME_KNOW_ARTI);
-            self.catalog.discover_artifact(ART_EXCALIBUR);
+            self.discover_artifact(ART_EXCALIBUR);
             self.bless(sword);
             let o = self.objects.get_mut(sword);
             o.erosion = 0;

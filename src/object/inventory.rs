@@ -3218,7 +3218,7 @@ impl Game {
         let o = self.objects.get(object);
         let artifact = i16::from(o.artifact);
         if artifact != 0 {
-            self.catalog.discover_artifact(ArtifactNumber(artifact));
+            self.discover_artifact(ArtifactNumber(artifact));
         }
         let o = self.objects.get(object);
         let egg =

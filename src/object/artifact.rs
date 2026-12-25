@@ -573,12 +573,22 @@ pub(crate) fn dragon_armor_defends(damage_type: DamageType, kind: ObjectTypeId) 
 }
 
 impl Game {
+    /// Adds artifact `m` to the discoveries, if it is not there yet.
+    /// C: artifact.c:discover_artifact()
+    pub(crate) fn discover_artifact(&mut self, m: ArtifactNumber) {
+        if !self.catalog.discover_artifact(m) {
+            self.impossible(&format!("couldn't discover artifact ({})", m.0));
+        }
+    }
+
     /// Marks artifact `object` as found if it was not yet, and logs it.
     /// C: artifact.c:find_artifact()
     pub fn find_artifact(&mut self, object: ObjectId) {
         let a = i32::from(self.objects.get(object).artifact);
         if a != 0 && !self.catalog.artifacts.states[a as usize].found {
-            self.catalog.found_artifact(a);
+            if let Err(text) = self.catalog.found_artifact(a) {
+                self.impossible(&text);
+            }
             let o = self.objects.get(object);
             let place = match o.location {
                 crate::object::OBJ_FLOOR if self.level.shop_room_inside(o.position) != 0 => {
@@ -900,25 +910,24 @@ impl ObjectStore {
 }
 
 impl Catalog {
-    /// Marks artifact `a` as found.
+    /// Marks artifact `a` as found, or says why it cannot: only a damaged
+    /// file holds an artifact that does not exist.
     /// C: artifact.c:found_artifact()
-    fn found_artifact(&mut self, a: i32) {
+    fn found_artifact(&mut self, a: i32) -> Result<(), String> {
         if a < 1 || a > i32::from(NROFARTIFACTS) {
-            unreachable!(
-                "found_artifact: invalid artifact index! ({a}); C reports it with impossible()"
-            );
+            Err(format!("found_artifact: invalid artifact index! ({a})"))
         } else if !self.artifacts.states[a as usize].exists {
-            unreachable!(
-                "found_artifact: artifact doesn't exist yet? ({a}); C reports it with impossible()"
-            );
+            Err(format!("found_artifact: artifact doesn't exist yet? ({a})"))
         } else {
             self.artifacts.states[a as usize].found = true;
+            Ok(())
         }
     }
 
-    /// Adds artifact `m` to the discoveries, if it is not there yet.
+    /// Adds artifact `m` to the discoveries, if it is not there yet:
+    /// whether there was room, which only a damaged file leaves none of.
     /// C: artifact.c:discover_artifact()
-    pub fn discover_artifact(&mut self, m: ArtifactNumber) {
+    pub fn discover_artifact(&mut self, m: ArtifactNumber) -> bool {
         // Artifact 0 is stored as the empty slot it is in C.
         let entry = (m.0 != 0).then_some(m);
         match self
@@ -927,11 +936,11 @@ impl Catalog {
             .iter_mut()
             .find(|d| d.is_none() || **d == entry)
         {
-            Some(slot) => *slot = entry,
-            None => unreachable!(
-                "couldn't discover artifact ({}); C reports it with impossible()",
-                m.0
-            ),
+            Some(slot) => {
+                *slot = entry;
+                true
+            }
+            None => false,
         }
     }
 

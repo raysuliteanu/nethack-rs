@@ -1134,7 +1134,7 @@ impl Game {
         if object.is_some_and(|object| {
             ArtifactNumber(i16::from(self.objects.get(object).artifact)) == sword
         }) {
-            self.catalog.discover_artifact(sword);
+            self.discover_artifact(sword);
         }
         // Enhance weapon regardless of alignment or artifact status.
         if let Some(object) =
@@ -2495,7 +2495,7 @@ impl Game {
             let o = self.objects.get(gift);
             let (kind, artifact) = (o.kind, ArtifactNumber(i16::from(o.artifact)));
             self.make_known(kind);
-            self.catalog.discover_artifact(artifact);
+            self.discover_artifact(artifact);
         }
         true
     }

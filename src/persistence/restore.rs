@@ -2166,6 +2166,42 @@ mod tests {
         assert_eq!(panic_from(&save, wish), None);
     }
 
+    /// Which artifacts exist and are discovered is kept apart from the
+    /// objects; C reports finding one that does not exist, or discovering
+    /// one when the list is full, and goes on.
+    #[test]
+    fn impossible_artifact_records_are_reported_as_c_does() {
+        use nethack_data::tables::ArtifactNumber;
+        use nethack_data::tables::ids::{ART_EXCALIBUR, LONG_SWORD};
+        let save = save_with_damaged_object(LONG_SWORD, |o| {
+            o.artifact = ART_EXCALIBUR.0 as i8;
+            o.description_known = true;
+        });
+        let found = |g: &mut Game| {
+            name_inventory(g);
+            let reported = format!("artifact doesn't exist yet? ({})", ART_EXCALIBUR.0);
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, found), None);
+        let save = damaged_save(|g| {
+            g.catalog.artifacts.discovered.fill(Some(ArtifactNumber(2)));
+        });
+        let discovered = |g: &mut Game| {
+            g.discover_artifact(ART_EXCALIBUR);
+            let reported = format!("couldn't discover artifact ({})", ART_EXCALIBUR.0);
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, discovered), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.
