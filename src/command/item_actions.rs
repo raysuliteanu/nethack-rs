@@ -36,6 +36,9 @@ use nethack_data::tables::ids::*;
 /// that answer its prompts.
 /// C: enum item_action_actions
 type Keys = (Vec<&'static str>, Vec<u8>);
+/// Adds an entry to the item action menu: its commands, the keys they
+/// take, its letter and its text.
+type AddItemAction<'a> = dyn FnMut(&mut Game, &[&'static str], &[u8], u8, &str) + 'a;
 
 impl Game {
     /// The menu's words for naming `object` and its type.
@@ -252,99 +255,57 @@ impl Game {
         o.class == FOOD_CLASS
     }
 
-    /// Shows what the hero can do with carried `object`, and queues what
-    /// the player picks.
+    /// Offers to un-wield or un-ready `object` with `-`.
     /// C: iactions.c:itemactions()
-    /// C: iactions.c:itemactions_pushkeys()
-    /// C: iactions.c:ia_addmenu()
-    /// C macro: obj.h:is_blade()
-    /// C: worn.c:armcat_to_wornmask()
-    /// C: worn.c:wearmask_to_obj()
-    /// C: pager.c:ia_checkfile()
-    pub(crate) fn item_actions(&mut self, object: ObjectId) -> CommandResult {
-        let win = self.window.create_window(WindowKind::Menu);
-        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
-        let mut lines: Vec<Keys> = Vec::new();
-        let o = self.objects.get(object).clone();
-        let (object_type, class) = (o.kind, o.class);
-        let letter = o.inventory_letter as u8;
-        let object_class = self.catalog.object_types.types[object_type.index()];
-        let one = o.quantity <= 1;
-        let weapon = self.hero_extras.worn.weapon;
-        let is_wielded = Some(object) == weapon;
-        let is_swap = Some(object) == self.hero_extras.worn.swap_weapon;
-        let is_quiver = Some(object) == self.hero_extras.worn.quiver;
+    fn add_unwield_action(
+        &mut self,
+        add: &mut AddItemAction,
+        object: ObjectId,
+        is_wielded: bool,
+        is_swap: bool,
+        is_quiver: bool,
+    ) {
+        let class = self.objects.get(object).class;
         let is_weapon_tool = self.objects.is_weapon_tool(&self.catalog, object);
-        let already_worn = o.worn_mask.intersects(W_ARMOR | W_ACCESSORY);
-        let stack = if one { "item" } else { "stack" };
-        let mut add = |g: &mut Game, commands: &[&'static str], keys: &[u8], ch: u8, text: &str| {
-            g.add_menu(
-                win,
-                crate::display::NO_GLYPH,
-                ch,
-                0,
-                TextAttribute::NONE.0,
-                NO_COLOR,
-                text,
-                MENU_ITEMFLAGS_NONE,
-                true,
-            );
-            lines.push((commands.to_vec(), keys.to_vec()));
+        let (verb, action) = if is_quiver {
+            ("Quiver", "un-ready")
+        } else {
+            ("Wield", "un-wield")
         };
+        let what = if class == WEAPON_CLASS || is_weapon_tool {
+            "weapon"
+        } else {
+            "item"
+        };
+        let (which, what) = if self.objects.is_plural(&self.catalog, object) {
+            ("these", plural(what))
+        } else {
+            ("this", what.to_owned())
+        };
+        let command = if is_wielded {
+            "wield"
+        } else if is_swap {
+            "altunwield"
+        } else {
+            "quiver"
+        };
+        let text = format!("{verb} '-' to {action} {which} {what}");
+        add(self, &[command], b"-", b'-', &text);
+    }
 
-        if is_wielded || is_swap || is_quiver {
-            let (verb, action) = if is_quiver {
-                ("Quiver", "un-ready")
-            } else {
-                ("Wield", "un-wield")
-            };
-            let what = if class == WEAPON_CLASS || is_weapon_tool {
-                "weapon"
-            } else {
-                "item"
-            };
-            let (which, what) = if self.objects.is_plural(&self.catalog, object) {
-                ("these", plural(what))
-            } else {
-                ("this", what.to_owned())
-            };
-            let command = if is_wielded {
-                "wield"
-            } else if is_swap {
-                "altunwield"
-            } else {
-                "quiver"
-            };
-            let text = format!("{verb} '-' to {action} {which} {what}");
-            add(self, &[command], b"-", b'-', &text);
-        }
-        if let Some((command, text)) = self.item_apply_text(object) {
-            add(self, &[command], &[letter], b'a', &text);
-        }
-        let (name, call) = self.item_naming_classification(object);
-        if let Some(text) = name {
-            add(self, &["call"], &[b'i', letter], b'c', &text);
-        }
-        if let Some(text) = call {
-            add(self, &["call"], &[b'o', letter], b'C', &text);
-        }
-        if !already_worn {
-            let text = format!("Drop this {stack}");
-            add(self, &["drop"], &[letter], b'd', &text);
-        }
-        if object_type == TIN {
-            let which = if one { "this tin" } else { "one of these tins" };
-            let with = if weapon.is_some_and(|w| self.objects.get(w).kind == TIN_OPENER) {
-                " with your tin opener"
-            } else {
-                ""
-            };
-            let text = format!("Open {which}{with} and eat the contents");
-            add(self, &["reqmenu", "eat"], &[letter], b'e', &text);
-        } else if self.is_edible(object) {
-            let text = if one { "Eat this" } else { "Eat one of these" };
-            add(self, &["reqmenu", "eat"], &[letter], b'e', text);
-        }
+    /// Offers to wipe, scribble, engrave or write on the floor with `object`.
+    /// C: iactions.c:itemactions()
+    /// C macro: obj.h:is_blade()
+    fn add_engrave_action(
+        &mut self,
+        add: &mut AddItemAction,
+        object: ObjectId,
+        letter: u8,
+        one: bool,
+    ) {
+        let o = self.objects.get(object);
+        let (object_type, class) = (o.kind, o.class);
+        let object_class = self.catalog.object_types.types[object_type.index()];
         if object_type == TOWEL {
             add(
                 self,
@@ -379,6 +340,235 @@ impl Game {
             let text = format!("{verb} on the {floor} with {which}");
             add(self, &["engrave"], &[letter], b'E', &text);
         }
+    }
+
+    /// Offers to put on an amulet, a ring or eyewear, or says why not.
+    /// C: iactions.c:itemactions()
+    fn add_put_on_action(
+        &mut self,
+        add: &mut AddItemAction,
+        object_type: nethack_data::tables::ObjectTypeId,
+        class: i8,
+        letter: u8,
+    ) {
+        let text = if class == AMULET_CLASS {
+            Some(if self.hero_extras.worn.amulet.is_none() {
+                "Put this amulet on"
+            } else {
+                "[already wearing an amulet]"
+            })
+        } else if class == RING_CLASS || object_type == MEAT_RING {
+            Some(
+                if self.hero_extras.worn.left_ring.is_none()
+                    || self.hero_extras.worn.right_ring.is_none()
+                {
+                    "Put this ring on"
+                } else {
+                    "[both ring fingers in use]"
+                },
+            )
+        } else if matches!(object_type, BLINDFOLD | TOWEL | LENSES) {
+            Some(if self.hero_extras.worn.blindfold.is_some() {
+                "[already wearing eyewear]"
+            } else if object_type == LENSES {
+                "Put these lenses on"
+            } else if object_type == TOWEL {
+                "Put this on to blindfold yourself"
+            } else {
+                "Put this on"
+            })
+        } else {
+            None
+        };
+        if let Some(text) = text {
+            add(self, &["wear"], &[letter], b'P', text);
+        }
+    }
+
+    /// Offers to wield `object`, as a weapon or in the hero's hands, unless it
+    /// is wielded already or the hero cannot wield.
+    /// C: iactions.c:itemactions()
+    fn add_wield_action(
+        &mut self,
+        add: &mut AddItemAction,
+        object: ObjectId,
+        letter: u8,
+        stack: &str,
+        is_wielded: bool,
+        already_worn: bool,
+    ) {
+        let o = self.objects.get(object);
+        let (object_type, class) = (o.kind, o.class);
+        let is_weapon_tool = self.objects.is_weapon_tool(&self.catalog, object);
+        let form = &self.catalog.monster_types[self.hero.current_species.index()];
+        let cannot_wield = form.cant_wield();
+        if is_wielded || cannot_wield {
+            // Already wielded, or never.
+        } else if class == WEAPON_CLASS
+            || is_weapon_tool
+            || (object_type == TOWEL && o.special > 0)
+            || object_type == HEAVY_IRON_BALL
+        {
+            let text = format!("Wield this {stack} as your weapon");
+            add(self, &["wield"], &[letter], b'w', &text);
+        } else if object_type == TIN_OPENER {
+            let text = "Wield the tin opener to easily open tins";
+            add(self, &["wield"], &[letter], b'w', text);
+        } else if !already_worn {
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
+            let text = format!("Wield this {stack} in your {hands}");
+            add(self, &["wield"], &[letter], b'w', &text);
+        }
+    }
+
+    /// Offers to wear armor `object`, or says what the hero wears there already.
+    /// C: iactions.c:itemactions()
+    /// C: worn.c:armcat_to_wornmask()
+    /// C: worn.c:wearmask_to_obj()
+    fn add_wear_armor_action(&mut self, add: &mut AddItemAction, object: ObjectId, letter: u8) {
+        let object_class = self.catalog.object_types.types[self.objects.get(object).kind.index()];
+        let w = &self.hero_extras.worn;
+        let worn = match object_class.subtype {
+            ARM_SHIELD => w.shield,
+            ARM_HELM => w.helmet,
+            ARM_GLOVES => w.gloves,
+            ARM_BOOTS => w.boots,
+            ARM_CLOAK => w.cloak,
+            ARM_SHIRT => w.shirt,
+            _ => w.body_armor,
+        };
+        let text = match worn {
+            None => "Wear this armor".to_owned(),
+            Some(a) => format!("[already wearing {}]", an(&self.armor_simple_name(a))),
+        };
+        add(self, &["wear"], &[letter], b'W', &text);
+    }
+
+    /// Offers to toggle two-weapon combat for a wielded or alternate weapon.
+    /// C: iactions.c:itemactions()
+    fn add_two_weapon_action(&mut self, add: &mut AddItemAction, is_wielded: bool, is_swap: bool) {
+        let weapon = self.hero_extras.worn.weapon;
+        let two_weapon =
+            self.catalog.monster_types[self.hero.current_species.index()].could_two_weapon();
+        // C MAYBETWOWEAPON()
+        let maybe = |g: &Game, w: Option<ObjectId>| {
+            w.is_some_and(|w| {
+                (if g.objects.get(w).class == WEAPON_CLASS {
+                    !(g.objects.is_launcher(&g.catalog, w)
+                        || g.objects.is_ammo(&g.catalog, w)
+                        || g.objects.is_missile(&g.catalog, w))
+                } else {
+                    g.objects.is_weapon_tool(&g.catalog, w)
+                }) && !g.objects.bimanual(&g.catalog, w)
+            })
+        };
+        if (is_wielded || is_swap)
+            && (self.hero.two_weapon
+                || (two_weapon
+                    && self.hero_extras.worn.shield.is_none()
+                    && maybe(self, weapon)
+                    && maybe(self, self.hero_extras.worn.swap_weapon)))
+        {
+            let on_or_off = if self.hero.two_weapon { "off" } else { "on" };
+            let text = format!("Toggle two-weapon combat {on_or_off}");
+            add(self, &["twoweapon"], &[], b'X', &text);
+        }
+    }
+
+    /// Shows the item action menu for `object`, and queues the commands and
+    /// keys of the action picked.
+    /// C: iactions.c:itemactions()
+    /// C: iactions.c:itemactions_pushkeys()
+    fn finish_item_action_menu(
+        &mut self,
+        win: crate::interface::window::WindowId,
+        object: ObjectId,
+        lines: &[Keys],
+    ) {
+        let name = self.object_name_with_corpse(object);
+        let name = self.catalog.the(&mut self.program, &name);
+        self.window
+            .end_menu(win, Some(&format!("Do what with {name}?")));
+        let picks = self.select_menu(win, PICK_ONE);
+        if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
+            let (commands, keys) = &lines[pick.line];
+            for command in commands {
+                self.context.queue_extended_command(command);
+            }
+            for &key in keys {
+                self.context.queue_key(key);
+            }
+        }
+        self.destroy_window(win);
+    }
+
+    /// Shows what the hero can do with carried `object`, and queues what
+    /// the player picks.
+    /// C: iactions.c:itemactions()
+    /// C: iactions.c:itemactions_pushkeys()
+    /// C: iactions.c:ia_addmenu()
+    /// C: pager.c:ia_checkfile()
+    pub(crate) fn item_actions(&mut self, object: ObjectId) -> CommandResult {
+        let win = self.window.create_window(WindowKind::Menu);
+        self.window.start_menu(win, MENU_BEHAVE_STANDARD);
+        let mut lines: Vec<Keys> = Vec::new();
+        let o = self.objects.get(object).clone();
+        let (object_type, class) = (o.kind, o.class);
+        let letter = o.inventory_letter as u8;
+        let object_class = self.catalog.object_types.types[object_type.index()];
+        let one = o.quantity <= 1;
+        let weapon = self.hero_extras.worn.weapon;
+        let is_wielded = Some(object) == weapon;
+        let is_swap = Some(object) == self.hero_extras.worn.swap_weapon;
+        let is_quiver = Some(object) == self.hero_extras.worn.quiver;
+        let already_worn = o.worn_mask.intersects(W_ARMOR | W_ACCESSORY);
+        let stack = if one { "item" } else { "stack" };
+        let mut add = |g: &mut Game, commands: &[&'static str], keys: &[u8], ch: u8, text: &str| {
+            g.add_menu(
+                win,
+                crate::display::NO_GLYPH,
+                ch,
+                0,
+                TextAttribute::NONE.0,
+                NO_COLOR,
+                text,
+                MENU_ITEMFLAGS_NONE,
+                true,
+            );
+            lines.push((commands.to_vec(), keys.to_vec()));
+        };
+
+        if is_wielded || is_swap || is_quiver {
+            self.add_unwield_action(&mut add, object, is_wielded, is_swap, is_quiver);
+        }
+        if let Some((command, text)) = self.item_apply_text(object) {
+            add(self, &[command], &[letter], b'a', &text);
+        }
+        let (name, call) = self.item_naming_classification(object);
+        if let Some(text) = name {
+            add(self, &["call"], &[b'i', letter], b'c', &text);
+        }
+        if let Some(text) = call {
+            add(self, &["call"], &[b'o', letter], b'C', &text);
+        }
+        if !already_worn {
+            let text = format!("Drop this {stack}");
+            add(self, &["drop"], &[letter], b'd', &text);
+        }
+        if object_type == TIN {
+            let which = if one { "this tin" } else { "one of these tins" };
+            let with = if weapon.is_some_and(|w| self.objects.get(w).kind == TIN_OPENER) {
+                " with your tin opener"
+            } else {
+                ""
+            };
+            let text = format!("Open {which}{with} and eat the contents");
+            add(self, &["reqmenu", "eat"], &[letter], b'e', &text);
+        } else if self.is_edible(object) {
+            let text = if one { "Eat this" } else { "Eat one of these" };
+            add(self, &["reqmenu", "eat"], &[letter], b'e', text);
+        }
+        self.add_engrave_action(&mut add, object, letter, one);
         let shoot = self
             .objects
             .ammo_and_launcher(&self.catalog, object, weapon);
@@ -430,38 +620,7 @@ impl Game {
             }
         }
         if !already_worn {
-            let text = if class == AMULET_CLASS {
-                Some(if self.hero_extras.worn.amulet.is_none() {
-                    "Put this amulet on"
-                } else {
-                    "[already wearing an amulet]"
-                })
-            } else if class == RING_CLASS || object_type == MEAT_RING {
-                Some(
-                    if self.hero_extras.worn.left_ring.is_none()
-                        || self.hero_extras.worn.right_ring.is_none()
-                    {
-                        "Put this ring on"
-                    } else {
-                        "[both ring fingers in use]"
-                    },
-                )
-            } else if matches!(object_type, BLINDFOLD | TOWEL | LENSES) {
-                Some(if self.hero_extras.worn.blindfold.is_some() {
-                    "[already wearing eyewear]"
-                } else if object_type == LENSES {
-                    "Put these lenses on"
-                } else if object_type == TOWEL {
-                    "Put this on to blindfold yourself"
-                } else {
-                    "Put this on"
-                })
-            } else {
-                None
-            };
-            if let Some(text) = text {
-                add(self, &["wear"], &[letter], b'P', text);
-            }
+            self.add_put_on_action(&mut add, object_type, class, letter);
         }
         if class == POTION_CLASS {
             let which = if one {
@@ -542,41 +701,9 @@ impl Game {
             let text = "Try to invoke a unique power of this object";
             add(self, &["invoke"], &[letter], b'V', text);
         }
-        let form = &self.catalog.monster_types[self.hero.current_species.index()];
-        let (cannot_wield, two_weapon) = (form.cant_wield(), form.could_two_weapon());
-        if is_wielded || cannot_wield {
-            // Already wielded, or never.
-        } else if class == WEAPON_CLASS
-            || is_weapon_tool
-            || (object_type == TOWEL && o.special > 0)
-            || object_type == HEAVY_IRON_BALL
-        {
-            let text = format!("Wield this {stack} as your weapon");
-            add(self, &["wield"], &[letter], b'w', &text);
-        } else if object_type == TIN_OPENER {
-            let text = "Wield the tin opener to easily open tins";
-            add(self, &["wield"], &[letter], b'w', text);
-        } else if !already_worn {
-            let hands = plural(self.hero.body_part(&self.catalog, HAND));
-            let text = format!("Wield this {stack} in your {hands}");
-            add(self, &["wield"], &[letter], b'w', &text);
-        }
+        self.add_wield_action(&mut add, object, letter, stack, is_wielded, already_worn);
         if !already_worn && class == ARMOR_CLASS {
-            let w = &self.hero_extras.worn;
-            let worn = match object_class.subtype {
-                ARM_SHIELD => w.shield,
-                ARM_HELM => w.helmet,
-                ARM_GLOVES => w.gloves,
-                ARM_BOOTS => w.boots,
-                ARM_CLOAK => w.cloak,
-                ARM_SHIRT => w.shirt,
-                _ => w.body_armor,
-            };
-            let text = match worn {
-                None => "Wear this armor".to_owned(),
-                Some(a) => format!("[already wearing {}]", an(&self.armor_simple_name(a))),
-            };
-            add(self, &["wear"], &[letter], b'W', &text);
+            self.add_wear_armor_action(&mut add, object, letter);
         }
         let swap = if is_wielded && self.hero_extras.worn.swap_weapon.is_some() {
             Some("Swap this with your alternate weapon")
@@ -590,29 +717,7 @@ impl Game {
         if let Some(text) = swap {
             add(self, &["swap"], &[], b'x', text);
         }
-        // C MAYBETWOWEAPON()
-        let maybe = |g: &Game, w: Option<ObjectId>| {
-            w.is_some_and(|w| {
-                (if g.objects.get(w).class == WEAPON_CLASS {
-                    !(g.objects.is_launcher(&g.catalog, w)
-                        || g.objects.is_ammo(&g.catalog, w)
-                        || g.objects.is_missile(&g.catalog, w))
-                } else {
-                    g.objects.is_weapon_tool(&g.catalog, w)
-                }) && !g.objects.bimanual(&g.catalog, w)
-            })
-        };
-        if (is_wielded || is_swap)
-            && (self.hero.two_weapon
-                || (two_weapon
-                    && self.hero_extras.worn.shield.is_none()
-                    && maybe(self, weapon)
-                    && maybe(self, self.hero_extras.worn.swap_weapon)))
-        {
-            let on_or_off = if self.hero.two_weapon { "off" } else { "on" };
-            let text = format!("Toggle two-weapon combat {on_or_off}");
-            add(self, &["twoweapon"], &[], b'X', &text);
-        }
+        self.add_two_weapon_action(&mut add, is_wielded, is_swap);
         if class == WAND_CLASS {
             let text = "Zap this wand to release its magic";
             add(self, &["zap"], &[letter], b'z', text);
@@ -623,21 +728,7 @@ impl Game {
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', letter], b'/', &text);
         }
-        let name = self.object_name_with_corpse(object);
-        let name = self.catalog.the(&mut self.program, &name);
-        self.window
-            .end_menu(win, Some(&format!("Do what with {name}?")));
-        let picks = self.select_menu(win, PICK_ONE);
-        if let Some(pick) = picks.as_ref().and_then(|p| p.first()) {
-            let (commands, keys) = &lines[pick.line];
-            for command in commands {
-                self.context.queue_extended_command(command);
-            }
-            for &key in keys {
-                self.context.queue_key(key);
-            }
-        }
-        self.destroy_window(win);
+        self.finish_item_action_menu(win, object, &lines);
         CommandResult::OK
     }
 }
