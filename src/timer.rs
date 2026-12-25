@@ -15,6 +15,7 @@
 //! C: timeout.c
 
 use crate::display::Display;
+use crate::end_of_game::game_panic;
 use crate::game::Clock;
 use crate::game::Hero;
 use crate::game::{Game, LevelExtras, MonsterId, ObjectId};
@@ -104,11 +105,21 @@ impl Game {
         index_of_function: i16,
         arg: TimerArg,
     ) -> bool {
-        assert!(
-            (TIMER_LEVEL..=TIMER_MONSTER).contains(&kind)
-                && (0..NUM_TIME_FUNCS).contains(&index_of_function),
-            "start_timer ({kind}: {index_of_function})"
-        );
+        if !((TIMER_LEVEL..=TIMER_MONSTER).contains(&kind)
+            && (0..NUM_TIME_FUNCS).contains(&index_of_function))
+        {
+            let kind_name = match kind {
+                0 => "none",
+                TIMER_LEVEL => "level",
+                TIMER_GLOBAL => "global",
+                TIMER_OBJECT => "object",
+                TIMER_MONSTER => "monster",
+                _ => "unknown",
+            };
+            game_panic(format_args!(
+                "start_timer ({kind_name}: {index_of_function})"
+            ));
+        }
         if self
             .level_extras
             .timers
@@ -897,7 +908,8 @@ impl Game {
                 && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let species = self.objects.get(object).corpse_species;
-                let name = self.catalog.monster_types[species as usize].names[2].expect("a name");
+                let name = self.catalog.monster_types[species as usize].names[2]
+                    .expect("every monster type has a neutral name");
                 let name = crate::object::names::grammar::an(name);
                 self.petrify_hero(&format!("tripping over {name} corpse"));
             }
@@ -1075,7 +1087,12 @@ impl Game {
         {
             return false;
         }
-        let tin = self.context.action.tin.tin.expect("a tin");
+        let tin = self
+            .context
+            .action
+            .tin
+            .tin
+            .expect("the tin is set before the occupation of opening it starts");
         // Make sure hero still has access to tin.
         if !(self.objects.carried(tin) || (self.object_here(tin) && self.can_reach_floor(true))) {
             return false;
@@ -1301,7 +1318,11 @@ impl Game {
         } else if let Some(container) = container {
             let mut outer = container;
             while self.objects.get(outer).location == OBJ_CONTAINED {
-                outer = self.objects.get(outer).container.expect("contained");
+                outer = self
+                    .objects
+                    .get(outer)
+                    .container
+                    .expect("an object contained in another records its container");
             }
             let old_weight = self.objects.get(outer).weight;
             self.objects.container_weight(&self.catalog, container);
@@ -1390,7 +1411,9 @@ impl Game {
                 (HATCH_EGG, TimerArg::Object(o)) => self.hatch_egg(o, current.timeout),
                 (SHRINK_GLOB, TimerArg::Object(o)) => self.shrink_glob(o, current.timeout),
                 (MELT_ICE_AWAY, TimerArg::Location(at)) => self.ice_melts_away(at),
-                (function, _) => panic!("timer function {function} going off is not ported yet"),
+                (function, _) => unreachable!(
+                    "timer function {function}: start_timer()'s callers and the save codec pair each function with its argument"
+                ),
             }
         }
     }
@@ -1493,7 +1516,11 @@ impl Game {
                 return true;
             }
             crate::object::OBJ_MINVENT if visible && !hidden => {
-                let carrier = self.objects.get(object).carrier.expect("a carrier");
+                let carrier = self
+                    .objects
+                    .get(object)
+                    .carrier
+                    .expect("an object in a monster's inventory records its carrier");
                 let c = self.monsters.get(carrier);
                 let (c_x, c_y) = (c.position.x, c.position.y);
                 // The monster carrying the figurine might be invisible.
@@ -1641,7 +1668,10 @@ impl Game {
                         .artifact_light_radius(&self.hero_extras, object),
                 )
             }
-            kind => panic!("begin burn: unexpected {}", kind.0),
+            kind => unreachable!(
+                "begin burn: unexpected {}: only light sources are lit; C reports this with impossible()",
+                kind.0
+            ),
         };
         match turns {
             Some(turns) => {
