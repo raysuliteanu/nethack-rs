@@ -3504,6 +3504,26 @@ mod tests {
         assert_eq!(panic_from(&save, practise), None);
     }
 
+    /// A timer to revive a corpse is on a statue: as in C, reviving it is
+    /// impossible and the game goes on.
+    #[test]
+    fn statues_with_revival_timers_are_impossible() {
+        use crate::timer::{REVIVE_MON, TIMER_OBJECT, TimerArg};
+        use nethack_data::tables::ids::{PM_TROLL, STATUE};
+        let save = damaged_save(|g| {
+            let statue = g.make_object(STATUE, false, false);
+            g.objects.get_mut(statue).corpse_species = i32::from(PM_TROLL.0);
+            g.add_to_inventory(statue);
+            let when = g.clock.moves + 1;
+            g.start_timer(when, TIMER_OBJECT, REVIVE_MON, TimerArg::Object(statue));
+        });
+        let revive = |g: &mut Game| {
+            g.clock.moves = g.level_extras.timers[0].timeout;
+            g.run_timers();
+        };
+        assert_eq!(panic_from(&save, revive), None);
+    }
+
     /// The hero is past the highest experience level, or below the first.
     #[test]
     fn impossible_experience_levels_are_refused() {

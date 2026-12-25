@@ -213,8 +213,13 @@ impl Game {
     /// C: zap.c:revive()
     pub(crate) fn revive(&mut self, corpse: ObjectId, by_hero: bool) -> Option<MonsterId> {
         let mut corpse = corpse;
+        if self.objects.get(corpse).kind != CORPSE {
+            // A revival timer of a damaged file can be on another object.
+            let name = self.object_name(corpse);
+            self.impossible(&format!("Attempting to revive {name}?"));
+            return None;
+        }
         let o = self.objects.get(corpse);
-        assert!(o.kind == CORPSE, "attempting to revive a non-corpse");
         let species = Species(o.corpse_species as i16);
         let location = o.location;
         let container = o.container.filter(|_| location == OBJ_CONTAINED);
