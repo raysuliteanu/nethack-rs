@@ -938,7 +938,13 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
             if y % 2 == 0 {
                 y += if direction == W_SOUTH { 1 } else { -1 };
             }
-            game.walk_from(x, y, Some(feature_kind));
+            game.level.walk_from(
+                &game.level_generation,
+                &mut game.rng,
+                x,
+                y,
+                Some(feature_kind),
+            );
             if already_stocked {
                 game.fill_empty_maze();
             }
@@ -1007,7 +1013,13 @@ pub(super) unsafe extern "C" fn des_level_init(state: *mut ffi::lua_State) -> c_
                         terrain(background_char).expect("a map character"),
                     );
                 }
-                2 => game.create_maze(corridor_width, wall_thickness, remove_dead_ends),
+                2 => game.level.create_maze(
+                    &mut game.level_generation,
+                    &mut game.rng,
+                    corridor_width,
+                    wall_thickness,
+                    remove_dead_ends,
+                ),
                 3 => {
                     return raise_error(
                         state,

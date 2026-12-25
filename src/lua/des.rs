@@ -17,7 +17,7 @@ use std::ffi::{CStr, c_int};
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
 use crate::dungeon::DungeonTopology;
-use crate::dungeon::level::Terrain;
+use crate::dungeon::level::{Level, Terrain};
 use crate::game::{Game, Hero};
 use crate::level_generation::LevelGeneration;
 use crate::monster::creation::non_coaligned;
@@ -306,19 +306,26 @@ pub(super) fn location_coord(
     (x, y)
 }
 
-/// A script coordinate relative to the room or map being made.
-/// C: sp_lev.c:cvt_to_abscoord()
-pub(super) fn absolute_coord(game: &Game, x: i16, y: i16) -> nethack_data::support::coord::Coord {
-    if let Some(room) = game.level_generation.current_room {
-        let room = game.level.room(room);
-        nethack_data::support::coord::Coord {
-            x: x + room.low_x,
-            y: y + room.low_y,
-        }
-    } else {
-        nethack_data::support::coord::Coord {
-            x: x + game.level_generation.map_origin_x,
-            y: y + game.level_generation.map_origin_y,
+impl LevelGeneration {
+    /// A script coordinate relative to the room or map being made.
+    /// C: sp_lev.c:cvt_to_abscoord()
+    pub(super) fn absolute_coord(
+        &self,
+        level: &Level,
+        x: i16,
+        y: i16,
+    ) -> nethack_data::support::coord::Coord {
+        if let Some(room) = self.current_room {
+            let room = level.room(room);
+            nethack_data::support::coord::Coord {
+                x: x + room.low_x,
+                y: y + room.low_y,
+            }
+        } else {
+            nethack_data::support::coord::Coord {
+                x: x + self.map_origin_x,
+                y: y + self.map_origin_y,
+            }
         }
     }
 }

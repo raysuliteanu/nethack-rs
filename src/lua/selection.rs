@@ -17,7 +17,7 @@ use super::ffi;
 use super::{LUA_TFUNCTION, raise_error};
 
 const LUA_TNUMBER: c_int = 3;
-use crate::dungeon::level::{COLNO, ROWNO};
+use crate::dungeon::level::{COLNO, Level, ROWNO};
 use crate::game::Game;
 use crate::level_generation::LevelGeneration;
 use crate::level_generation::rooms::Rect;
@@ -533,17 +533,16 @@ fn abs_coord(game: &mut Game, x: i16, y: i16) -> (i16, i16) {
     )
 }
 
-/// C: sp_lev.c:cvt_to_relcoord()
-fn to_relative_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match game.level_generation.selection_current_room() {
-        Some(room) => {
-            let room = game.level.room(room);
-            (x - room.low_x, y - room.low_y)
+impl LevelGeneration {
+    /// C: sp_lev.c:cvt_to_relcoord()
+    fn to_relative_coord(&self, level: &Level, x: i16, y: i16) -> (i16, i16) {
+        match self.selection_current_room() {
+            Some(room) => {
+                let room = level.room(room);
+                (x - room.low_x, y - room.low_y)
+            }
+            None => (x - self.map_origin_x, y - self.map_origin_y),
         }
-        None => (
-            x - game.level_generation.map_origin_x,
-            y - game.level_generation.map_origin_y,
-        ),
     }
 }
 
@@ -1301,7 +1300,7 @@ unsafe extern "C" fn selection_random_coord(state: *mut ffi::lua_State) -> c_int
             let selected = picked.random_coord(&mut game.rng, remove);
             *game.level_generation.selection_at(slot) = picked;
             let (x, y) = match selected {
-                Some((x, y)) => to_relative_coord(game, x, y),
+                Some((x, y)) => game.level_generation.to_relative_coord(&game.level, x, y),
                 None => (-1, -1),
             };
             ffi::lua_settop(state, 0);
@@ -1328,7 +1327,10 @@ unsafe extern "C" fn selection_iterate(state: *mut ffi::lua_State) -> c_int {
                     if !selection.get(x, y) {
                         continue;
                     }
-                    let relative = to_relative_coord(game(state), x, y);
+                    let relative = {
+                        let game = game(state);
+                        game.level_generation.to_relative_coord(&game.level, x, y)
+                    };
                     ffi::lua_pushvalue(state, 2);
                     ffi::lua_pushinteger(state, i64::from(relative.0));
                     ffi::lua_pushinteger(state, i64::from(relative.1));

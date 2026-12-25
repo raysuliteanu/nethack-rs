@@ -1357,7 +1357,7 @@ unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 
         if argument_count == 2 {
             let x = ffi::lua_tointegerx(state, 1, std::ptr::null_mut()) as i16;
             let y = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
-            let (x, y) = obj::to_absolute_coord(game, x, y);
+            let (x, y) = game.level_generation.to_absolute_coord(&game.level, x, y);
             ffi::lua_pushinteger(state, i64::from(x));
             ffi::lua_pushinteger(state, i64::from(y));
             2
@@ -1370,7 +1370,7 @@ unsafe extern "C" fn absolute_coord_callback(state: *mut ffi::lua_State) -> i32 
                 v
             };
             let (x, y) = (required(c"x"), required(c"y"));
-            let (x, y) = obj::to_absolute_coord(game, x, y);
+            let (x, y) = game.level_generation.to_absolute_coord(&game.level, x, y);
             ffi::lua_createtable(state, 0, 2);
             for (name, value) in [(c"x", x), (c"y", y)] {
                 ffi::lua_pushinteger(state, i64::from(value));
@@ -1529,7 +1529,9 @@ unsafe extern "C" fn start_timer_at_callback(state: *mut ffi::lua_State) -> i32 
             }
             let when = ffi::luaL_checkinteger(state, 4);
             let game = game_from_upvalue(state);
-            let position = des::absolute_coord(&*game, x, y);
+            let position = (*game)
+                .level_generation
+                .absolute_coord(&(*game).level, x, y);
             if crate::dungeon::level::is_on_map(position.x, position.y) {
                 let arg = crate::timer::TimerArg::Location(position);
                 (*game).stop_timer(crate::timer::MELT_ICE_AWAY, arg);

@@ -320,7 +320,8 @@ impl Game {
                         return;
                     }
                     let m = if flags & MKTRAP_MAZEFLAG != 0 {
-                        self.random_maze_position()
+                        self.level
+                            .random_maze_position(&self.level_generation, &mut self.rng)
                     } else {
                         let room = current_room.expect("checked above");
                         let (found, m) = self.level.random_room_free_spot(room, &mut self.rng);

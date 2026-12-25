@@ -785,7 +785,9 @@ impl Game {
             return;
         }
         if x == 0 && self.level.rooms.is_empty() {
-            let m = self.random_maze_position();
+            let m = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             (x, y) = (m.x, m.y);
         } else if x == 0 {
             let room = self

@@ -26,6 +26,7 @@ use std::ffi::{CStr, c_char, c_int};
 use super::des::rooms_and_maps::set_int;
 use super::ffi;
 use super::{LUA_TSTRING, LUA_TTABLE, raise_error};
+use crate::dungeon::level::Level;
 use crate::game::{Game, ObjectId};
 use crate::level_generation::LevelGeneration;
 use crate::object::{OBJ_CONTAINED, OBJ_FLOOR, OBJ_FREE};
@@ -515,24 +516,18 @@ unsafe extern "C" fn obj_new_from_name(state: *mut ffi::lua_State) -> c_int {
     })
 }
 
-/// Converts coordinates relative to the room whose contents are being made,
-/// or else to the map being placed, to map ones.
-/// C: sp_lev.c:cvt_to_abscoord()
-pub(super) fn to_absolute_coord(game: &Game, x: i16, y: i16) -> (i16, i16) {
-    match game
-        .level_generation
-        .level_script
-        .as_ref()
-        .and(game.level_generation.current_room)
-    {
-        Some(current_room) => {
-            let room = game.level.room(current_room);
-            (x + room.low_x, y + room.low_y)
+impl LevelGeneration {
+    /// Converts coordinates relative to the room whose contents are being made,
+    /// or else to the map being placed, to map ones.
+    /// C: sp_lev.c:cvt_to_abscoord()
+    pub(super) fn to_absolute_coord(&self, level: &Level, x: i16, y: i16) -> (i16, i16) {
+        match self.level_script.as_ref().and(self.current_room) {
+            Some(current_room) => {
+                let room = level.room(current_room);
+                (x + room.low_x, y + room.low_y)
+            }
+            None => (x + self.map_origin_x, y + self.map_origin_y),
         }
-        None => (
-            x + game.level_generation.map_origin_x,
-            y + game.level_generation.map_origin_y,
-        ),
     }
 }
 
@@ -546,7 +541,7 @@ unsafe extern "C" fn obj_at_location(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let x = ffi::luaL_checkinteger(state, 1) as i16;
             let y = ffi::luaL_checkinteger(state, 2) as i16;
-            let (x, y) = to_absolute_coord(game, x, y);
+            let (x, y) = game.level_generation.to_absolute_coord(&game.level, x, y);
             ffi::lua_settop(state, -3);
             let top = game.level.objects_at[x as usize * crate::dungeon::level::ROWNO + y as usize];
             push_lua_object(state, game, top);
@@ -567,7 +562,7 @@ unsafe extern "C" fn obj_place(state: *mut ffi::lua_State) -> c_int {
             let game = game(state);
             let x = ffi::luaL_checkinteger(state, 2) as i16;
             let y = ffi::luaL_checkinteger(state, 3) as i16;
-            let (x, y) = to_absolute_coord(game, x, y);
+            let (x, y) = game.level_generation.to_absolute_coord(&game.level, x, y);
             ffi::lua_settop(state, -4);
             if let Some(object) = game.level_generation.lua_object(low) {
                 game.extract_object(object);
@@ -793,7 +788,7 @@ unsafe extern "C" fn obj_bury(state: *mut ffi::lua_State) -> c_int {
                 3 => {
                     let x = ffi::lua_tointegerx(state, 2, std::ptr::null_mut()) as i16;
                     let y = ffi::lua_tointegerx(state, 3, std::ptr::null_mut()) as i16;
-                    Some(to_absolute_coord(game, x, y))
+                    Some(game.level_generation.to_absolute_coord(&game.level, x, y))
                 }
                 _ => return raise_error(state, "l_obj_bury: Wrong args"),
             };

@@ -860,7 +860,9 @@ impl Game {
         {
             let mut below = here;
             below.level += 1;
-            let at = self.random_maze_position();
+            let at = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             self.level.stairway_add(at, false, false, below);
             self.level.cell_mut(at).expect("on the map").terrain = Terrain::Stairs;
         }

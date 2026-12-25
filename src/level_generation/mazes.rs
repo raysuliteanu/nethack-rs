@@ -41,224 +41,6 @@ fn maze_move(x: &mut i16, y: &mut i16, direction: usize) {
 }
 
 impl Game {
-    /// Whether the maze can grow two steps from (`x`, `y`) in `direction`.
-    /// C: mkmaze.c:okay()
-    fn maze_step_ok(&self, mut x: i16, mut y: i16, direction: usize) -> bool {
-        maze_move(&mut x, &mut y, direction);
-        maze_move(&mut x, &mut y, direction);
-        !(x < 3
-            || y < 3
-            || x > self.level_generation.maze_max_x
-            || y > self.level_generation.maze_max_y
-            || self.level.terrain_on_map(x, y) != Terrain::Stone)
-    }
-
-    /// Opens a wall at random next to dead ends.
-    /// C: mkmaze.c:maze_remove_deadends()
-    fn maze_remove_dead_ends(&mut self, terrain: Terrain) {
-        // C ACCESSIBLE()
-        let accessible = |t: Terrain| t >= Terrain::Door;
-        for x in 2..self.level_generation.maze_max_x {
-            for y in 2..self.level_generation.maze_max_y {
-                if !(accessible(self.level.terrain_on_map(x, y)) && x % 2 != 0 && y % 2 != 0) {
-                    continue;
-                }
-                let mut open_directions = Vec::new();
-                let mut direction_count = 0;
-                for direction in 0..4 {
-                    let (mut dx, mut dy) = (x, y);
-                    maze_move(&mut dx, &mut dy, direction);
-                    if !self.level_generation.maze_in_bounds(dx, dy) {
-                        direction_count += 1;
-                        continue;
-                    }
-                    let (mut dx2, mut dy2) = (x, y);
-                    maze_move(&mut dx2, &mut dy2, direction);
-                    maze_move(&mut dx2, &mut dy2, direction);
-                    if !self.level_generation.maze_in_bounds(dx2, dy2) {
-                        direction_count += 1;
-                        continue;
-                    }
-                    if !accessible(self.level.terrain_on_map(dx, dy))
-                        && accessible(self.level.terrain_on_map(dx2, dy2))
-                    {
-                        open_directions.push(direction);
-                        direction_count += 1;
-                    }
-                }
-                if direction_count >= 3 && !open_directions.is_empty() {
-                    let direction =
-                        open_directions[self.rng.below(open_directions.len() as i32) as usize];
-                    let (mut dx, mut dy) = (x, y);
-                    maze_move(&mut dx, &mut dy, direction);
-                    self.level.set_terrain_at(dx, dy, terrain);
-                }
-            }
-        }
-    }
-
-    /// Makes a maze with corridors `corridor_width` wide and walls `wall_thickness`
-    /// thick (-1 for random), optionally without dead ends.
-    /// C: mkmaze.c:create_maze()
-    pub(crate) fn create_maze(
-        &mut self,
-        mut corridor_width: i32,
-        mut wall_thickness: i32,
-        remove_dead_ends: bool,
-    ) {
-        let saved_max_x = self.level_generation.maze_max_x;
-        let saved_max_y = self.level_generation.maze_max_y;
-        if corridor_width == -1 {
-            corridor_width = self.rng.roll(4);
-        }
-        if wall_thickness == -1 {
-            wall_thickness = self.rng.roll(4) - corridor_width;
-        }
-        wall_thickness = wall_thickness.clamp(1, 5);
-        corridor_width = corridor_width.clamp(1, 5);
-        let scale = corridor_width + wall_thickness;
-        let half_width = i32::from(self.level_generation.maze_max_x) / scale;
-        let half_height = i32::from(self.level_generation.maze_max_y) / scale;
-        let (width_step, height_step) = ((half_width * 2) as i16, (half_height * 2) as i16);
-        if self.level.corridor_maze {
-            for x in 2..width_step {
-                for y in 2..height_step {
-                    self.level.set_terrain_at(x, y, Terrain::Stone);
-                }
-            }
-        } else {
-            for x in 2..=width_step {
-                for y in 2..=height_step {
-                    let terrain = if x % 2 != 0 && y % 2 != 0 {
-                        Terrain::Stone
-                    } else {
-                        Terrain::HorizontalWall
-                    };
-                    self.level.set_terrain_at(x, y, terrain);
-                }
-            }
-        }
-        // Bounds for maze0xy() and walkfrom().
-        self.level_generation.maze_max_x = width_step;
-        self.level_generation.maze_max_y = height_step;
-        let start = self.level_generation.maze_start_position(&mut self.rng);
-        self.walk_from(start.x, start.y, None);
-        if remove_dead_ends {
-            self.maze_remove_dead_ends(if self.level.corridor_maze {
-                Terrain::Corridor
-            } else {
-                Terrain::Room
-            });
-        }
-        self.level_generation.maze_max_x = saved_max_x;
-        self.level_generation.maze_max_y = saved_max_y;
-        // Scale the maze up if needed.
-        if scale > 2 {
-            let mut open_map = vec![
-                vec![Terrain::Stone; crate::dungeon::level::ROWNO];
-                crate::dungeon::level::COLNO
-            ];
-            for x in 1..self.level_generation.maze_max_x {
-                for y in 1..self.level_generation.maze_max_y {
-                    open_map[x as usize][y as usize] = self.level.terrain_on_map(x, y);
-                }
-            }
-            let (mut cell_x, mut x) = (2, 2);
-            while cell_x < self.level_generation.maze_max_x {
-                let cell_width = if x % 2 != 0 {
-                    corridor_width
-                } else if x == 2 || x == width_step {
-                    1
-                } else {
-                    wall_thickness
-                } as i16;
-                let (mut cell_y, mut y) = (2, 2);
-                while cell_y < self.level_generation.maze_max_y {
-                    let cell_height = if y % 2 != 0 {
-                        corridor_width
-                    } else if y == 2 || y == height_step {
-                        1
-                    } else {
-                        wall_thickness
-                    } as i16;
-                    for dx in 0..cell_width {
-                        for dy in 0..cell_height {
-                            if cell_x + dx >= self.level_generation.maze_max_x
-                                || cell_y + dy >= self.level_generation.maze_max_y
-                            {
-                                break;
-                            }
-                            self.level.set_terrain_at(
-                                cell_x + dx,
-                                cell_y + dy,
-                                open_map[x as usize][y as usize],
-                            );
-                        }
-                    }
-                    cell_y += cell_height;
-                    y += 1;
-                }
-                cell_x += cell_width;
-                x += 1;
-            }
-        }
-    }
-
-    /// Carves a maze of `terrain` (a corridor or floor by the level's kind of
-    /// maze for `None`) from (`x`, `y`). Like C's, it recurses, and each
-    /// call carries on from where its last recursion started.
-    /// C: mkmaze.c:walkfrom()
-    pub(crate) fn walk_from(&mut self, mut x: i16, mut y: i16, terrain: Option<Terrain>) {
-        let terrain = terrain.unwrap_or(if self.level.corridor_maze {
-            Terrain::Corridor
-        } else {
-            Terrain::Room
-        });
-        let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
-        // It might still be on the edge of a map; don't overwrite.
-        if cell.terrain != Terrain::Door {
-            cell.terrain = terrain;
-            cell.door_flags = 0;
-        }
-        loop {
-            let dirs: Vec<usize> = (0..4).filter(|&a| self.maze_step_ok(x, y, a)).collect();
-            if dirs.is_empty() {
-                return;
-            }
-            let direction = dirs[self.rng.below(dirs.len() as i32) as usize];
-            maze_move(&mut x, &mut y, direction);
-            self.level.set_terrain_at(x, y, terrain);
-            maze_move(&mut x, &mut y, direction);
-            self.walk_from(x, y, Some(terrain));
-        }
-    }
-
-    /// A random spot in the maze's passages.
-    /// C: mkmaze.c:mazexy()
-    pub(crate) fn random_maze_position(&mut self) -> Coord {
-        let allowed_terrain = if self.level.corridor_maze {
-            Terrain::Corridor
-        } else {
-            Terrain::Room
-        };
-        for _ in 0..100 {
-            let x = self.rng.roll(i32::from(self.level_generation.maze_max_x)) as i16;
-            let y = self.rng.roll(i32::from(self.level_generation.maze_max_y)) as i16;
-            if self.level.terrain_on_map(x, y) == allowed_terrain {
-                return Coord { x, y };
-            }
-        }
-        // 100 random attempts failed; try every spot.
-        for x in 1..=self.level_generation.maze_max_x {
-            for y in 1..=self.level_generation.maze_max_y {
-                if self.level.terrain_on_map(x, y) == allowed_terrain {
-                    return Coord { x, y };
-                }
-            }
-        }
-        panic!("mazexy: can't find a place!");
-    }
-
     /// Picks where the vibrating square goes on the invocation level: far
     /// enough from the up stairs and the map's edges for the invocation
     /// area.
@@ -312,7 +94,9 @@ impl Game {
     /// C: mkmaze.c:populate_maze()
     fn populate_maze(&mut self) {
         for _ in 0..self.rng.range(8, 11) {
-            let start = self.random_maze_position();
+            let start = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             let class = if self.rng.below(2) != 0 {
                 GEM_CLASS
             } else {
@@ -321,19 +105,27 @@ impl Game {
             self.make_random_object_at(class, start.x, start.y, true);
         }
         for _ in 0..self.rng.range(10, 2) {
-            let start = self.random_maze_position();
+            let start = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             self.make_object_at(BOULDER, start.x, start.y, true, false);
         }
         for _ in 0..self.rng.below(3) {
-            let start = self.random_maze_position();
+            let start = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             self.make_monster(Some(PM_MINOTAUR), start, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(5, 7) {
-            let start = self.random_maze_position();
+            let start = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             self.make_monster(None, start, NO_MM_FLAGS);
         }
         for _ in 0..self.rng.range(6, 7) {
-            let start = self.random_maze_position();
+            let start = self
+                .level
+                .random_maze_position(&self.level_generation, &mut self.rng);
             self.make_gold(0, start.x, start.y);
         }
         for _ in 0..self.rng.range(6, 7) {
@@ -356,9 +148,16 @@ impl Game {
         self.level.corridor_maze = self.rng.below(3) == 0;
         if self.rng.below(2) != 0 {
             let remove_dead_ends = self.rng.below(5) == 0;
-            self.create_maze(-1, -1, remove_dead_ends);
+            self.level.create_maze(
+                &mut self.level_generation,
+                &mut self.rng,
+                -1,
+                -1,
+                remove_dead_ends,
+            );
         } else {
-            self.create_maze(1, 1, false);
+            self.level
+                .create_maze(&mut self.level_generation, &mut self.rng, 1, 1, false);
         }
         if !self.level.corridor_maze {
             self.level.wallify(
@@ -368,13 +167,267 @@ impl Game {
                 self.level_generation.maze_max_y,
             );
         }
-        let start = self.random_maze_position();
+        let start = self
+            .level
+            .random_maze_position(&self.level_generation, &mut self.rng);
         self.place_stairs(start, true, false);
-        let start = self.random_maze_position();
+        let start = self
+            .level
+            .random_maze_position(&self.level_generation, &mut self.rng);
         self.place_stairs(start, false, false);
         let branch = self.topology.is_branch_level(level);
         self.place_branch(branch, 0, 0);
         self.populate_maze();
+    }
+}
+
+impl Level {
+    /// Whether the maze can grow two steps from (`x`, `y`) in `direction`.
+    /// C: mkmaze.c:okay()
+    fn maze_step_ok(
+        &self,
+        level_generation: &LevelGeneration,
+        mut x: i16,
+        mut y: i16,
+        direction: usize,
+    ) -> bool {
+        maze_move(&mut x, &mut y, direction);
+        maze_move(&mut x, &mut y, direction);
+        !(x < 3
+            || y < 3
+            || x > level_generation.maze_max_x
+            || y > level_generation.maze_max_y
+            || self.terrain_on_map(x, y) != Terrain::Stone)
+    }
+
+    /// Opens a wall at random next to dead ends.
+    /// C: mkmaze.c:maze_remove_deadends()
+    fn maze_remove_dead_ends(
+        &mut self,
+        level_generation: &LevelGeneration,
+        rng: &mut GameRng,
+        terrain: Terrain,
+    ) {
+        // C ACCESSIBLE()
+        let accessible = |t: Terrain| t >= Terrain::Door;
+        for x in 2..level_generation.maze_max_x {
+            for y in 2..level_generation.maze_max_y {
+                if !(accessible(self.terrain_on_map(x, y)) && x % 2 != 0 && y % 2 != 0) {
+                    continue;
+                }
+                let mut open_directions = Vec::new();
+                let mut direction_count = 0;
+                for direction in 0..4 {
+                    let (mut dx, mut dy) = (x, y);
+                    maze_move(&mut dx, &mut dy, direction);
+                    if !level_generation.maze_in_bounds(dx, dy) {
+                        direction_count += 1;
+                        continue;
+                    }
+                    let (mut dx2, mut dy2) = (x, y);
+                    maze_move(&mut dx2, &mut dy2, direction);
+                    maze_move(&mut dx2, &mut dy2, direction);
+                    if !level_generation.maze_in_bounds(dx2, dy2) {
+                        direction_count += 1;
+                        continue;
+                    }
+                    if !accessible(self.terrain_on_map(dx, dy))
+                        && accessible(self.terrain_on_map(dx2, dy2))
+                    {
+                        open_directions.push(direction);
+                        direction_count += 1;
+                    }
+                }
+                if direction_count >= 3 && !open_directions.is_empty() {
+                    let direction =
+                        open_directions[rng.below(open_directions.len() as i32) as usize];
+                    let (mut dx, mut dy) = (x, y);
+                    maze_move(&mut dx, &mut dy, direction);
+                    self.set_terrain_at(dx, dy, terrain);
+                }
+            }
+        }
+    }
+
+    /// Makes a maze with corridors `corridor_width` wide and walls `wall_thickness`
+    /// thick (-1 for random), optionally without dead ends.
+    /// C: mkmaze.c:create_maze()
+    pub(crate) fn create_maze(
+        &mut self,
+        level_generation: &mut LevelGeneration,
+        rng: &mut GameRng,
+        mut corridor_width: i32,
+        mut wall_thickness: i32,
+        remove_dead_ends: bool,
+    ) {
+        let saved_max_x = level_generation.maze_max_x;
+        let saved_max_y = level_generation.maze_max_y;
+        if corridor_width == -1 {
+            corridor_width = rng.roll(4);
+        }
+        if wall_thickness == -1 {
+            wall_thickness = rng.roll(4) - corridor_width;
+        }
+        wall_thickness = wall_thickness.clamp(1, 5);
+        corridor_width = corridor_width.clamp(1, 5);
+        let scale = corridor_width + wall_thickness;
+        let half_width = i32::from(level_generation.maze_max_x) / scale;
+        let half_height = i32::from(level_generation.maze_max_y) / scale;
+        let (width_step, height_step) = ((half_width * 2) as i16, (half_height * 2) as i16);
+        if self.corridor_maze {
+            for x in 2..width_step {
+                for y in 2..height_step {
+                    self.set_terrain_at(x, y, Terrain::Stone);
+                }
+            }
+        } else {
+            for x in 2..=width_step {
+                for y in 2..=height_step {
+                    let terrain = if x % 2 != 0 && y % 2 != 0 {
+                        Terrain::Stone
+                    } else {
+                        Terrain::HorizontalWall
+                    };
+                    self.set_terrain_at(x, y, terrain);
+                }
+            }
+        }
+        // Bounds for maze0xy() and walkfrom().
+        level_generation.maze_max_x = width_step;
+        level_generation.maze_max_y = height_step;
+        let start = level_generation.maze_start_position(rng);
+        self.walk_from(level_generation, rng, start.x, start.y, None);
+        if remove_dead_ends {
+            self.maze_remove_dead_ends(
+                level_generation,
+                rng,
+                if self.corridor_maze {
+                    Terrain::Corridor
+                } else {
+                    Terrain::Room
+                },
+            );
+        }
+        level_generation.maze_max_x = saved_max_x;
+        level_generation.maze_max_y = saved_max_y;
+        // Scale the maze up if needed.
+        if scale > 2 {
+            let mut open_map = vec![
+                vec![Terrain::Stone; crate::dungeon::level::ROWNO];
+                crate::dungeon::level::COLNO
+            ];
+            for x in 1..level_generation.maze_max_x {
+                for y in 1..level_generation.maze_max_y {
+                    open_map[x as usize][y as usize] = self.terrain_on_map(x, y);
+                }
+            }
+            let (mut cell_x, mut x) = (2, 2);
+            while cell_x < level_generation.maze_max_x {
+                let cell_width = if x % 2 != 0 {
+                    corridor_width
+                } else if x == 2 || x == width_step {
+                    1
+                } else {
+                    wall_thickness
+                } as i16;
+                let (mut cell_y, mut y) = (2, 2);
+                while cell_y < level_generation.maze_max_y {
+                    let cell_height = if y % 2 != 0 {
+                        corridor_width
+                    } else if y == 2 || y == height_step {
+                        1
+                    } else {
+                        wall_thickness
+                    } as i16;
+                    for dx in 0..cell_width {
+                        for dy in 0..cell_height {
+                            if cell_x + dx >= level_generation.maze_max_x
+                                || cell_y + dy >= level_generation.maze_max_y
+                            {
+                                break;
+                            }
+                            self.set_terrain_at(
+                                cell_x + dx,
+                                cell_y + dy,
+                                open_map[x as usize][y as usize],
+                            );
+                        }
+                    }
+                    cell_y += cell_height;
+                    y += 1;
+                }
+                cell_x += cell_width;
+                x += 1;
+            }
+        }
+    }
+
+    /// Carves a maze of `terrain` (a corridor or floor by the level's kind of
+    /// maze for `None`) from (`x`, `y`). Like C's, it recurses, and each
+    /// call carries on from where its last recursion started.
+    /// C: mkmaze.c:walkfrom()
+    pub(crate) fn walk_from(
+        &mut self,
+        level_generation: &LevelGeneration,
+        rng: &mut GameRng,
+        mut x: i16,
+        mut y: i16,
+        terrain: Option<Terrain>,
+    ) {
+        let terrain = terrain.unwrap_or(if self.corridor_maze {
+            Terrain::Corridor
+        } else {
+            Terrain::Room
+        });
+        let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+        // It might still be on the edge of a map; don't overwrite.
+        if cell.terrain != Terrain::Door {
+            cell.terrain = terrain;
+            cell.door_flags = 0;
+        }
+        loop {
+            let dirs: Vec<usize> = (0..4)
+                .filter(|&a| self.maze_step_ok(level_generation, x, y, a))
+                .collect();
+            if dirs.is_empty() {
+                return;
+            }
+            let direction = dirs[rng.below(dirs.len() as i32) as usize];
+            maze_move(&mut x, &mut y, direction);
+            self.set_terrain_at(x, y, terrain);
+            maze_move(&mut x, &mut y, direction);
+            self.walk_from(level_generation, rng, x, y, Some(terrain));
+        }
+    }
+
+    /// A random spot in the maze's passages.
+    /// C: mkmaze.c:mazexy()
+    pub(crate) fn random_maze_position(
+        &self,
+        level_generation: &LevelGeneration,
+        rng: &mut GameRng,
+    ) -> Coord {
+        let allowed_terrain = if self.corridor_maze {
+            Terrain::Corridor
+        } else {
+            Terrain::Room
+        };
+        for _ in 0..100 {
+            let x = rng.roll(i32::from(level_generation.maze_max_x)) as i16;
+            let y = rng.roll(i32::from(level_generation.maze_max_y)) as i16;
+            if self.terrain_on_map(x, y) == allowed_terrain {
+                return Coord { x, y };
+            }
+        }
+        // 100 random attempts failed; try every spot.
+        for x in 1..=level_generation.maze_max_x {
+            for y in 1..=level_generation.maze_max_y {
+                if self.terrain_on_map(x, y) == allowed_terrain {
+                    return Coord { x, y };
+                }
+            }
+        }
+        panic!("mazexy: can't find a place!");
     }
 }
 
