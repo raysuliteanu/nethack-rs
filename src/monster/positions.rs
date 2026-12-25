@@ -98,7 +98,7 @@ impl Game {
         if t.nonliving() || vampire || t.breathless() || t.immune_poison_gas() {
             return PoisonGasEffect::None;
         }
-        let (x, y) = self.creature_position(creature);
+        let (x, y) = self.monsters.creature_position(&self.hero, creature);
         let water_level = self.topology.is_named(self.hero.level, "water");
         if (t.symbol == S_EEL || water_level) && self.is_pool(x, y) {
             return PoisonGasEffect::None;

@@ -20,7 +20,9 @@ use crate::dungeon::level::Level;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO};
 use crate::dungeon::teleport::RLOC_NOMSG;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::items::*;
 use crate::monster::movement::NO_TRAP_FLAGS;
@@ -105,7 +107,7 @@ impl Game {
                 m.worm_number = segments;
                 m.last_move = moves;
                 self.off_level_lists.following_pets = Some(monster);
-            } else if self.stays_accessible(monster) {
+            } else if self.monsters.stays_accessible(&self.hero, monster) {
                 let here = self.hero.level;
                 self.migrate_to_level(monster, here, MIGR_EXACT_XY);
             } else if leashed {
@@ -749,14 +751,16 @@ impl Game {
             _ => self.deal_with_overcrowding(monster),
         }
     }
+}
 
+impl MonsterStore {
     /// Whether `monster` is kept at hand when the hero leaves it behind: the
     /// Wizard, so that his harassment can fetch him, and those with special
     /// attachment to a particular level when on some other level.
     /// C: dog.c:keep_mon_accessible()
-    fn stays_accessible(&self, monster: MonsterId) -> bool {
-        let here = self.hero.level;
-        let m = self.monsters.get(monster);
+    fn stays_accessible(&self, hero: &Hero, monster: MonsterId) -> bool {
+        let here = hero.level;
+        let m = self.get(monster);
         let extensions = m.extensions.as_ref();
         let shopkeeper_away = m.is_shopkeeper
             && extensions

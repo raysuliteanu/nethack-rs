@@ -1395,7 +1395,7 @@ impl Game {
                 .can_see_location(m.position.x, m.position.y)
                 && self.display.vision.could_see(m.position.x, m.position.y)
         };
-        if normally && self.monster_visible(monster) && !m.invisible {
+        if normally && self.monsters.monster_visible(&self.hero, monster) && !m.invisible {
             how_seen |= MONSEEN_NORMAL;
         }
         if hero_sees_monster && m.invisible {

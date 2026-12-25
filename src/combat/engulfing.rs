@@ -568,7 +568,7 @@ impl Game {
                 if found_hero && !unaffected {
                     // Sometimes you're affected even if it's invisible.
                     let level = self.hero.experience_level;
-                    let bright = self.monster_visible(monster) || {
+                    let bright = self.monsters.monster_visible(&self.hero, monster) || {
                         damage /= 2;
                         self.rng.roll(damage) > level
                     };

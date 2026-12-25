@@ -971,7 +971,7 @@ impl Game {
             return false;
         };
         let kind = i32::from(self.level.traps[trap].kind);
-        self.steed_shares_position();
+        self.monsters.steed_shares_position(&self.hero);
         let killed = match kind {
             ARROW_TRAP => self.missile_hits_monster(8, steed, missile, 0, false),
             DART_TRAP => self.missile_hits_monster(7, steed, missile, 0, false),
@@ -1100,17 +1100,6 @@ impl Game {
             .is_some_and(|saddle| self.objects.get(saddle).cursed)
     }
 
-    /// A ridden steed always shares the hero's location.
-    /// C: dungeon.c:u_on_newpos()
-    pub(crate) fn steed_shares_position(&mut self) {
-        if let Some(steed) = self.hero.steed {
-            let hero = self.hero.position;
-            let m = self.monsters.get_mut(steed);
-            m.position.x = hero.x;
-            m.position.y = hero.y;
-        }
-    }
-
     /// Whether the hero's steed cannot go on; with `check_eating`, also
     /// because it is eating.
     /// C: steed.c:stucksteed()
@@ -1169,6 +1158,17 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// A ridden steed always shares the hero's location.
+    /// C: dungeon.c:u_on_newpos()
+    pub(crate) fn steed_shares_position(&mut self, hero: &Hero) {
+        if let Some(steed) = hero.steed {
+            let hero = hero.position;
+            let m = self.get_mut(steed);
+            m.position.x = hero.x;
+            m.position.y = hero.y;
+        }
+    }
+
     /// Whether monster `monster` can wear a saddle.
     /// C: steed.c:can_saddle()
     pub fn can_saddle(&self, catalog: &Catalog, monster: MonsterId) -> bool {

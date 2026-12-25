@@ -120,17 +120,6 @@ impl Game {
         }
     }
 
-    /// Where creature `creature` is.
-    pub(crate) fn creature_position(&self, creature: Creature) -> (i16, i16) {
-        match creature {
-            Creature::Hero => (self.hero.position.x, self.hero.position.y),
-            Creature::Monster(id) => {
-                let m = self.monsters.get(id);
-                (m.position.x, m.position.y)
-            }
-        }
-    }
-
     /// The weapon creature `creature` wields.
     fn creature_weapon(&self, creature: Creature) -> Option<ObjectId> {
         match creature {
@@ -163,19 +152,6 @@ impl Game {
                 _ => None,
             },
         }
-    }
-
-    /// Whether monster `monster` is next to the hero.
-    /// C macro: you.h:m_next2u()
-    pub(crate) fn monster_next_to_hero(&self, monster: MonsterId) -> bool {
-        self.monster_distance_to_hero(monster) <= 2
-    }
-
-    /// The squared distance from monster `monster` to the hero.
-    /// C macro: hack.h:mdistu()
-    pub(crate) fn monster_distance_to_hero(&self, monster: MonsterId) -> i32 {
-        let m = self.monsters.get(monster);
-        self.hero.distance_to_hero(m.position.x, m.position.y)
     }
 
     /// Whether monster `monster` has a clear line of sight to (`x`, `y`).
@@ -664,17 +640,6 @@ impl Game {
         }
     }
 
-    /// Gives monster `monster` the hero's intrinsic resistances.
-    /// C: mondata.c:give_u_to_m_resistances()
-    pub(crate) fn give_hero_resistances(&mut self, monster: MonsterId) {
-        for property in FIRE_RES..=STONE_RES {
-            if self.hero.properties[property].intrinsic & INTRINSIC != 0 {
-                self.monsters.get_mut(monster).intrinsics |=
-                    crate::object::worn::resistance_to_monster_resistance(property);
-            }
-        }
-    }
-
     /// Whether monster `monster` resists the hero's conflict this time.
     /// C: mondata.c:resist_conflict()
     pub(crate) fn resists_conflict(&mut self, monster: MonsterId) -> bool {
@@ -759,6 +724,41 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Where creature `creature` is.
+    pub(crate) fn creature_position(&self, hero: &Hero, creature: Creature) -> (i16, i16) {
+        match creature {
+            Creature::Hero => (hero.position.x, hero.position.y),
+            Creature::Monster(id) => {
+                let m = self.get(id);
+                (m.position.x, m.position.y)
+            }
+        }
+    }
+
+    /// Whether monster `monster` is next to the hero.
+    /// C macro: you.h:m_next2u()
+    pub(crate) fn monster_next_to_hero(&self, hero: &Hero, monster: MonsterId) -> bool {
+        self.monster_distance_to_hero(hero, monster) <= 2
+    }
+
+    /// The squared distance from monster `monster` to the hero.
+    /// C macro: hack.h:mdistu()
+    pub(crate) fn monster_distance_to_hero(&self, hero: &Hero, monster: MonsterId) -> i32 {
+        let m = self.get(monster);
+        hero.distance_to_hero(m.position.x, m.position.y)
+    }
+
+    /// Gives monster `monster` the hero's intrinsic resistances.
+    /// C: mondata.c:give_u_to_m_resistances()
+    pub(crate) fn give_hero_resistances(&mut self, hero: &Hero, monster: MonsterId) {
+        for property in FIRE_RES..=STONE_RES {
+            if hero.properties[property].intrinsic & INTRINSIC != 0 {
+                self.get_mut(monster).intrinsics |=
+                    crate::object::worn::resistance_to_monster_resistance(property);
+            }
+        }
+    }
+
     /// The first object of type `object_type` that monster `monster` carries.
     /// C: mthrowu.c:m_carrying()
     pub(crate) fn monster_carries(

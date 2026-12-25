@@ -65,8 +65,8 @@ impl Game {
     /// C: uhitm.c:hmonas()
     pub(super) fn hero_attacks_in_form(&mut self, monster: MonsterId) {
         // Not used here but many of the attacks' effects need this.
-        self.context.fight_state.visible =
-            self.can_see_monster(monster) || self.monster_next_to_hero(monster);
+        self.context.fight_state.visible = self.can_see_monster(monster)
+            || self.monsters.monster_next_to_hero(&self.hero, monster);
         // With just one touch/claw/weapon attack, both rings matter; with more
         // than one, alternate right and left.
         let defender = Creature::Monster(monster);
@@ -868,7 +868,7 @@ impl Game {
                         .monsters
                         .monster_type_of(&self.catalog, monster)
                         .sticks()
-                    && self.monster_next_to_hero(monster)
+                    && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
                     self.set_hero_stuck_to(Some(monster)); // It's now stuck to you.
                     if barbs {

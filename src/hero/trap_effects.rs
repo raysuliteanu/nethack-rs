@@ -891,7 +891,7 @@ impl Game {
         // Monsters have no specific strength, so use player strength, except
         // for a strong one.
         if let Some(steed) = self.hero.steed.filter(|_| tells) {
-            self.steed_shares_position();
+            self.monsters.steed_shares_position(&self.hero);
             if self.trigger_monster_trap(steed, flags)
                 == crate::monster::movement::TrapResult::Finished
             {

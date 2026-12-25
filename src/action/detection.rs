@@ -356,7 +356,7 @@ impl Game {
             (FOOD_CLASS, "food")
         };
         let stale = self.clear_stale_map(class, false);
-        self.steed_shares_position();
+        self.monsters.steed_shares_position(&self.hero);
         let hero = self.hero.position;
         let floor = self.objects.object_chain(self.level.floor_objects);
         let (mut away, mut here) = (false, false);
@@ -527,7 +527,7 @@ impl Game {
                 }
             }
         }
-        self.steed_shares_position();
+        self.monsters.steed_shares_position(&self.hero);
         // A monster that looks like such an object.
         let mimicked = |g: &Self, monster: MonsterId| {
             let m = g.monsters.get(monster);
@@ -855,7 +855,7 @@ impl Game {
     /// uses it up).
     /// C: detect.c:trap_detect()
     pub(super) fn detect_traps(&mut self, source: Option<ObjectId>) -> bool {
-        self.steed_shares_position();
+        self.monsters.steed_shares_position(&self.hero);
         let as_gold = source.is_some_and(|source| self.objects.get(source).cursed);
         let hero = self.hero.position;
         let mut here = false;

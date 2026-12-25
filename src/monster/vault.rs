@@ -916,7 +916,9 @@ impl Game {
     fn announce_angry_guard(&mut self, guard: MonsterId) {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
-        if !self.display.vision.can_see_location(x, y) || !self.monster_visible(guard) {
+        if !self.display.vision.can_see_location(x, y)
+            || !self.monsters.monster_visible(&self.hero, guard)
+        {
             let what = if self
                 .monsters
                 .monster_carries(&self.objects, guard, TIN_WHISTLE)
@@ -1102,7 +1104,7 @@ impl Game {
             self.announce_angry_guard(guard);
             return Some(SpecialMove::Ordinary);
         }
-        if self.monster_distance_to_hero(guard) <= 10 * 10 {
+        if self.monsters.monster_distance_to_hero(&self.hero, guard) <= 10 * 10 {
             self.guard_says("Well, begone.");
         }
         self.monsters.guard_info_mut(guard).done = true;

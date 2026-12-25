@@ -302,7 +302,7 @@ impl Game {
                 self.print_message(&format!("Message:  {text}."));
             }
             let scroll = self.make_object(SCR_MAIL, false, false);
-            if !self.monster_next_to_hero(daemon) && !self.hero.deaf() {
+            if !self.monsters.monster_next_to_hero(&self.hero, daemon) && !self.hero.deaf() {
                 self.verbalize("Catch!");
             }
             self.window

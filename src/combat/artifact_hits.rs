@@ -180,7 +180,7 @@ impl Game {
             return;
         }
         if element == AD_ELEC && applies {
-            let (x, y) = self.creature_position(hit.defender);
+            let (x, y) = self.monsters.creature_position(&self.hero, hit.defender);
             self.wake_monsters_near(x, y, 4 * 4);
         }
         let odds = if element == AD_ELEC { 5 } else { 4 };
@@ -464,7 +464,7 @@ impl Game {
                 && let Creature::Monster(m) = hit.defender
                 && !self.can_spot_monster(m)
             {
-                let (x, y) = self.creature_position(hit.defender);
+                let (x, y) = self.monsters.creature_position(&self.hero, hit.defender);
                 self.map_invisible(x, y);
             }
         }
@@ -550,7 +550,7 @@ impl Game {
             if resisted {
                 let resists = verb_tense(Some(subject), "resist");
                 self.print_message(&format!("{victim} {resists}!"));
-                let (x, y) = self.creature_position(hit.defender);
+                let (x, y) = self.monsters.creature_position(&self.hero, hit.defender);
                 self.shield_effect(x, y);
             }
             if (stuns || confuses) && self.flags.verbose {

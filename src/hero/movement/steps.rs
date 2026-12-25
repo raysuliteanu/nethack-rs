@@ -277,7 +277,7 @@ impl Game {
                 crate::monster::creation::APPEARANCE_FURNITURE
                     | crate::monster::creation::APPEARANCE_OBJECT
             ) && !self.hero.protected_from_shape_changers();
-            if (!self.hero.blind() && self.monster_visible(monster) && !hidden)
+            if (!self.hero.blind() && self.monsters.monster_visible(&self.hero, monster) && !hidden)
                 || self.senses_monster(monster)
             {
                 self.set_multi_turn(0);
@@ -337,7 +337,7 @@ impl Game {
         self.hero.position.y += self.hero.dy as i16;
         self.hero_leaves_cloud(hero_x, hero_y);
         if self.hero.steed.is_some() {
-            self.steed_shares_position();
+            self.monsters.steed_shares_position(&self.hero);
             self.exercise_riding();
         }
         // If safepet at destination then move the pet to the hero's previous
@@ -435,7 +435,7 @@ impl Game {
         if m.position == (at) {
             return false;
         }
-        if !self.monster_next_to_hero(holder) {
+        if !self.monsters.monster_next_to_hero(&self.hero, holder) {
             // Perhaps it fled (or was teleported or ... ).
             self.set_hero_stuck_to(None);
             return false;
@@ -1247,7 +1247,7 @@ impl Game {
                         crate::monster::creation::APPEARANCE_FURNITURE
                             | crate::monster::creation::APPEARANCE_OBJECT
                     )
-                    && self.monster_visible(monster)
+                    && self.monsters.monster_visible(&self.hero, monster)
                     // Running movement and not a hostile monster, or it blocks
                     // our move direction and we're not traveling.
                     && ((run != 1 && !self.is_safe_monster(monster))

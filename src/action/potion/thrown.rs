@@ -70,7 +70,7 @@ impl Game {
     pub(crate) fn potion_hits(&mut self, target: Creature, potion: ObjectId, source: PotionSource) {
         let bottle = self.hero.bottle_name(&mut self.rng);
         let mut hits_saddle = None;
-        let (x, y) = self.creature_position(target);
+        let (x, y) = self.monsters.creature_position(&self.hero, target);
         let distance;
         match target {
             Creature::Hero => {

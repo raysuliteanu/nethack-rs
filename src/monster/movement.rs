@@ -102,7 +102,7 @@ impl Game {
             if seen && !self.hero.unaware(&self.context) {
                 self.print_monster_message(Some(monster), "KABOOM!!  You see a door explode.");
             } else if !self.hero.deaf() {
-                let how = if self.monster_distance_to_hero(monster) > 7 * 7 {
+                let how = if self.monsters.monster_distance_to_hero(&self.hero, monster) > 7 * 7 {
                     "distant"
                 } else {
                     "nearby"
@@ -180,7 +180,9 @@ impl Game {
             .monster_type_of(&self.catalog, monster)
             .is_rider()
         {
-            if !self.hero.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
+            if !self.hero.deaf()
+                && self.monsters.monster_distance_to_hero(&self.hero, monster) < 4 * 4
+            {
                 if self.can_spot_monster(monster) {
                     let m = self.monsters.get(monster);
                     let (monster_x, monster_y) = (m.position.x, m.position.y);
@@ -280,7 +282,7 @@ impl Game {
                         .has_no_attacks());
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             if threatening
-                && self.monster_distance_to_hero(monster) <= NOTICE_LIMIT
+                && self.monsters.monster_distance_to_hero(&self.hero, monster) <= NOTICE_LIMIT
                 // And the monster was not already in view and close.
                 && (!already_seen
                     || !self.display.vision.could_see(x, y)
@@ -316,7 +318,7 @@ impl Game {
             APPEARANCE_FURNITURE | APPEARANCE_OBJECT
         );
         if self.display.vision.could_see(m.position.x, m.position.y)
-            && self.monster_distance_to_hero(monster) <= 100
+            && self.monsters.monster_distance_to_hero(&self.hero, monster) <= 100
             && (!self.hero.stealth() || (m.species == PM_ETTIN && self.rng.below(10) != 0))
             && (!sound_sleeper || self.rng.below(50) == 0)
             && (self.hero.aggravates_monsters()
@@ -606,7 +608,7 @@ impl Game {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} concentrates."));
         }
-        if self.monster_distance_to_hero(monster) > BOLT_LIM * BOLT_LIM {
+        if self.monsters.monster_distance_to_hero(&self.hero, monster) > BOLT_LIM * BOLT_LIM {
             self.you("sense a faint wave of psychic energy.");
             return;
         }
@@ -679,7 +681,7 @@ impl Game {
     /// C: monmove.c:m_everyturn_effect()
     pub(crate) fn monster_every_turn_effect(&mut self, creature: Creature) {
         if self.creature_type(creature).index == i32::from(PM_FOG_CLOUD.0) {
-            let (x, y) = self.creature_position(creature);
+            let (x, y) = self.monsters.creature_position(&self.hero, creature);
             if !self.level.closed_door(x, y) && self.level.visible_region_at(x, y).is_none() {
                 self.create_gas_cloud(x, y, 1, 0);
             }
@@ -936,7 +938,9 @@ impl Game {
                 }
                 MonsterMove::Moved => {
                     // If confused grabber has wandered off, let go.
-                    if self.hero.stuck_to == Some(monster) && !self.monster_next_to_hero(monster) {
+                    if self.hero.stuck_to == Some(monster)
+                        && !self.monsters.monster_next_to_hero(&self.hero, monster)
+                    {
                         self.unstick_monster(monster);
                     }
                     let ceiling = self.topology.has_ceiling(self.hero.level);

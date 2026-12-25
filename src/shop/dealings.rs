@@ -422,7 +422,11 @@ impl Game {
         let (mut near, mut seen) = (0, 0);
         let all = self.monsters.shopkeepers(&self.level, false);
         for &shopkeeper in &all {
-            if self.monster_distance_to_hero(shopkeeper) <= 2 {
+            if self
+                .monsters
+                .monster_distance_to_hero(&self.hero, shopkeeper)
+                <= 2
+            {
                 // Next to an irate shopkeeper? Prioritize that.
                 if next_to_hero.is_some_and(|s| self.monsters.is_angry(s)) {
                     continue;
@@ -466,7 +470,12 @@ impl Game {
                 .into_iter()
                 .find(|&s| self.can_spot_monster(s))
                 .expect("one is seen");
-            if Some(shopkeeper) != resident && self.monster_distance_to_hero(shopkeeper) > 2 {
+            if Some(shopkeeper) != resident
+                && self
+                    .monsters
+                    .monster_distance_to_hero(&self.hero, shopkeeper)
+                    > 2
+            {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 self.print_message(&format!(
                     "{name} is not near enough to receive your payment."
@@ -505,7 +514,9 @@ impl Game {
             self.print_message(&format!("{name} is not interested in your payment."));
             return ECMD_OK;
         }
-        if Some(monster) != resident && self.monster_distance_to_hero(monster) > 2 {
+        if Some(monster) != resident
+            && self.monsters.monster_distance_to_hero(&self.hero, monster) > 2
+        {
             let name = self.shopkeeper_name_upper(monster);
             self.print_message(&format!("{name} is too far to receive your payment."));
             return ECMD_OK;
@@ -1291,7 +1302,11 @@ impl Game {
             if helpless {
                 takes.push_str("wakes up and ");
             }
-            if self.monster_distance_to_hero(shopkeeper) > 2 {
+            if self
+                .monsters
+                .monster_distance_to_hero(&self.hero, shopkeeper)
+                > 2
+            {
                 takes.push_str("comes and ");
             }
             takes.push_str("takes");

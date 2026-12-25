@@ -303,8 +303,8 @@ impl Game {
         self.options.instance_flags.suppress_price += i32::from(unpaid);
         if !(self.is_pool(monster_x, monster_y) && !self.underwater()) {
             let sees_object = self.display.vision.can_see_location(monster_x, monster_y);
-            let saw_pet =
-                self.display.vision.can_see_location(x, y) && self.monster_visible(monster);
+            let saw_pet = self.display.vision.can_see_location(x, y)
+                && self.monsters.monster_visible(&self.hero, monster);
             let verb = if devour { "devours" } else { "eats" };
             // Observe the action if either new location is in view and
             // monster is visible, or old location was.

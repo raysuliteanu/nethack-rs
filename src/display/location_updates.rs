@@ -440,7 +440,7 @@ impl Game {
             }
             let r = self.hero.xray_range.max(1);
             if !self.hero.blind()
-                && self.monster_visible(m)
+                && self.monsters.monster_visible(&self.hero, m)
                 && monster_info.appearance_kind() != APPEARANCE_FURNITURE
                 && monster_info.appearance_kind() != APPEARANCE_OBJECT
                 && self.hero.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
@@ -679,7 +679,7 @@ impl Game {
                 }
             } else {
                 let see_it = monster.is_some_and(|m| {
-                    self.monster_visible(m)
+                    self.monsters.monster_visible(&self.hero, m)
                         || (!worm_tail
                             && (self.telepathy_senses_monster(m) || self.match_warn_of_monster(m)))
                 });
@@ -722,13 +722,13 @@ impl Game {
             && {
                 let see_it = self.telepathy_senses_monster(m)
                     || self.match_warn_of_monster(m)
-                    || (self.see_with_infrared(m) && self.monster_visible(m));
+                    || (self.see_with_infrared(m) && self.monsters.monster_visible(&self.hero, m));
                 see_it || (self.hero.detect_monsters() && !self.monsters.is_worm_tail(m, x, y))
             }
         {
             let see_it = self.telepathy_senses_monster(m)
                 || self.match_warn_of_monster(m)
-                || (self.see_with_infrared(m) && self.monster_visible(m));
+                || (self.see_with_infrared(m) && self.monsters.monster_visible(&self.hero, m));
             let tail = self.monsters.is_worm_tail(m, x, y);
             self.display_monster(x, y, m, if see_it { 0 } else { DETECTED }, tail);
         } else if let Some(m) = self.level.monster_at_position(x, y)

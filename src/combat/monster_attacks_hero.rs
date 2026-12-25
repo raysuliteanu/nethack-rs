@@ -154,7 +154,10 @@ impl Game {
     /// Monster `monster` swings `weapon` at the hero.
     /// C: mhitu.c:mswings()
     fn report_swing_at_hero(&mut self, monster: MonsterId, weapon: ObjectId, bash: bool) {
-        if self.flags.verbose && !self.hero.blind() && self.monster_visible(monster) {
+        if self.flags.verbose
+            && !self.hero.blind()
+            && self.monsters.monster_visible(&self.hero, monster)
+        {
             let name = self.monster_name_upper(monster);
             let (verb, his) = self.in_call_order(
                 |g| g.objects.swing_verb(&g.catalog, &mut g.rng, weapon, bash),
@@ -456,7 +459,7 @@ impl Game {
     /// C: mhitu.c:mattacku()
     pub(crate) fn monster_attacks_hero(&mut self, monster: MonsterId) -> bool {
         // Is it near you?  Affects your actions.
-        let ranged = self.monster_distance_to_hero(monster) > 3;
+        let ranged = self.monsters.monster_distance_to_hero(&self.hero, monster) > 3;
         let mut situation = self.attack_situation(monster);
         if !ranged {
             self.set_multi_turn(0);
@@ -491,7 +494,8 @@ impl Game {
             }
             // Orcs like to steal and eat horses and the like.
             let odds = if t.is_orc() { 2 } else { 4 };
-            if self.rng.below(odds) == 0 && self.monster_next_to_hero(monster) {
+            if self.rng.below(odds) == 0 && self.monsters.monster_next_to_hero(&self.hero, monster)
+            {
                 return self.monster_attacks_steed(monster, steed);
             }
         }
@@ -644,7 +648,7 @@ impl Game {
         // Make sure steed is still alive and within range.
         if result & ATTACK_DEFENDER_DIED != 0
             || self.hero.steed.is_none()
-            || !self.monster_next_to_hero(monster)
+            || !self.monsters.monster_next_to_hero(&self.hero, monster)
         {
             return false;
         }
@@ -828,7 +832,7 @@ impl Game {
         if let Some(w) = weapon {
             let bash = self.objects.is_polearm(&self.catalog, w)
                 && ArtifactNumber(self.objects.get(w).artifact as i16) != ART_SNICKERSNEE
-                && self.monster_next_to_hero(monster);
+                && self.monsters.monster_next_to_hero(&self.hero, monster);
             bonus = self.weapon_to_hit(w, Creature::Hero);
             *to_hit += bonus;
             self.report_swing_at_hero(monster, w, bash);

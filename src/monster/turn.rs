@@ -134,7 +134,8 @@ impl Game {
             }
         } else if t.symbol == S_EEL
             && !self.monsters.get(monster).undetected
-            && (self.monsters.get(monster).fleeing || !self.monster_next_to_hero(monster))
+            && (self.monsters.get(monster).fleeing
+                || !self.monsters.monster_next_to_hero(&self.hero, monster))
             && !self.can_see_monster(monster)
             && self.rng.below(4) == 0
             && self.hide_under(monster)
@@ -149,7 +150,8 @@ impl Game {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
             if self.display.vision.can_see_location(x, y)
-                && self.monster_distance_to_hero(monster) <= BOLT_LIM * BOLT_LIM
+                && self.monsters.monster_distance_to_hero(&self.hero, monster)
+                    <= BOLT_LIM * BOLT_LIM
                 && self.fight_any_monster(monster)
             {
                 return false;
@@ -519,7 +521,8 @@ impl Game {
             });
         if held
             || (t.ceiling_hider() && !self.topology.has_ceiling(self.hero.level))
-            || (self.senses_monster(monster) && self.monster_next_to_hero(monster))
+            || (self.senses_monster(monster)
+                && self.monsters.monster_next_to_hero(&self.hero, monster))
         {
             return false;
         }

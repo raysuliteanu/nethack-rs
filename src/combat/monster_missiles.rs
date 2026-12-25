@@ -1514,7 +1514,9 @@ impl Game {
         target: Option<MonsterId>,
     ) -> bool {
         if self.monsters.get(monster).cancelled {
-            if !self.hero.deaf() && self.monster_distance_to_hero(monster) < BOLT_RANGE * BOLT_RANGE
+            if !self.hero.deaf()
+                && self.monsters.monster_distance_to_hero(&self.hero, monster)
+                    < BOLT_RANGE * BOLT_RANGE
             {
                 if self.can_spot_monster(monster) {
                     let whose = possessive(&self.monster_name(monster));

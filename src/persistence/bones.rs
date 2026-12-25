@@ -358,7 +358,7 @@ impl Game {
                 self.hero.rises_as = NON_PM.0; // In case caller cares.
                 return false;
             };
-            self.give_hero_resistances(monster);
+            self.monsters.give_hero_resistances(&self.hero, monster);
             self.monsters.name_monster(monster, &name);
             self.update_location(x, y);
             // Turning into slime isn't rising--keep hold of the inventory.

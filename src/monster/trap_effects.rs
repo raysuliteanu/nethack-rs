@@ -529,11 +529,12 @@ impl Game {
             } else {
                 BOLT_RANGE - 3
             };
-            let place = if self.monster_distance_to_hero(monster) <= range * range {
-                "nearby"
-            } else {
-                "in the distance"
-            };
+            let place =
+                if self.monsters.monster_distance_to_hero(&self.hero, monster) <= range * range {
+                    "nearby"
+                } else {
+                    "in the distance"
+                };
             self.you_hear(&format!("{note} squeak {place}."));
         }
         // Wake up nearby monsters.
@@ -1214,7 +1215,7 @@ impl Game {
             self.you_see(&format!("a strange vibration beneath {what}."));
         } else {
             // Notice something (hearing uses a larger threshold for 'nearby').
-            let place = if self.monster_distance_to_hero(monster) <= 2 * 2 {
+            let place = if self.monsters.monster_distance_to_hero(&self.hero, monster) <= 2 * 2 {
                 "nearby"
             } else {
                 "in the distance"

@@ -2535,7 +2535,7 @@ impl Game {
                     .vision
                     .can_see_location(m.position.x, m.position.y)
                     || self.senses_monster(d)
-                    || (aggressor.is_hero() && self.monster_next_to_hero(d))
+                    || (aggressor.is_hero() && self.monsters.monster_next_to_hero(&self.hero, d))
             }
         };
         if verbose && visible {
@@ -2805,8 +2805,8 @@ impl Game {
         // Decide where the first step will place the target; not accurate for
         // being knocked out of saddle but doesn't need to be; used for
         // test_move() and for message before actual hurtle.
-        let (x, y) = self.creature_position(defender);
-        let (aggressor_x, aggressor_y) = self.creature_position(aggressor);
+        let (x, y) = self.monsters.creature_position(&self.hero, defender);
+        let (aggressor_x, aggressor_y) = self.monsters.creature_position(&self.hero, aggressor);
         let dx = sign_of(i32::from(x - aggressor_x)) as i16;
         let dy = sign_of(i32::from(y - aggressor_y)) as i16;
         // Can't move most targets into or out of a doorway diagonally.

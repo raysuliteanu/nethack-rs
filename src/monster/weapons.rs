@@ -555,7 +555,8 @@ impl Game {
                     .monster_body_part(&self.catalog, monster, HAND);
                 self.print_message(&format!("{what} {how} in {name} {hand}!"));
             } else if self.display.vision.can_see_location(x, y) {
-                let place = if self.monster_distance_to_hero(monster) <= 5 * 5 {
+                let place = if self.monsters.monster_distance_to_hero(&self.hero, monster) <= 5 * 5
+                {
                     "nearby"
                 } else {
                     "in the distance"

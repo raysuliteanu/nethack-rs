@@ -395,7 +395,7 @@ impl Game {
             }
             count += 1;
             if self.can_spot_monster(id) && m.can_move {
-                if self.monster_next_to_hero(id) {
+                if self.monsters.monster_next_to_hero(&self.hero, id) {
                     near += 1;
                 } else {
                     seen += 1;

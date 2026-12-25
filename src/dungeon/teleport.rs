@@ -599,7 +599,7 @@ impl Game {
                 self.hero_on_new_position(x, y);
                 self.check_special_room(false);
                 self.redraw_screen();
-            } else if !self.monster_next_to_hero(monster) {
+            } else if !self.monsters.monster_next_to_hero(&self.hero, monster) {
                 self.unstick_monster(monster);
             }
         }

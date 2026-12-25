@@ -181,7 +181,7 @@ impl Game {
         }
         // Trident is highly effective against swimmers.
         if kind == TRIDENT && t.is_swimmer() {
-            let (x, y) = self.creature_position(creature);
+            let (x, y) = self.monsters.creature_position(&self.hero, creature);
             if self.is_pool(x, y) {
                 bonus += 4;
             } else if matches!(t.symbol, S_EEL | S_SNAKE) {

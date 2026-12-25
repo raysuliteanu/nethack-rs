@@ -153,7 +153,7 @@ impl Game {
         } else {
             BOLT_LIM - 3
         };
-        self.monster_distance_to_hero(monster) <= range * range
+        self.monsters.monster_distance_to_hero(&self.hero, monster) <= range * range
     }
 
     /// What happens to monster `monster` before it uses `object`: something
@@ -361,7 +361,7 @@ impl Game {
             let senses = self.senses_monster(monster);
             if !senses
                 && self.display.vision.could_see(x, y)
-                && self.monster_distance_to_hero(monster) <= 10 * 10
+                && self.monsters.monster_distance_to_hero(&self.hero, monster) <= 10 * 10
             {
                 self.map_invisible(x, y);
             }
@@ -484,7 +484,7 @@ impl Game {
             return None;
         }
         if trying_to_flee
-            && !self.monster_next_to_hero(monster)
+            && !self.monsters.monster_next_to_hero(&self.hero, monster)
             && self.is_blocked_by_monsters(monster)
         {
             return None;
@@ -1739,7 +1739,7 @@ impl Game {
                 && m.weapon == Some(id)
                 // Hero's location must be known and adjacent.
                 && self.hero.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
-                && self.monster_next_to_hero(monster)
+                && self.monsters.monster_next_to_hero(&self.hero, monster)
                 // Don't bother if it can't work (this doesn't prevent cursed
                 // weapons from being targeted).
                 && !self.hero.swallowed
@@ -2041,7 +2041,7 @@ impl Game {
         };
         // How far off others are affected.
         let reach = level * 30;
-        let (at_x, at_y) = self.creature_position(bugler);
+        let (at_x, at_y) = self.monsters.creature_position(&self.hero, bugler);
         for id in self.monsters.monster_chain(self.level.monsters) {
             if !self.monsters.contains(id) || self.monsters.get(id).is_dead() {
                 continue;
@@ -2267,7 +2267,7 @@ impl Game {
             9 => 4,
             _ => 1, // Case 0, 1, 2, 3.
         };
-        let distance = self.monster_distance_to_hero(monster);
+        let distance = self.monsters.monster_distance_to_hero(&self.hero, monster);
         let nearby = distance <= 7 * 7;
         // Chosen once, so that it stays the same for each item.
         let pronoun = if seen { self.monster_he(monster) } else { "" };

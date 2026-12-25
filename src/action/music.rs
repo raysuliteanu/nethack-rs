@@ -55,7 +55,7 @@ impl Game {
     fn noise_wakes_monsters(&mut self, distance: i32) {
         for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster) {
-                let d = self.monster_distance_to_hero(monster);
+                let d = self.monsters.monster_distance_to_hero(&self.hero, monster);
                 if d < distance {
                     self.noise_wakes_monster(monster, d < distance / 3);
                 }
@@ -68,7 +68,7 @@ impl Game {
     fn music_puts_monsters_to_sleep(&mut self, distance: i32) {
         for monster in self.monsters.living_monsters(&self.level) {
             if !self.monsters.is_alive(monster)
-                || self.monster_distance_to_hero(monster) >= distance
+                || self.monsters.monster_distance_to_hero(&self.hero, monster) >= distance
             {
                 continue;
             }
@@ -88,7 +88,7 @@ impl Game {
             if !self.monsters.is_alive(monster)
                 || self.monsters.monster_type_of(&self.catalog, monster).symbol != S_SNAKE
                 || !self.monsters.get(monster).can_move
-                || self.monster_distance_to_hero(monster) >= distance
+                || self.monsters.monster_distance_to_hero(&self.hero, monster) >= distance
             {
                 continue;
             }
@@ -126,7 +126,7 @@ impl Game {
             if self.monsters.is_alive(monster)
                 && self.monsters.monster_type_of(&self.catalog, monster).symbol == S_NYMPH
                 && self.monsters.get(monster).can_move
-                && self.monster_distance_to_hero(monster) < distance
+                && self.monsters.monster_distance_to_hero(&self.hero, monster) < distance
             {
                 self.monsters.get_mut(monster).sleeping = false;
                 self.monsters.music_calms_monster(monster);
@@ -147,7 +147,7 @@ impl Game {
         let distance = if self.hero.swallowed { 0 } else { distance };
         for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster)
-                && self.monster_distance_to_hero(monster) <= distance
+                && self.monsters.monster_distance_to_hero(&self.hero, monster) <= distance
                 && (!self.monster_resists(monster, TOOL_CLASS, 0, false)
                     || self.monsters.get(monster).is_shopkeeper)
             {

@@ -125,7 +125,7 @@ impl Game {
         self.hero.position = nethack_data::support::coord::Coord { x, y };
         self.bring_into_view(x, y);
         self.hero.undetected = false;
-        self.steed_shares_position();
+        self.monsters.steed_shares_position(&self.hero);
         if self.hero.level != self.hero.previous_level {
             self.hero.previous_position.x = x;
             self.hero.previous_position.y = y;

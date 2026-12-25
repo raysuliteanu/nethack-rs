@@ -13,7 +13,9 @@
 
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::Killer;
+use crate::game::Hero;
 use crate::game::{Game, HeroExtras, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::{HAIR, HAND};
 use crate::monster::traits::Creature;
 use nethack_data::tables::ids::*;
@@ -31,13 +33,6 @@ enum Garment {
 }
 
 impl Game {
-    /// The hero is somewhere else than `monster` now, or will be.
-    fn seduction_interrupted(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        self.hero.level_change_flags != 0
-            || self.hero.distance_to_hero(m.position.x, m.position.y) > 2
-    }
-
     /// Whether the hero's charisma makes a seducer ask first.
     fn charms_seducer(&mut self) -> bool {
         self.rng.below(20) < i32::from(self.current_attribute(A_CHA))
@@ -93,7 +88,7 @@ impl Game {
         self.seducer_undresses_hero(monster, &who, tried_gloves);
         // Removing armor might result in the hero falling through a trap door
         // or landing on a teleport trap and changing location.
-        if self.seduction_interrupted(monster) {
+        if self.monsters.seduction_interrupted(&self.hero, monster) {
             return true;
         }
         if self.hero_extras.worn.body_armor.is_some() || self.hero_extras.worn.cloak.is_some() {
@@ -258,7 +253,7 @@ impl Game {
                     self.ring_off(worn, true);
                     // Ring removal might cause loss of levitation which could
                     // drop the hero onto a trap that moves them.
-                    if self.seduction_interrupted(monster) {
+                    if self.monsters.seduction_interrupted(&self.hero, monster) {
                         return true;
                     }
                     slot
@@ -336,7 +331,7 @@ impl Game {
             return;
         };
         // Removal of a previous item might have sent the hero elsewhere.
-        if self.seduction_interrupted(monster) {
+        if self.monsters.seduction_interrupted(&self.hero, monster) {
             return;
         }
         if self.hero.deaf() {
@@ -620,6 +615,14 @@ impl Game {
             _ => self.you_feel("less attractive."),
         }
         lost
+    }
+}
+
+impl MonsterStore {
+    /// The hero is somewhere else than `monster` now, or will be.
+    fn seduction_interrupted(&self, hero: &Hero, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        hero.level_change_flags != 0 || hero.distance_to_hero(m.position.x, m.position.y) > 2
     }
 }
 

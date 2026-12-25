@@ -154,7 +154,10 @@ impl Game {
     /// A fight the hero does not see is heard.
     /// C: mhitm.c:noises()
     fn hear_fight(&mut self, aggressor: MonsterId, attack: &Attack) {
-        let far = self.monster_distance_to_hero(aggressor) > 15;
+        let far = self
+            .monsters
+            .monster_distance_to_hero(&self.hero, aggressor)
+            > 15;
         if !self.hero.deaf()
             && (far != self.context.fight_state.far_noise
                 || self.clock.moves - self.context.fight_state.noise_time > 10)
@@ -565,7 +568,7 @@ impl Game {
             }
             Creature::Monster(m) => self.monsters.get(m).trapped,
         };
-        let (x, y) = self.creature_position(creature);
+        let (x, y) = self.monsters.creature_position(&self.hero, creature);
         trapped
             && self
                 .level
@@ -1244,7 +1247,7 @@ impl Game {
                 Creature::Hero => self.hero.has_property(PASSES_WALLS),
                 Creature::Monster(_) => self.creature_type(creature).passes_walls(),
             };
-            let (x, y) = self.creature_position(creature);
+            let (x, y) = self.monsters.creature_position(&self.hero, creature);
             let terrain = self.level.terrain_at(x, y);
             !passes
                 && (terrain.is_obstructed()
@@ -1671,7 +1674,10 @@ impl Game {
         defender: MonsterId,
         weapon: ObjectId,
     ) {
-        if !self.flags.verbose || self.hero.blind() || !self.monster_visible(aggressor) {
+        if !self.flags.verbose
+            || self.hero.blind()
+            || !self.monsters.monster_visible(&self.hero, aggressor)
+        {
             return;
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));

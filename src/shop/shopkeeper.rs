@@ -724,10 +724,18 @@ impl Game {
         } else {
             "grabs"
         };
-        if self.monster_distance_to_hero(shopkeeper) > 2 {
+        if self
+            .monsters
+            .monster_distance_to_hero(&self.hero, shopkeeper)
+            > 2
+        {
             self.move_monster_next_to_with(shopkeeper, RLOC_MSG);
             // For some reason the shopkeeper can't come next to you.
-            if self.monster_distance_to_hero(shopkeeper) > 2 {
+            if self
+                .monsters
+                .monster_distance_to_hero(&self.hero, shopkeeper)
+                > 2
+            {
                 if language == 2 {
                     let name = self.shopkeeper_name_upper(shopkeeper);
                     self.print_message(&format!("{name} curses you in anger and frustration!"));
@@ -1324,7 +1332,10 @@ impl Game {
         else {
             return;
         };
-        let near = self.monster_distance_to_hero(shopkeeper) <= (BOLT_LIMIT / 2).pow(2);
+        let near = self
+            .monsters
+            .monster_distance_to_hero(&self.hero, shopkeeper)
+            <= (BOLT_LIMIT / 2).pow(2);
         if self.can_see_monster(shopkeeper) {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let what = if near { "an incantation" } else { "something" };
@@ -1652,7 +1663,9 @@ impl Game {
                 if !self.in_own_shop(shopkeeper) {
                     continue;
                 }
-                let distance = self.monster_distance_to_hero(shopkeeper);
+                let distance = self
+                    .monsters
+                    .monster_distance_to_hero(&self.hero, shopkeeper);
                 if distance > nearest_keeper {
                     continue;
                 }

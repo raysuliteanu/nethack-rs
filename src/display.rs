@@ -39,6 +39,7 @@ use crate::dungeon::DungeonTopology;
 use crate::dungeon::drawbridge::{DB_ICE, DB_LAVA, DB_MOAT, DB_UNDER};
 use crate::dungeon::level::{COLNO, D_BROKEN, D_ISOPEN, Level, ROWNO, Terrain};
 use crate::game::{Game, Hero, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::creation::{
     APPEARANCE_FURNITURE, APPEARANCE_MONSTER, APPEARANCE_NOTHING, APPEARANCE_OBJECT,
 };
@@ -667,7 +668,11 @@ impl Game {
     /// C macro: display.h:ridden_mon_to_glyph()
     pub(crate) fn display_self(&mut self) {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        if let Some(steed) = self.hero.steed.filter(|&s| self.monster_visible(s)) {
+        if let Some(steed) = self
+            .hero
+            .steed
+            .filter(|&s| self.monsters.monster_visible(&self.hero, s))
+        {
             let m = self.monsters.get(steed);
             let (species, female) = (m.species, m.female);
             let offset = if female {
@@ -687,13 +692,6 @@ impl Game {
             _ => monster_glyph(Species(appearance as i16), self.hero_own_form_is_female()),
         };
         self.show_glyph(x, y, glyph);
-    }
-
-    /// Not invisible to the hero, hiding or buried.
-    /// C: display.c:mon_visible()
-    pub(crate) fn monster_visible(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        (!m.invisible || self.hero.see_invisible()) && !m.undetected && !m.buried
     }
 
     /// C: display.c:see_with_infrared()
@@ -746,7 +744,7 @@ impl Game {
                 .can_see_location(m.position.x, m.position.y)
                 || self.see_with_infrared(monster)
         };
-        seen && self.monster_visible(monster)
+        seen && self.monsters.monster_visible(&self.hero, monster)
     }
 
     /// Whether the hero senses monster `monster` other than by sight.
@@ -811,6 +809,15 @@ impl Game {
             && !m.peaceful
             && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
+    }
+}
+
+impl MonsterStore {
+    /// Not invisible to the hero, hiding or buried.
+    /// C: display.c:mon_visible()
+    pub(crate) fn monster_visible(&self, hero: &Hero, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        (!m.invisible || hero.see_invisible()) && !m.undetected && !m.buried
     }
 }
 

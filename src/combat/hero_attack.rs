@@ -330,7 +330,7 @@ impl Game {
                 if self.hero.stuck_to.is_none()
                     && !fleeing
                     && sticky
-                    && self.monster_next_to_hero(monster)
+                    && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
                     self.set_hero_stuck_to(Some(monster));
                 }
@@ -441,7 +441,7 @@ impl Game {
             && !fleeing
             && self.monsters.monster_type_of(&self.catalog, monster).has_damage_type(AD_STCK)
             // Must be adjacent; attack via polearm could be from farther away.
-            && self.monster_next_to_hero(monster)
+            && self.monsters.monster_next_to_hero(&self.hero, monster)
         {
             self.set_hero_stuck_to(Some(monster));
         }
