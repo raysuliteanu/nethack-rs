@@ -45,107 +45,8 @@ impl Game {
                 }
             }
             S_HUMAN => self.give_human_weapons(monster, &monster_type, species),
-            S_ANGEL => {
-                if monster_type.humanoid() {
-                    let weapon_type = if self.rng.below(3) != 0 {
-                        LONG_SWORD
-                    } else {
-                        SILVER_MACE
-                    };
-                    let name = if weapon_type == LONG_SWORD {
-                        "Sunsword"
-                    } else {
-                        "Demonbane"
-                    };
-                    let mut object = self.make_object(weapon_type, false, false);
-                    let m = self.monster(monster);
-                    let alignment = if m.is_minion {
-                        m.extensions
-                            .as_ref()
-                            .and_then(|x| x.minion)
-                            .map_or(0, |e| e.alignment)
-                    } else {
-                        monster_type.alignment
-                    };
-                    if (self.rng.below(20) == 0 || monster_type.is_lord())
-                        && sign_of(i32::from(alignment)) == i32::from(A_LAWFUL)
-                    {
-                        object = self.name_object(object, name, ONAME_RANDOM);
-                    }
-                    self.bless(object);
-                    let special =
-                        self.rng.below(4) + if weapon_type == SILVER_MACE { 3 } else { 0 };
-                    let o = self.objects.get_mut(object);
-                    o.erosion_proof = true;
-                    o.special = special as i8;
-                    self.monster_pick_up(monster, object);
-                    let shield = if self.rng.below(4) == 0 || monster_type.is_lord() {
-                        SHIELD_OF_REFLECTION
-                    } else {
-                        LARGE_SHIELD
-                    };
-                    let object = self.make_object(shield, false, false);
-                    let o = self.objects.get_mut(object);
-                    o.erosion_proof = true;
-                    o.special = 0;
-                    self.monster_pick_up(monster, object);
-                }
-            }
-            S_HUMANOID => {
-                if species == PM_HOBBIT {
-                    match self.rng.below(3) {
-                        0 => {
-                            self.give_monster_object(monster, DAGGER);
-                        }
-                        1 => {
-                            self.give_monster_object(monster, ELVEN_DAGGER);
-                        }
-                        _ => {
-                            self.give_monster_object(monster, SLING);
-                            let object_type = if self.rng.below(4) == 0 { FLINT } else { ROCK };
-                            self.give_monster_missiles(monster, object_type, 6);
-                        }
-                    }
-                    if self.rng.below(10) == 0 {
-                        self.give_monster_object(monster, ELVEN_MITHRIL_COAT);
-                    }
-                    if self.rng.below(10) == 0 {
-                        self.give_monster_object(monster, DWARVISH_CLOAK);
-                    }
-                } else if monster_type.is_dwarf() {
-                    if self.rng.below(7) != 0 {
-                        self.give_monster_object(monster, DWARVISH_CLOAK);
-                    }
-                    if self.rng.below(7) != 0 {
-                        self.give_monster_object(monster, IRON_SHOES);
-                    }
-                    if self.rng.below(4) == 0 {
-                        self.give_monster_object(monster, DWARVISH_SHORT_SWORD);
-                        if self.rng.below(2) != 0 {
-                            self.give_monster_object(monster, DWARVISH_MATTOCK);
-                        } else {
-                            let object_type = if self.rng.below(2) != 0 {
-                                AXE
-                            } else {
-                                DWARVISH_SPEAR
-                            };
-                            self.give_monster_object(monster, object_type);
-                            self.give_monster_object(monster, DWARVISH_ROUNDSHIELD);
-                        }
-                        self.give_monster_object(monster, DWARVISH_IRON_HELM);
-                        if self.rng.below(3) == 0 {
-                            self.give_monster_object(monster, DWARVISH_MITHRIL_COAT);
-                        }
-                    } else {
-                        let object_type = if self.rng.below(3) == 0 {
-                            PICK_AXE
-                        } else {
-                            DAGGER
-                        };
-                        self.give_monster_object(monster, object_type);
-                    }
-                }
-            }
+            S_ANGEL => self.give_angel_weapons(monster, &monster_type),
+            S_HUMANOID => self.give_humanoid_weapons(monster, &monster_type, species),
             S_KOP => {
                 if self.rng.below(4) == 0 {
                     self.give_monster_missiles(monster, CREAM_PIE, 2);
@@ -159,51 +60,7 @@ impl Game {
                     self.give_monster_object(monster, object_type);
                 }
             }
-            S_ORC => {
-                if self.rng.below(2) != 0 {
-                    self.give_monster_object(monster, ORCISH_HELM);
-                }
-                let kind = if species != PM_ORC_CAPTAIN {
-                    species
-                } else if self.rng.below(2) != 0 {
-                    PM_MORDOR_ORC
-                } else {
-                    PM_URUK_HAI
-                };
-                match kind {
-                    PM_MORDOR_ORC => {
-                        for object_type in [SCIMITAR, ORCISH_SHIELD, KNIFE, ORCISH_CHAIN_MAIL] {
-                            if self.rng.below(3) == 0 {
-                                self.give_monster_object(monster, object_type);
-                            }
-                        }
-                    }
-                    PM_URUK_HAI => {
-                        for object_type in [ORCISH_CLOAK, ORCISH_SHORT_SWORD, IRON_SHOES] {
-                            if self.rng.below(3) == 0 {
-                                self.give_monster_object(monster, object_type);
-                            }
-                        }
-                        if self.rng.below(3) == 0 {
-                            self.give_monster_object(monster, ORCISH_BOW);
-                            self.give_monster_missiles(monster, ORCISH_ARROW, 12);
-                        }
-                        if self.rng.below(3) == 0 {
-                            self.give_monster_object(monster, URUK_HAI_SHIELD);
-                        }
-                    }
-                    _ => {
-                        if species != PM_ORC_SHAMAN && self.rng.below(2) != 0 {
-                            let object_type = if species == PM_GOBLIN || self.rng.below(2) == 0 {
-                                ORCISH_DAGGER
-                            } else {
-                                SCIMITAR
-                            };
-                            self.give_monster_object(monster, object_type);
-                        }
-                    }
-                }
-            }
+            S_ORC => self.give_orc_weapons(monster, species),
             S_OGRE => {
                 let chance = match species {
                     PM_OGRE_TYRANT => 3,
@@ -269,79 +126,256 @@ impl Game {
                     self.give_monster_object(monster, object_type);
                 }
             }
-            S_DEMON => {
-                match species {
-                    PM_BALROG => {
-                        self.give_monster_object(monster, BULLWHIP);
-                        self.give_monster_object(monster, BROADSWORD);
-                    }
-                    PM_ORCUS => {
-                        self.give_monster_object(monster, WAN_DEATH);
-                    }
-                    PM_HORNED_DEVIL => {
-                        let object_type = if self.rng.below(4) != 0 {
-                            TRIDENT
-                        } else {
-                            BULLWHIP
-                        };
-                        self.give_monster_object(monster, object_type);
-                    }
-                    PM_DISPATER => {
-                        self.give_monster_object(monster, WAN_STRIKING);
-                    }
-                    PM_YEENOGHU => {
-                        self.give_monster_object(monster, FLAIL);
-                    }
-                    _ => {}
-                }
-                // Djinn and mail daemons get nothing more; real demons go
-                // on to the general case.
-                handled = !monster_type.is_demon();
-            }
+            S_DEMON => handled = self.give_demon_weapons(monster, &monster_type, species),
             _ => handled = false,
         }
         if !handled {
-            let bias = i32::from(monster_type.is_lord())
-                + i32::from(monster_type.is_prince()) * 2
-                + i32::from(monster_type.extra_nasty());
-            let strong = monster_type.is_strong();
-            match self.rng.roll(14 - 2 * bias) {
-                1 => {
-                    if strong {
-                        self.give_monster_object(monster, BATTLE_AXE);
-                    } else {
-                        self.give_monster_missiles(monster, DART, 12);
-                    }
-                }
-                2 => {
-                    if strong {
-                        self.give_monster_object(monster, TWO_HANDED_SWORD);
-                    } else {
-                        self.give_monster_object(monster, CROSSBOW);
-                        self.give_monster_missiles(monster, CROSSBOW_BOLT, 12);
-                    }
-                }
-                3 => {
-                    self.give_monster_object(monster, BOW);
-                    self.give_monster_missiles(monster, ARROW, 12);
-                }
-                4 => {
-                    if strong {
-                        self.give_monster_object(monster, LONG_SWORD);
-                    } else {
-                        self.give_monster_missiles(monster, DAGGER, 3);
-                    }
-                }
-                5 => {
-                    let object_type = if strong { LUCERN_HAMMER } else { AKLYS };
-                    self.give_monster_object(monster, object_type);
-                }
-                _ => {}
-            }
+            self.give_default_weapons(monster, &monster_type);
         }
         if i32::from(self.monster(monster).level) > self.rng.below(75) {
             let object_type = self.random_offensive_item(monster);
             self.give_monster_object(monster, object_type);
+        }
+    }
+
+    /// Gives an angel, if humanoid, a blessed sword or mace (sometimes named) and
+    /// a shield.
+    /// C: makemon.c:m_initweap()
+    fn give_angel_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType) {
+        if monster_type.humanoid() {
+            let weapon_type = if self.rng.below(3) != 0 {
+                LONG_SWORD
+            } else {
+                SILVER_MACE
+            };
+            let name = if weapon_type == LONG_SWORD {
+                "Sunsword"
+            } else {
+                "Demonbane"
+            };
+            let mut object = self.make_object(weapon_type, false, false);
+            let m = self.monster(monster);
+            let alignment = if m.is_minion {
+                m.extensions
+                    .as_ref()
+                    .and_then(|x| x.minion)
+                    .map_or(0, |e| e.alignment)
+            } else {
+                monster_type.alignment
+            };
+            if (self.rng.below(20) == 0 || monster_type.is_lord())
+                && sign_of(i32::from(alignment)) == i32::from(A_LAWFUL)
+            {
+                object = self.name_object(object, name, ONAME_RANDOM);
+            }
+            self.bless(object);
+            let special = self.rng.below(4) + if weapon_type == SILVER_MACE { 3 } else { 0 };
+            let o = self.objects.get_mut(object);
+            o.erosion_proof = true;
+            o.special = special as i8;
+            self.monster_pick_up(monster, object);
+            let shield = if self.rng.below(4) == 0 || monster_type.is_lord() {
+                SHIELD_OF_REFLECTION
+            } else {
+                LARGE_SHIELD
+            };
+            let object = self.make_object(shield, false, false);
+            let o = self.objects.get_mut(object);
+            o.erosion_proof = true;
+            o.special = 0;
+            self.monster_pick_up(monster, object);
+        }
+    }
+
+    /// Gives a hobbit or a dwarf its weapons and armor.
+    /// C: makemon.c:m_initweap()
+    fn give_humanoid_weapons(
+        &mut self,
+        monster: MonsterId,
+        monster_type: &MonsterType,
+        species: Species,
+    ) {
+        if species == PM_HOBBIT {
+            match self.rng.below(3) {
+                0 => {
+                    self.give_monster_object(monster, DAGGER);
+                }
+                1 => {
+                    self.give_monster_object(monster, ELVEN_DAGGER);
+                }
+                _ => {
+                    self.give_monster_object(monster, SLING);
+                    let object_type = if self.rng.below(4) == 0 { FLINT } else { ROCK };
+                    self.give_monster_missiles(monster, object_type, 6);
+                }
+            }
+            if self.rng.below(10) == 0 {
+                self.give_monster_object(monster, ELVEN_MITHRIL_COAT);
+            }
+            if self.rng.below(10) == 0 {
+                self.give_monster_object(monster, DWARVISH_CLOAK);
+            }
+        } else if monster_type.is_dwarf() {
+            if self.rng.below(7) != 0 {
+                self.give_monster_object(monster, DWARVISH_CLOAK);
+            }
+            if self.rng.below(7) != 0 {
+                self.give_monster_object(monster, IRON_SHOES);
+            }
+            if self.rng.below(4) == 0 {
+                self.give_monster_object(monster, DWARVISH_SHORT_SWORD);
+                if self.rng.below(2) != 0 {
+                    self.give_monster_object(monster, DWARVISH_MATTOCK);
+                } else {
+                    let object_type = if self.rng.below(2) != 0 {
+                        AXE
+                    } else {
+                        DWARVISH_SPEAR
+                    };
+                    self.give_monster_object(monster, object_type);
+                    self.give_monster_object(monster, DWARVISH_ROUNDSHIELD);
+                }
+                self.give_monster_object(monster, DWARVISH_IRON_HELM);
+                if self.rng.below(3) == 0 {
+                    self.give_monster_object(monster, DWARVISH_MITHRIL_COAT);
+                }
+            } else {
+                let object_type = if self.rng.below(3) == 0 {
+                    PICK_AXE
+                } else {
+                    DAGGER
+                };
+                self.give_monster_object(monster, object_type);
+            }
+        }
+    }
+
+    /// Gives an orc a helmet and the weapons and armor of its kind.
+    /// C: makemon.c:m_initweap()
+    fn give_orc_weapons(&mut self, monster: MonsterId, species: Species) {
+        if self.rng.below(2) != 0 {
+            self.give_monster_object(monster, ORCISH_HELM);
+        }
+        let kind = if species != PM_ORC_CAPTAIN {
+            species
+        } else if self.rng.below(2) != 0 {
+            PM_MORDOR_ORC
+        } else {
+            PM_URUK_HAI
+        };
+        match kind {
+            PM_MORDOR_ORC => {
+                for object_type in [SCIMITAR, ORCISH_SHIELD, KNIFE, ORCISH_CHAIN_MAIL] {
+                    if self.rng.below(3) == 0 {
+                        self.give_monster_object(monster, object_type);
+                    }
+                }
+            }
+            PM_URUK_HAI => {
+                for object_type in [ORCISH_CLOAK, ORCISH_SHORT_SWORD, IRON_SHOES] {
+                    if self.rng.below(3) == 0 {
+                        self.give_monster_object(monster, object_type);
+                    }
+                }
+                if self.rng.below(3) == 0 {
+                    self.give_monster_object(monster, ORCISH_BOW);
+                    self.give_monster_missiles(monster, ORCISH_ARROW, 12);
+                }
+                if self.rng.below(3) == 0 {
+                    self.give_monster_object(monster, URUK_HAI_SHIELD);
+                }
+            }
+            _ => {
+                if species != PM_ORC_SHAMAN && self.rng.below(2) != 0 {
+                    let object_type = if species == PM_GOBLIN || self.rng.below(2) == 0 {
+                        ORCISH_DAGGER
+                    } else {
+                        SCIMITAR
+                    };
+                    self.give_monster_object(monster, object_type);
+                }
+            }
+        }
+    }
+
+    /// Gives some demon lords and princes their own weapons; true if the monster
+    /// gets nothing more (it is not a real demon).
+    /// C: makemon.c:m_initweap()
+    fn give_demon_weapons(
+        &mut self,
+        monster: MonsterId,
+        monster_type: &MonsterType,
+        species: Species,
+    ) -> bool {
+        match species {
+            PM_BALROG => {
+                self.give_monster_object(monster, BULLWHIP);
+                self.give_monster_object(monster, BROADSWORD);
+            }
+            PM_ORCUS => {
+                self.give_monster_object(monster, WAN_DEATH);
+            }
+            PM_HORNED_DEVIL => {
+                let object_type = if self.rng.below(4) != 0 {
+                    TRIDENT
+                } else {
+                    BULLWHIP
+                };
+                self.give_monster_object(monster, object_type);
+            }
+            PM_DISPATER => {
+                self.give_monster_object(monster, WAN_STRIKING);
+            }
+            PM_YEENOGHU => {
+                self.give_monster_object(monster, FLAIL);
+            }
+            _ => {}
+        }
+        // Djinn and mail daemons get nothing more; real demons go
+        // on to the general case.
+        !monster_type.is_demon()
+    }
+
+    /// Gives a monster with no weapons of its own a random weapon, better
+    /// for lords, princes and nasty ones.
+    /// C: makemon.c:m_initweap()
+    fn give_default_weapons(&mut self, monster: MonsterId, monster_type: &MonsterType) {
+        let bias = i32::from(monster_type.is_lord())
+            + i32::from(monster_type.is_prince()) * 2
+            + i32::from(monster_type.extra_nasty());
+        let strong = monster_type.is_strong();
+        match self.rng.roll(14 - 2 * bias) {
+            1 => {
+                if strong {
+                    self.give_monster_object(monster, BATTLE_AXE);
+                } else {
+                    self.give_monster_missiles(monster, DART, 12);
+                }
+            }
+            2 => {
+                if strong {
+                    self.give_monster_object(monster, TWO_HANDED_SWORD);
+                } else {
+                    self.give_monster_object(monster, CROSSBOW);
+                    self.give_monster_missiles(monster, CROSSBOW_BOLT, 12);
+                }
+            }
+            3 => {
+                self.give_monster_object(monster, BOW);
+                self.give_monster_missiles(monster, ARROW, 12);
+            }
+            4 => {
+                if strong {
+                    self.give_monster_object(monster, LONG_SWORD);
+                } else {
+                    self.give_monster_missiles(monster, DAGGER, 3);
+                }
+            }
+            5 => {
+                let object_type = if strong { LUCERN_HAMMER } else { AKLYS };
+                self.give_monster_object(monster, object_type);
+            }
+            _ => {}
         }
     }
 
