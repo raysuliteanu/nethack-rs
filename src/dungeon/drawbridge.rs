@@ -859,7 +859,7 @@ impl Level {
 
     /// Where the portcullis of the drawbridge with span `span` is.
     /// C: dbridge.c:get_wall_for_db()
-    fn portcullis_of(&self, span: Coord) -> Coord {
+    pub(crate) fn portcullis_of(&self, span: Coord) -> Coord {
         let Coord { x, y } = span;
         match self.door_flags_at(x, y) & DB_DIR {
             DB_NORTH => Coord { x, y: y - 1 },

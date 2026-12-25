@@ -746,6 +746,23 @@ impl Game {
                     terrain.ok_or(SaveError::Invalid("kind of terrain"))?;
             }
         }
+        // C changes the portcullis that a drawbridge's span points at, off
+        // its map past the edge; a game's drawbridges have their portcullis
+        // on the map.
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                let span = Coord { x, y };
+                if matches!(
+                    self.level.cells[cell_index(x, y)].terrain,
+                    Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
+                ) {
+                    let wall = self.level.portcullis_of(span);
+                    if self.level.cell(wall).is_err() {
+                        return Err(SaveError::Invalid("drawbridge"));
+                    }
+                }
+            }
+        }
         self.clock.level_left_at = reader.i64()?;
         let elapsed = self.clock.moves.wrapping_sub(self.clock.level_left_at);
         let here = self.hero.level;
@@ -2816,6 +2833,21 @@ mod tests {
                 g.level.cells[here].room_no = room_no.max(past);
             });
             assert_eq!(panic_from(&save, rogue_vision), None);
+        }
+    }
+
+    #[test]
+    fn drawbridges_to_beyond_the_map_are_refused() {
+        use crate::dungeon::drawbridge::{DB_EAST, DB_NORTH};
+        use crate::dungeon::level::{Terrain, cell_index};
+        use nethack_data::support::coord::Coord;
+        for (x, y, direction) in [(79, 5, DB_EAST), (10, 0, DB_NORTH)] {
+            let save = damaged_save(|g| {
+                let span = &mut g.level.cells[cell_index(x, y)];
+                span.terrain = Terrain::DrawbridgeUp;
+                span.door_flags = direction;
+            });
+            assert_refused(&save, |g| g.open_drawbridge(Coord { x, y }));
         }
     }
 
