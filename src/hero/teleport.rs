@@ -13,6 +13,7 @@
 //! C: teleport.c
 
 use crate::action::stairs::{UTOTYPE_NONE, UTOTYPE_PORTAL};
+use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO, RoomKind};
@@ -571,7 +572,9 @@ impl Game {
                 return None; // Cancelled.
             }
             if self.options.wizard_mode
-                && let Some(to) = self.special_level_by_file_name(&answer)
+                && let Some(to) = self
+                    .topology
+                    .special_level_by_file_name(&self.hero_extras, &answer)
             {
                 return Some(LevelChoice::Named(to));
             }
@@ -591,23 +594,6 @@ impl Game {
             LevelChoice::Random // No dungeon escape via this route.
         } else {
             LevelChoice::Depth(depth)
-        })
-    }
-
-    /// The special level whose file is called `name`, or else the level
-    /// `name` of the hero's role's quest ("strt" for "Arc-strt").
-    /// C: dungeon.c:find_level_substr()
-    fn special_level_by_file_name(&self, name: &str) -> Option<LevelAddress> {
-        let find = |name: &str| {
-            self.topology
-                .special_levels
-                .iter()
-                .find(|l| l.definition.name.eq_ignore_ascii_case(name))
-                .map(|l| l.address)
-        };
-        find(name).or_else(|| {
-            let role = self.hero_extras.role.file_code?;
-            find(&format!("{role}-{name}"))
         })
     }
 
@@ -1146,6 +1132,28 @@ impl Game {
         self.invocation_message();
         self.options.accessibility.notices_blocked -= 1;
         self.notice_all_monsters(true);
+    }
+}
+
+impl DungeonTopology {
+    /// The special level whose file is called `name`, or else the level
+    /// `name` of the hero's role's quest ("strt" for "Arc-strt").
+    /// C: dungeon.c:find_level_substr()
+    fn special_level_by_file_name(
+        &self,
+        hero_extras: &HeroExtras,
+        name: &str,
+    ) -> Option<LevelAddress> {
+        let find = |name: &str| {
+            self.special_levels
+                .iter()
+                .find(|l| l.definition.name.eq_ignore_ascii_case(name))
+                .map(|l| l.address)
+        };
+        find(name).or_else(|| {
+            let role = hero_extras.role.file_code?;
+            find(&format!("{role}-{name}"))
+        })
     }
 }
 
