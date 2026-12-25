@@ -22,15 +22,15 @@ use crate::interface::message::{OVERRIDE_MSGTYPE, SUPPRESS_HISTORY};
 use crate::interface::window::{PortSettings, Redraw, TextAttribute, WindowId, WindowKind};
 
 /// C: PICK_NONE, PICK_ONE
-pub(crate) const PICK_NONE: i32 = 0;
-pub(crate) const PICK_ONE: i32 = 1;
+pub const PICK_NONE: i32 = 0;
+pub const PICK_ONE: i32 = 1;
 /// C: PICK_ANY
-pub(crate) const PICK_ANY: i32 = 2;
+pub const PICK_ANY: i32 = 2;
 
 /// C: MENU_BEHAVE_STANDARD
 pub(crate) const MENU_BEHAVE_STANDARD: u64 = 0;
 /// C: NO_COLOR
-pub(crate) const NO_COLOR: i32 = 8;
+pub const NO_COLOR: i32 = 8;
 /// C: MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPMENUCOLORS
 pub(crate) const MENU_ITEMFLAGS_NONE: u32 = 0;
 const MENU_ITEMFLAGS_SKIPMENUCOLORS: u32 = 4;
@@ -480,13 +480,13 @@ impl Context {
 pub(crate) const QBUFSZ: usize = 128;
 /// Already picked.
 /// C: MENU_ITEMFLAGS_SELECTED
-pub(crate) const MENU_ITEMFLAGS_SELECTED: u32 = 1;
+pub const MENU_ITEMFLAGS_SELECTED: u32 = 1;
 /// C: MENU_ITEMFLAGS_SKIPINVERT
-pub(crate) const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
+pub const MENU_ITEMFLAGS_SKIPINVERT: u32 = 2;
 
 /// How key `c` reads in the dumplog after a question.
 /// C: cmd.c:key2txt()
-pub(crate) fn key_text(c: u8) -> String {
+pub fn key_text(c: u8) -> String {
     match c {
         b' ' => "<space>".to_owned(),
         0x1b => "<esc>".to_owned(),
@@ -837,7 +837,7 @@ fn has_color(use_color: bool, color: i32) -> bool {
 /// A question with the answers that it allows, except those after ESC, and the
 /// default.
 /// C: topl.c:tty_yn_function()
-pub(super) fn prompt_text(query: &str, choices: &str, default: u8) -> String {
+pub fn prompt_text(query: &str, choices: &str, default: u8) -> String {
     if choices.is_empty() {
         return format!("{query} ");
     }

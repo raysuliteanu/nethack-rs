@@ -321,19 +321,19 @@ const fn menu_command(name: &'static str, key: u8, _description: &'static str) -
 
 /// The standard keys of menus.
 /// C: DEF_MENUCH_FIRST_PAGE, DEF_MENUCH_LAST_PAGE, DEF_MENUCH_NEXT_PAGE and so on
-pub(crate) const MENU_FIRST_PAGE: u8 = b'^';
-pub(crate) const MENU_LAST_PAGE: u8 = b'|';
-pub(crate) const MENU_NEXT_PAGE: u8 = b'>';
-pub(crate) const MENU_PREVIOUS_PAGE: u8 = b'<';
-pub(crate) const MENU_SHIFT_RIGHT: u8 = b'}';
-pub(crate) const MENU_SHIFT_LEFT: u8 = b'{';
-pub(crate) const MENU_SELECT_ALL: u8 = b'.';
-pub(crate) const MENU_UNSELECT_ALL: u8 = b'-';
-pub(crate) const MENU_INVERT_ALL: u8 = b'@';
-pub(crate) const MENU_SELECT_PAGE: u8 = b',';
-pub(crate) const MENU_UNSELECT_PAGE: u8 = b'\\';
-pub(crate) const MENU_INVERT_PAGE: u8 = b'~';
-pub(crate) const MENU_SEARCH: u8 = b':';
+pub const MENU_FIRST_PAGE: u8 = b'^';
+pub const MENU_LAST_PAGE: u8 = b'|';
+pub const MENU_NEXT_PAGE: u8 = b'>';
+pub const MENU_PREVIOUS_PAGE: u8 = b'<';
+pub const MENU_SHIFT_RIGHT: u8 = b'}';
+pub const MENU_SHIFT_LEFT: u8 = b'{';
+pub const MENU_SELECT_ALL: u8 = b'.';
+pub const MENU_UNSELECT_ALL: u8 = b'-';
+pub const MENU_INVERT_ALL: u8 = b'@';
+pub const MENU_SELECT_PAGE: u8 = b',';
+pub const MENU_UNSELECT_PAGE: u8 = b'\\';
+pub const MENU_INVERT_PAGE: u8 = b'~';
+pub const MENU_SEARCH: u8 = b':';
 
 /// C: default_menu_cmd_info[]
 const MENU_COMMANDS: [MenuCommand; 13] = [
@@ -1735,34 +1735,34 @@ fn role_option_index(id: OptionId) -> usize {
 
 /// What window ports can do, as bits.
 /// C: WC_*, WC2_*
-pub(crate) mod capabilities {
-    pub(crate) const COLOR: u64 = 0x1;
-    pub(crate) const HILITE_PET: u64 = 0x2;
+pub mod capabilities {
+    pub const COLOR: u64 = 0x1;
+    pub const HILITE_PET: u64 = 0x2;
     pub(crate) const ASCII_MAP: u64 = 0x4;
-    pub(crate) const INVERSE: u64 = 0x100;
-    pub(crate) const EIGHT_BIT_INPUT: u64 = 0x400_0000;
+    pub const INVERSE: u64 = 0x100;
+    pub const EIGHT_BIT_INPUT: u64 = 0x400_0000;
     pub(crate) const PERMANENT_INVENTORY: u64 = 0x800_0000;
     pub(crate) const MOUSE_SUPPORT: u64 = 0x8000_0000;
     // The second group of bits.
-    pub(crate) const HILITE_STATUS: u64 = 0x8;
-    pub(crate) const SELECT_SAVED: u64 = 0x10;
-    pub(crate) const DARK_GRAY: u64 = 0x20;
-    pub(crate) const HIT_POINT_BAR: u64 = 0x40;
-    pub(crate) const FLUSH_STATUS: u64 = 0x80;
-    pub(crate) const RESET_STATUS: u64 = 0x100;
-    pub(crate) const STATUS_LINES: u64 = 0x400;
+    pub const HILITE_STATUS: u64 = 0x8;
+    pub const SELECT_SAVED: u64 = 0x10;
+    pub const DARK_GRAY: u64 = 0x20;
+    pub const HIT_POINT_BAR: u64 = 0x40;
+    pub const FLUSH_STATUS: u64 = 0x80;
+    pub const RESET_STATUS: u64 = 0x100;
+    pub const STATUS_LINES: u64 = 0x400;
     #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
     const WINDOW_BORDERS: u64 = 0x800;
-    pub(crate) const PET_ATTRIBUTE: u64 = 0x1000;
+    pub const PET_ATTRIBUTE: u64 = 0x1000;
     #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
     const GUI_COLOR: u64 = 0x2000;
-    pub(crate) const URGENT_MESSAGES: u64 = 0x4000;
-    pub(crate) const SUPPRESS_HISTORY: u64 = 0x8000;
+    pub const URGENT_MESSAGES: u64 = 0x4000;
+    pub const SUPPRESS_HISTORY: u64 = 0x8000;
     #[expect(dead_code, reason = "a bit of C's set that nothing uses yet")]
     const MENU_SHIFT: u64 = 0x1_0000;
-    pub(crate) const UNICODE: u64 = 0x2_0000;
-    pub(crate) const EXTRA_COLORS: u64 = 0x4_0000;
-    pub(crate) const EXTRA_STATUS: u64 = 0x8_0000;
+    pub const UNICODE: u64 = 0x2_0000;
+    pub const EXTRA_COLORS: u64 = 0x4_0000;
+    pub const EXTRA_STATUS: u64 = 0x8_0000;
 }
 
 /// What window ports can do, as far as options ask: names and C's `WC_*` bits.

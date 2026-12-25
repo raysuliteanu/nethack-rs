@@ -88,7 +88,7 @@ impl Options {
 
 /// What C's `perror()` and `strerror()` say of `error`: its text, without the
 /// number that Rust's own text of it adds.
-pub(crate) fn error_text(error: &std::io::Error) -> String {
+pub fn error_text(error: &std::io::Error) -> String {
     let text = error.to_string();
     match error.raw_os_error() {
         Some(code) => text

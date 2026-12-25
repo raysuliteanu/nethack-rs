@@ -57,7 +57,7 @@ pub enum GraphicsSet {
 /// What kind of terminal or window port a symbol set is for.
 /// C: enum symset_handling_types
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(crate) enum SymbolHandling {
+pub enum SymbolHandling {
     #[default]
     Unknown,
     /// C: H_IBM

@@ -53,9 +53,9 @@ use nethack_data::tables::ids::*;
 use wall_angles::wall_angle;
 
 /// C: NO_GLYPH
-pub(crate) const NO_GLYPH: i32 = MAX_GLYPH;
+pub const NO_GLYPH: i32 = MAX_GLYPH;
 /// C: GLYPH_UNEXPLORED, GLYPH_INVISIBLE
-pub(crate) const GLYPH_UNEXPLORED: i32 = GLYPH_UNEXPLORED_OFF;
+pub const GLYPH_UNEXPLORED: i32 = GLYPH_UNEXPLORED_OFF;
 pub(crate) const GLYPH_INVISIBLE: i32 = GLYPH_INVIS_OFF;
 
 /// The number of trap symbols.
@@ -107,24 +107,24 @@ pub struct GlyphMap {
     pub color: u8,
     /// A color that the symbol set or the player gave it, or 0.
     /// C: customcolor
-    pub(crate) custom_color: u32,
+    pub custom_color: u32,
     /// The closest of a terminal's 256 colors to that, or 0.
     /// C: color256idx
-    pub(crate) terminal_color: u16,
+    pub terminal_color: u16,
     /// A character that the symbol set or the player gave it.
     /// C: u
-    pub(crate) character: Option<char>,
+    pub character: Option<char>,
 }
 
 /// A glyph with how it is drawn at one position.
 /// C: glyph_info
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GlyphInfo {
-    pub(crate) glyph: i32,
+    pub glyph: i32,
     /// C: ttychar
-    pub(crate) tty_char: u8,
+    pub tty_char: u8,
     /// C: gm
-    pub(crate) glyph_map: GlyphMap,
+    pub glyph_map: GlyphMap,
 }
 
 /// Glyph flags.
@@ -132,19 +132,19 @@ pub struct GlyphInfo {
 const MG_HERO: u32 = 0x00001;
 const MG_CORPSE: u32 = 0x00002;
 const MG_INVIS: u32 = 0x00004;
-pub(crate) const MG_DETECT: u32 = 0x00008;
-pub(crate) const MG_PET: u32 = 0x00010;
+pub const MG_DETECT: u32 = 0x00008;
+pub const MG_PET: u32 = 0x00010;
 const MG_RIDDEN: u32 = 0x00020;
 const MG_STATUE: u32 = 0x00040;
-pub(crate) const MG_OBJPILE: u32 = 0x00080;
-pub(crate) const MG_BW_LAVA: u32 = 0x00100;
-pub(crate) const MG_BW_ICE: u32 = 0x00200;
-pub(crate) const MG_BW_SINK: u32 = 0x00200;
-pub(crate) const MG_BW_ENGR: u32 = 0x00200;
+pub const MG_OBJPILE: u32 = 0x00080;
+pub const MG_BW_LAVA: u32 = 0x00100;
+pub const MG_BW_ICE: u32 = 0x00200;
+pub const MG_BW_SINK: u32 = 0x00200;
+pub const MG_BW_ENGR: u32 = 0x00200;
 const MG_NOTHING: u32 = 0x00400;
 const MG_UNEXPL: u32 = 0x00800;
 const MG_MALE: u32 = 0x01000;
-pub(crate) const MG_FEMALE: u32 = 0x02000;
+pub const MG_FEMALE: u32 = 0x02000;
 
 /// Ignore the accessibility symbol overrides.
 /// C: MG_FLAG_NOOVERRIDE
@@ -209,9 +209,9 @@ const WALLCOLORS: [u8; 5] = [CLR_GRAY; 5];
 pub struct GlyphBufferEntry {
     pub glyph: i32,
     /// C: ttychar
-    pub(crate) tty_char: u8,
+    pub tty_char: u8,
     /// C: gm
-    pub(crate) glyph_map: GlyphMap,
+    pub glyph_map: GlyphMap,
     /// C: gnew
     pub(crate) changed: bool,
 }

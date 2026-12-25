@@ -141,7 +141,7 @@ pub(super) fn version_lines() -> String {
 /// The lines about whom the game is by, at the start.
 /// C: version.c:copyright_banner_line()
 /// C: mdlib.c:bannerc_string()
-pub(crate) fn copyright_lines() -> [String; 4] {
+pub fn copyright_lines() -> [String; 4] {
     [
         "NetHack, Copyright 1985-2026".to_owned(),
         "         By Stichting Mathematisch Centrum and M. Stephenson.".to_owned(),

@@ -25,7 +25,7 @@ pub mod lua;
 pub mod monster;
 pub mod object;
 mod option_defaults;
-mod options;
+pub mod options;
 pub mod persistence;
 pub mod program;
 pub mod rumors;

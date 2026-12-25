@@ -10,14 +10,14 @@
 //! its files and configuration, its version, and mail.
 
 pub mod command_line;
-pub(crate) mod configuration;
+pub mod configuration;
 pub mod data_library;
 pub(crate) mod mail;
 pub(crate) mod playground;
 pub mod startup;
 pub(crate) mod system_options;
-pub(crate) mod unix;
-pub(crate) mod version;
+pub mod unix;
+pub mod version;
 
 /// What belongs to the running program rather than to the game's world: where
 /// the program is in its run, its files and lock, the process, the mailbox

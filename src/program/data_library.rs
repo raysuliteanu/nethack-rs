@@ -27,7 +27,7 @@ const ARCHIVE: &str = "nhdat";
 /// C: dlb.c:dlb_fopen()
 /// C: dlb.c:find_file()
 /// C: dlb.c:lib_dlb_fopen()
-pub(crate) fn read(directory: &Path, name: &str) -> Result<Vec<u8>> {
+pub fn read(directory: &Path, name: &str) -> Result<Vec<u8>> {
     if let Ok(archive) = File::open(directory.join(ARCHIVE))
         && let Some(contents) = read_entry(archive, name)?
     {

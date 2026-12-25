@@ -25,11 +25,11 @@ use nethack_data::support::util::{digit, fuzzy_match, leading_integer};
 
 /// One more than the last of the sixteen colors.
 /// C: CLR_MAX
-pub(super) const COLOR_COUNT: i32 = 16;
+pub const COLOR_COUNT: i32 = 16;
 
 /// Set in a color that is one of the sixteen, not red, green and blue.
 /// C: NH_BASIC_COLOR
-pub(crate) const BASIC_COLOR: u32 = 0x100_0000;
+pub const BASIC_COLOR: u32 = 0x100_0000;
 
 /// The names of the sixteen colors and of no color, then their other names.
 /// C: colornames[]
@@ -87,12 +87,12 @@ const ATTRIBUTE_ALIASES: [(&str, TextAttribute); 3] = [
 /// C: HL_*
 pub(super) const HL_UNDEF: i32 = 0x00;
 pub(super) const HL_NONE: i32 = 0x01;
-pub(super) const HL_BOLD: i32 = 0x02;
-pub(super) const HL_DIM: i32 = 0x04;
-pub(super) const HL_ITALIC: i32 = 0x08;
-pub(super) const HL_ULINE: i32 = 0x10;
-pub(super) const HL_BLINK: i32 = 0x20;
-pub(super) const HL_INVERSE: i32 = 0x40;
+pub const HL_BOLD: i32 = 0x02;
+pub const HL_DIM: i32 = 0x04;
+pub const HL_ITALIC: i32 = 0x08;
+pub const HL_ULINE: i32 = 0x10;
+pub const HL_BLINK: i32 = 0x20;
+pub const HL_INVERSE: i32 = 0x40;
 
 /// Every color that has a name: the sixteen, whose red, green and blue are
 /// only for display elsewhere, then those that are just red, green and blue.
@@ -657,7 +657,7 @@ impl Options {
 
 /// `text` with runs of spaces as one, and none at either end.
 /// C: hacklib.c:mungspaces()
-pub(crate) fn collapsed(text: &str) -> String {
+pub fn collapsed(text: &str) -> String {
     let bytes = nethack_data::support::util::collapse_spaces(text.as_bytes());
     String::from_utf8(bytes).expect("only spaces were removed")
 }

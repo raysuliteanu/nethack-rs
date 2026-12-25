@@ -20,12 +20,12 @@ use nethack_data::tables::ids::*;
 /// What is fixed about a condition.
 /// C: struct conditions_t
 /// C: struct condtests_t
-pub(in crate::interface) struct Condition {
+pub struct Condition {
     /// The most urgent have the lowest.
     pub(crate) ranking: i32,
     /// Its name, and shorter ones for when there is little room.
     /// C: text
-    pub(crate) names: [&'static str; 3],
+    pub names: [&'static str; 3],
     /// What follows `cond_` in its option.
     /// C: useroption
     option: &'static str,
@@ -52,7 +52,7 @@ pub(in crate::interface) const CONDITION_COUNT: usize = 30;
 
 /// Every condition, by its number, which is also its bit in a mask.
 /// C: conditions[], condtests[]
-pub(in crate::interface) const CONDITIONS: [Condition; CONDITION_COUNT] = [
+pub const CONDITIONS: [Condition; CONDITION_COUNT] = [
     condition(20, ["Bare", "Bar", "Bh"], "barehanded", false),
     condition(10, ["Blind", "Blnd", "Bl"], "blind", true),
     condition(20, ["Busy", "Bsy", "By"], "busy", false),
@@ -154,7 +154,7 @@ impl Default for ConditionState {
 /// The conditions' numbers, the most urgent first.
 /// C: cond_idx[]
 /// C: botl.c:cond_cmp()
-pub(in crate::interface) fn conditions_by_rank() -> [usize; CONDITION_COUNT] {
+pub fn conditions_by_rank() -> [usize; CONDITION_COUNT] {
     let mut order = conditions_in_name_order();
     order.sort_by_key(|&at| CONDITIONS[at].ranking);
     order

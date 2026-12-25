@@ -10,16 +10,16 @@
 //! messages, the status lines, menus, picking a position, key bindings, colors
 //! and the dumplog.
 
-pub(crate) mod colors;
+pub mod colors;
 pub(crate) mod dump_log;
 pub(crate) mod key_bindings;
 pub(crate) mod menu_styles;
 pub(crate) mod message;
 pub(crate) mod pick_position;
-pub(crate) mod status_line;
+pub mod status_line;
 pub mod terminal;
 pub mod window;
-pub(crate) mod window_helpers;
+pub mod window_helpers;
 
 /// What the game keeps for talking to the player beside the window port: the
 /// ids of its windows, the hooks the program sets, the message and status line

@@ -408,7 +408,7 @@ fn c_integer(text: &str) -> i64 {
 
 /// Text that the player wrote: UTF-8, or, if it is not, a character for each
 /// byte.
-pub(crate) fn decode_text(bytes: &[u8]) -> String {
+pub fn decode_text(bytes: &[u8]) -> String {
     match std::str::from_utf8(bytes) {
         Ok(text) => text.to_owned(),
         Err(_) => bytes.iter().map(|&byte| char::from(byte)).collect(),

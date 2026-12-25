@@ -12,7 +12,7 @@
 //!
 //! C: botl.c
 
-pub(crate) mod conditions;
+pub mod conditions;
 mod highlight_menus;
 mod highlights;
 
@@ -26,7 +26,7 @@ use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::Interface;
 use conditions::ConditionState;
 pub(super) use conditions::{CONDITION_COUNT, CONDITIONS};
-pub(super) use highlights::ConditionStyles;
+pub use highlights::ConditionStyles;
 use highlights::HighlightRule;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::Species;
@@ -37,36 +37,36 @@ use nethack_data::tables::ids::*;
 /// window interface carries them as an `i32` together with `BL_FLUSH` and
 /// `BL_RESET`, so an enum would add a cast at each use and check nothing.
 /// C: enum statusfields
-pub(super) const BL_RESET: i32 = -2;
-pub(super) const BL_FLUSH: i32 = -1;
-pub(super) const BL_TITLE: usize = 0;
-pub(super) const BL_STR: usize = 1;
-pub(super) const BL_DX: usize = 2;
-pub(super) const BL_CO: usize = 3;
-pub(super) const BL_IN: usize = 4;
-pub(super) const BL_WI: usize = 5;
-pub(super) const BL_CH: usize = 6;
-pub(super) const BL_ALIGN: usize = 7;
-pub(super) const BL_SCORE: usize = 8;
-pub(super) const BL_CAP: usize = 9;
-pub(super) const BL_GOLD: usize = 10;
-pub(super) const BL_ENE: usize = 11;
-pub(super) const BL_ENEMAX: usize = 12;
-pub(super) const BL_XP: usize = 13;
-pub(super) const BL_AC: usize = 14;
-pub(super) const BL_HD: usize = 15;
-pub(super) const BL_TIME: usize = 16;
-pub(super) const BL_HUNGER: usize = 17;
-pub(super) const BL_HP: usize = 18;
-pub(super) const BL_HPMAX: usize = 19;
-pub(super) const BL_LEVELDESC: usize = 20;
-pub(super) const BL_EXP: usize = 21;
-pub(super) const BL_CONDITION: usize = 22;
-pub(super) const BL_WEAPON: usize = 23;
-pub(super) const BL_ARMOR: usize = 24;
-pub(super) const BL_TERRAIN: usize = 25;
-pub(super) const BL_VERS: usize = 26;
-pub(super) const MAXBLSTATS: usize = 27;
+pub const BL_RESET: i32 = -2;
+pub const BL_FLUSH: i32 = -1;
+pub const BL_TITLE: usize = 0;
+pub const BL_STR: usize = 1;
+pub const BL_DX: usize = 2;
+pub const BL_CO: usize = 3;
+pub const BL_IN: usize = 4;
+pub const BL_WI: usize = 5;
+pub const BL_CH: usize = 6;
+pub const BL_ALIGN: usize = 7;
+pub const BL_SCORE: usize = 8;
+pub const BL_CAP: usize = 9;
+pub const BL_GOLD: usize = 10;
+pub const BL_ENE: usize = 11;
+pub const BL_ENEMAX: usize = 12;
+pub const BL_XP: usize = 13;
+pub const BL_AC: usize = 14;
+pub const BL_HD: usize = 15;
+pub const BL_TIME: usize = 16;
+pub const BL_HUNGER: usize = 17;
+pub const BL_HP: usize = 18;
+pub const BL_HPMAX: usize = 19;
+pub const BL_LEVELDESC: usize = 20;
+pub const BL_EXP: usize = 21;
+pub const BL_CONDITION: usize = 22;
+pub const BL_WEAPON: usize = 23;
+pub const BL_ARMOR: usize = 24;
+pub const BL_TERRAIN: usize = 25;
+pub const BL_VERS: usize = 26;
+pub const MAXBLSTATS: usize = 27;
 
 /// C: NO_COLOR
 const NO_COLOR: i32 = 8;
