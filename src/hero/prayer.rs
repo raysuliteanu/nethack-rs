@@ -510,7 +510,7 @@ impl Game {
                 self.rescued_from_terrain(Death::Dissolved);
             }
             Trouble::Starving | Trouble::Hungry => {
-                let stomach = self.body_part(STOMACH);
+                let stomach = self.hero.body_part(&self.catalog, STOMACH);
                 self.your(&format!("{stomach} feels content."));
                 self.init_hero_hunger();
                 self.display.state.update_status = true;
@@ -690,7 +690,7 @@ impl Game {
         let mut message = String::new();
         let deaf = self.hero.properties[DEAF].intrinsic & TIMEOUT != 0;
         if self.hero.eyes_blinded() {
-            let eye = self.body_part(EYE);
+            let eye = self.hero.body_part(&self.catalog, EYE);
             let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
                 eye.to_owned()
             } else {
@@ -961,7 +961,7 @@ impl Game {
             } else {
                 "at"
             };
-            let feet = plural(self.body_part(FOOT));
+            let feet = plural(self.hero.body_part(&self.catalog, FOOT));
             self.print_message(&format!("{what} {how} {place} your {feet}!"));
         }
     }
@@ -2413,7 +2413,7 @@ impl Game {
         if i32::from(self.hero.luck) == before {
             return;
         }
-        let foot = self.body_part(FOOT);
+        let foot = self.hero.body_part(&self.catalog, FOOT);
         if self.hero.blind() {
             self.you(&format!("think something brushed your {foot}."));
         } else {
@@ -2712,7 +2712,8 @@ impl Game {
         }
         let t = self.creature_type(Creature::Hero);
         // "Die, mortal!"
-        if (own != A_CHAOTIC && (t.is_demon() || t.is_undead() || self.hero_is_shifted_vampire()))
+        if (own != A_CHAOTIC
+            && (t.is_demon() || t.is_undead() || self.hero.hero_is_shifted_vampire(&self.catalog)))
             || self.hero.god_anger > 6
         {
             self.print_message(&format!("For some reason, {god} seems to ignore you."));

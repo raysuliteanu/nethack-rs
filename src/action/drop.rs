@@ -126,7 +126,10 @@ impl Game {
         }
         if self.welded(object) {
             if !word.is_empty() {
-                let mut hand = self.body_part(crate::monster::body_parts::HAND).to_owned();
+                let mut hand = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::HAND)
+                    .to_owned();
                 if self.objects.bimanual(&self.catalog, object) {
                     hand = crate::object::names::grammar::plural(&hand);
                 }
@@ -151,7 +154,9 @@ impl Game {
         }
         if object_type == LEASH && self.objects.get(object).corpse_species > 0 {
             if !word.is_empty() {
-                let hand = self.body_part(crate::monster::body_parts::HAND);
+                let hand = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::HAND);
                 self.print_message_the(&format!("leash is tied around your {hand}."));
             }
             return false;
@@ -176,7 +181,9 @@ impl Game {
         let (object_type, class) = (o.kind, o.class);
         if object_type == CORPSE && self.hand_is_petrified_by(object) {
             let name = self.objects.object_monster_name(&self.catalog, object);
-            let hand = self.body_part(crate::monster::body_parts::HAND);
+            let hand = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::HAND);
             let query = format!("Drop the {name} corpse without {hand} protection on?");
             if !self.ask_carefully(true, &query) {
                 return ECMD_FAIL;

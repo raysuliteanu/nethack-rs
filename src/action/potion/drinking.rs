@@ -304,7 +304,9 @@ impl Game {
                     self.print_message("Ahh, a refreshing drink.");
                     self.burn_away_slime();
                 } else if self.objects.get(object).lit {
-                    let face = self.body_part(crate::monster::body_parts::FACE);
+                    let face = self
+                        .hero
+                        .body_part(&self.catalog, crate::monster::body_parts::FACE);
                     self.you(&format!("burn your {face}."));
                     let vulnerable =
                         !self.hero.has_property(FIRE_RES) || self.hero.has_property(COLD_RES);
@@ -531,7 +533,7 @@ impl Game {
         let is_lycanthrope = lycanthropy >= LOW_PM;
         let align = self.hero.alignment.kind;
         let you = self.catalog.monster_types[self.hero.current_species.index()];
-        if align < 0 || you.hates_blessings() || self.hero_is_shifted_vampire() {
+        if align < 0 || you.hates_blessings() || self.hero.hero_is_shifted_vampire(&self.catalog) {
             if blessed {
                 let acid = self.hallucination_liquid("acid");
                 self.print_message(&format!("This burns like {acid}!"));
@@ -762,7 +764,8 @@ impl Game {
             self.you("are frozen in place!");
         } else {
             let feet = crate::object::names::grammar::plural(
-                self.body_part(crate::monster::body_parts::FOOT),
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FOOT),
             );
             let floor = self.surface(self.hero.position.x, self.hero.position.y);
             self.your(&format!("{feet} are frozen to the {floor}!"));
@@ -885,7 +888,8 @@ impl Game {
     pub(in crate::action) fn speed_up(&mut self, duration: i64) {
         if self.hero.very_fast() {
             let legs = crate::object::names::grammar::plural(
-                self.body_part(crate::monster::body_parts::LEG),
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::LEG),
             );
             self.your(&format!("{legs} get new energy."));
         } else {
@@ -996,7 +1000,9 @@ impl Game {
                     Some(_) => 3,
                 };
                 let damage = self.rng.roll(sides);
-                let head = self.body_part(crate::monster::body_parts::HEAD);
+                let head = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::HEAD);
                 let ceiling = self.ceiling(Coord { x, y });
                 self.you(&format!("hit your {head} on the {ceiling}."));
                 let damage = self.hero.maybe_half_physical_damage(damage);
@@ -1126,7 +1132,9 @@ impl Game {
     /// The hero's eye or eyes, and `verb` to go with them.
     pub(in crate::action) fn eyes_that(&mut self, verb: &str) -> (String, String) {
         let one = self.creature_type(Creature::Hero).eye_count() == 1;
-        let eye = self.body_part(crate::monster::body_parts::EYE);
+        let eye = self
+            .hero
+            .body_part(&self.catalog, crate::monster::body_parts::EYE);
         let eyes = if one {
             eye.to_owned()
         } else {

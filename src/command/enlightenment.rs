@@ -424,7 +424,9 @@ impl Game {
         let legs = self.hero.properties[WOUNDED_LEGS];
         if (legs.intrinsic != 0 || !legs.extrinsic.is_empty()) && self.hero.steed.is_none() {
             const BOTH_SIDES: WornSlots = W_RINGL.union(W_RINGR);
-            let leg = self.body_part(crate::monster::body_parts::LEG);
+            let leg = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::LEG);
             info.push_str(", injured ");
             if legs.extrinsic & BOTH_SIDES == BOTH_SIDES {
                 info.push_str(&crate::object::names::grammar::plural(leg));
@@ -520,7 +522,7 @@ impl Game {
             let gender = GENDERS[usize::from(self.flags.female)].adjective;
             what = format!("{} ", gender.unwrap_or_default());
         }
-        let shifted = self.hero_is_shifted_vampire() && !form.is_vampire();
+        let shifted = self.hero.hero_is_shifted_vampire(&self.catalog) && !form.is_vampire();
         if shifted {
             let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
             let name = crate::monster::names::species_name(vampire, self.flags.female);
@@ -644,7 +646,11 @@ impl Game {
             "left"
         };
         // A form without hands is only normally so.
-        let normally = if self.body_part(crate::monster::body_parts::HANDED) == "handed" {
+        let normally = if self
+            .hero
+            .body_part(&self.catalog, crate::monster::body_parts::HANDED)
+            == "handed"
+        {
             ""
         } else {
             "normally "
@@ -1185,7 +1191,7 @@ impl Game {
             let part = crate::monster::body_parts::LEG;
             let leg = match self.hero.steed {
                 Some(steed) => self.monsters.monster_body_part(&self.catalog, steed, part),
-                None => self.body_part(part),
+                None => self.hero.body_part(&self.catalog, part),
             };
             // When mounted, Wounded_legs applies to steed rather than to hero.
             let text = match legs.extrinsic & (LEFT_SIDE | RIGHT_SIDE) {
@@ -1950,9 +1956,9 @@ impl Game {
         if self.swimming() && (self.underwater() || !self.hero.underwater) {
             self.you_could_by(report, "swim", SWIMMING);
         }
-        if self.hero_breathless() {
+        if self.hero.hero_breathless(&self.catalog) {
             self.you_could_by(report, "survive without air", MAGICAL_BREATHING);
-        } else if self.hero_amphibious() {
+        } else if self.hero.hero_amphibious(&self.catalog) {
             self.you_could_by(report, "breathe water", MAGICAL_BREATHING);
         }
         if has(self, PASSES_WALLS) {
@@ -2103,7 +2109,7 @@ impl Game {
         {
             let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
-            let text = if self.hero_is_shifted_vampire() && !is_vampire {
+            let text = if self.hero.hero_is_shifted_vampire(&self.catalog) && !is_vampire {
                 let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
                 let vampire = crate::monster::names::species_name(vampire, self.flags.female);
                 format!("polymorphed into {} in {name} form", an(vampire))

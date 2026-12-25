@@ -828,7 +828,7 @@ impl Game {
             } else if t.symbol == nethack_data::tables::ids::S_EEL
                 && !self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
-                && !self.hero_breathless()
+                && !self.hero.hero_breathless(&self.catalog)
             {
                 // Eel out of water loses hp, similar to monster eels; as hp
                 // gets lower, rate of further loss slows down.

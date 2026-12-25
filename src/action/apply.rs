@@ -403,7 +403,7 @@ impl Game {
             return ECMD_OK;
         }
         if !self.freehand() {
-            let hands = plural(self.body_part(HAND));
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
             self.your(&format!("{hands} are occupied!"));
             return ECMD_OK;
         }
@@ -425,7 +425,7 @@ impl Game {
             return ECMD_OK;
         }
         let name = self.your_object_name(object);
-        let head = self.body_part(HEAD);
+        let head = self.hero.body_part(&self.catalog, HEAD);
         let how = if fragile { "snap" } else { "break" };
         self.print_message(&format!(
             "Raising {name} high above your {head}, you {how} it in two!"

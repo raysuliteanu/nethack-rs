@@ -228,7 +228,7 @@ impl Game {
                 self.you(&format!("pull yourself above the {lava}!"));
             }
             TT_BURIEDBALL | TT_INFLOOR => {
-                let legs = plural(self.body_part(LEG));
+                let legs = plural(self.hero.body_part(&self.catalog, LEG));
                 let how = if trap_type == TT_INFLOOR {
                     "stuck in the floor"
                 } else {
@@ -256,7 +256,7 @@ impl Game {
             return;
         }
         let wounded_legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
-        let leg = self.body_part(LEG);
+        let leg = self.hero.body_part(&self.catalog, LEG);
         let msg = match wounded_legs {
             W_RINGL => format!("left {leg} is"),
             W_RINGR => format!("right {leg} is"),

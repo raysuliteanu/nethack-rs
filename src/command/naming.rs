@@ -326,7 +326,7 @@ impl Game {
                     text.extend(tail);
                 }
                 buf = String::from_utf8_lossy(&text).into_owned();
-                let hand = self.hands(false);
+                let hand = self.hero.hands(&self.catalog, false);
                 self.print_message(&format!("While engraving, your {hand} slips."));
                 let win = self.interface.windows.message;
                 self.window.display_window(win, false);

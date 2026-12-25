@@ -462,7 +462,7 @@ impl Game {
                     } else {
                         "refuses"
                     };
-                    let eye = self.body_part(EYE);
+                    let eye = self.hero.body_part(&self.catalog, EYE);
                     format!("{name} {how} to look you in the {eye}.")
                 } else {
                     format!("{name} avoids your gaze.")

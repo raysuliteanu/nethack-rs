@@ -70,7 +70,7 @@ impl Game {
             } else {
                 self.aggravate();
             }
-        } else if you.is_vampire() || self.hero_is_shifted_vampire() {
+        } else if you.is_vampire() || self.hero.hero_is_shifted_vampire(&self.catalog) {
             return self.change_shape_as_vampire();
         } else if let Some(steed) = self.hero.steed.filter(|&steed| {
             self.monsters

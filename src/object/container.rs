@@ -145,7 +145,7 @@ impl Game {
             self.you("have no hands!");
             false
         } else if !self.freehand() {
-            let hand = self.hands(false);
+            let hand = self.hero.hands(&self.catalog, false);
             self.you(&format!("have no free {hand}."));
             false
         } else {
@@ -185,7 +185,7 @@ impl Game {
             return false;
         }
         if looting && !self.freehand() {
-            let hand = self.hands(false);
+            let hand = self.hero.hands(&self.catalog, false);
             self.print_message(&format!("Without a free {hand}, you cannot loot anything."));
             return false;
         }
@@ -924,7 +924,9 @@ impl Game {
                     let name = self.monster_name_upper(cat);
                     self.print_message(&format!("{name} inside the box is still alive!"));
                 } else {
-                    let foot = self.body_part(crate::monster::body_parts::FOOT);
+                    let foot = self
+                        .hero
+                        .body_part(&self.catalog, crate::monster::body_parts::FOOT);
                     self.you(&format!("think something brushed your {foot}."));
                 }
                 self.monsters.name_monster(cat, "Schroedinger's Cat");

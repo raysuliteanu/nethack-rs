@@ -1571,17 +1571,6 @@ impl Game {
 
     // worn.c and wield.c
 
-    /// Says that welded `object` cannot be let go.
-    /// What the hero's hand is called in their present form, or `both`.
-    pub(crate) fn hands(&mut self, both: bool) -> String {
-        let hand = self.body_part(crate::monster::body_parts::HAND);
-        if both {
-            crate::object::names::grammar::plural(hand)
-        } else {
-            hand.to_owned()
-        }
-    }
-
     // obj.h predicates
 
     // weapon.c
@@ -1709,6 +1698,17 @@ impl Game {
 }
 
 impl Hero {
+    /// Says that welded `object` cannot be let go.
+    /// What the hero's hand is called in their present form, or `both`.
+    pub(crate) fn hands(&self, catalog: &Catalog, both: bool) -> String {
+        let hand = self.body_part(catalog, crate::monster::body_parts::HAND);
+        if both {
+            crate::object::names::grammar::plural(hand)
+        } else {
+            hand.to_owned()
+        }
+    }
+
     /// The monster types the hero's form senses.
     /// C: polyself.c:polysense()
     pub(super) fn polymorph_senses(&mut self, context: &mut Context) {

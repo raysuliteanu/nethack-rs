@@ -85,7 +85,7 @@ impl Game {
                 .weapon
                 .is_some_and(|w| self.welded(w) && self.objects.bimanual(&self.catalog, w))
         {
-            let hands = plural(self.body_part(HAND));
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
             format!("Your {hands} seem to be too busy for that.")
         } else if check_floor && !self.can_reach_floor(false) {
             let hero = self.hero.position;
@@ -495,7 +495,7 @@ impl Game {
         // Will our hero succeed?
         let fails = self.fails_to_untrap(trap);
         if fails && !self.monsters.get(monster).is_helpless() {
-            let arms = plural(self.body_part(ARM));
+            let arms = plural(self.hero.body_part(&self.catalog, ARM));
             let name = self.monster_name(monster);
             self.you(&format!(
                 "try to reach out your {arms}, but {name} backs away skeptically."
@@ -511,7 +511,7 @@ impl Game {
             && !self.resists_stoning(Creature::Hero)
         {
             let species = self.monsters.monster_species_name(&self.catalog, monster);
-            let hands = plural(self.body_part(HAND));
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
             self.you(&format!(
                 "grab the trapped {species} using your bare {hands}."
             ));
@@ -530,7 +530,7 @@ impl Game {
             self.grabbed_monster_wakes(monster);
             return true;
         }
-        let arms = plural(self.body_part(ARM));
+        let arms = plural(self.hero.body_part(&self.catalog, ARM));
         let name = self.monster_name(monster);
         self.you(&format!("reach out your {arms} and grab {name}."));
         if !self.grabbed_monster_wakes(monster) {

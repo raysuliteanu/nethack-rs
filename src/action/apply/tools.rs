@@ -163,7 +163,7 @@ impl Game {
         } else {
             object
         };
-        let face = self.body_part(FACE);
+        let face = self.hero.body_part(&self.catalog, FACE);
         if self.hero.hallucination() {
             self.you("give yourself a facial.");
         } else {
@@ -704,7 +704,7 @@ impl Game {
             self.you(&format!("blow bubbles through {name}."));
         } else {
             if self.hero.deaf() {
-                let nose = self.body_part(NOSE);
+                let nose = self.hero.body_part(&self.catalog, NOSE);
                 self.you_feel(&format!("rushing air tickle your {nose}."));
             } else {
                 let how = if cursed { "shrill" } else { "high" };
@@ -772,7 +772,7 @@ impl Game {
             return ECMD_OK;
         }
         if !self.freehand() {
-            let hand = self.body_part(HAND);
+            let hand = self.hero.body_part(&self.catalog, HAND);
             self.you(&format!("have no free {hand}."));
             return ECMD_OK;
         }
@@ -1005,12 +1005,12 @@ impl Game {
         let (dx, dy, dz) = (self.hero.dx, self.hero.dy, self.hero.dz);
         if (dx, dy, dz) == (0, 0, 0) {
             if !hero_sees_it {
-                let face = self.body_part(FACE);
+                let face = self.hero.body_part(&self.catalog, FACE);
                 self.you_cant(&format!("see your {visage} {face}."));
             } else if self.hero.current_species == PM_FLOATING_EYE {
                 self.gaze_at_own_reflection(&mirror);
             } else if self.catalog.monster_types[self.hero.current_species.index()].is_vampire()
-                || self.hero_is_shifted_vampire()
+                || self.hero.hero_is_shifted_vampire(&self.catalog)
             {
                 self.you("don't have a reflection.");
             } else if self.hero.current_species == PM_UMBER_HULK {
@@ -1643,10 +1643,10 @@ impl Game {
 
     /// C: apply.c:use_towel()
     pub(super) fn use_towel(&mut self, object: ObjectId) -> i32 {
-        let face = self.body_part(FACE);
-        let hands = plural(self.body_part(HAND));
+        let face = self.hero.body_part(&self.catalog, FACE);
+        let hands = plural(self.hero.body_part(&self.catalog, HAND));
         if !self.freehand() {
-            let hand = self.body_part(HAND);
+            let hand = self.hero.body_part(&self.catalog, HAND);
             self.you(&format!("have no free {hand}!"));
             return ECMD_OK;
         }
@@ -1749,7 +1749,7 @@ impl Game {
     /// The `#wipe` command.
     /// C: do.c:dowipe()
     pub(crate) fn wipe_command(&mut self) -> i32 {
-        let face = self.body_part(FACE);
+        let face = self.hero.body_part(&self.catalog, FACE);
         if self.hero.creamed != 0 {
             let text = format!("wiping off your {face}");
             self.context
@@ -1772,7 +1772,7 @@ impl Game {
             return 0;
         }
         if self.hero.creamed == 0 {
-            let face = self.body_part(FACE);
+            let face = self.hero.body_part(&self.catalog, FACE);
             self.your(&format!("{face} feels clean now."));
             return 0;
         }

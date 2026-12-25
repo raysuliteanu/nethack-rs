@@ -252,11 +252,11 @@ impl Game {
         if !self.hero.blind() {
             self.your("vision becomes clear.");
         } else {
-            let eye = self.body_part(EYE);
+            let eye = self.hero.body_part(&self.catalog, EYE);
             match self.creature_type(Creature::Hero).eye_count() {
                 // No eyes.
                 0 => {
-                    let head = self.body_part(HEAD);
+                    let head = self.hero.body_part(&self.catalog, HEAD);
                     self.you(&format!("have a very strange feeling in your {head}."));
                 }
                 // One eye (Cyclops, floating eye), or more.
@@ -564,7 +564,7 @@ impl Game {
         self.exercise(A_WIS, false); // You're getting stuck longer.
         match self.hero.trap_type {
             TT_BEARTRAP => {
-                let foot = self.body_part(FOOT);
+                let foot = self.hero.body_part(&self.catalog, FOOT);
                 self.you_cant(&format!("sit down with your {foot} in the bear trap."));
                 self.hero.trap_turns += 1;
             }

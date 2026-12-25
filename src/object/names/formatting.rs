@@ -915,7 +915,7 @@ impl Game {
                 base.push_str(" (on left ");
             }
             if o.worn_mask.intersects(W_RING) {
-                base.push_str(&format!("{})", self.body_part(HAND)));
+                base.push_str(&format!("{})", self.hero.body_part(&self.catalog, HAND)));
             }
             if known && self.catalog.object_types.types[o.kind.index()].charged {
                 prefix.push_str(&format!("{:+} ", o.special));
@@ -950,7 +950,7 @@ impl Game {
             {
                 base.push_str(" (wielded)");
             } else {
-                let hand = self.body_part(HAND);
+                let hand = self.hero.body_part(&self.catalog, HAND);
                 let hand_s = if self.objects.bimanual(&self.catalog, object) {
                     String::from_utf8_lossy(&make_plural(hand.as_bytes())).into_owned()
                 } else {
@@ -1009,7 +1009,7 @@ impl Game {
                     } else {
                         "right"
                     },
-                    self.body_part(HAND)
+                    self.hero.body_part(&self.catalog, HAND)
                 ));
             } else {
                 base.push_str(&format!(

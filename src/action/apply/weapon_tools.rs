@@ -149,7 +149,7 @@ impl Game {
             let damage = self.rng.roll(2)
                 + self.strength_damage_bonus()
                 + i32::from(self.objects.get(object).special);
-            let foot = self.body_part(FOOT);
+            let foot = self.hero.body_part(&self.catalog, FOOT);
             self.you(&format!("hit your {foot} with your bullwhip."));
             let damage = self.hero.maybe_half_physical_damage(damage.max(1));
             let (him, his) = if self.flags.female {
@@ -160,7 +160,7 @@ impl Game {
             let story = format!("killed {him}self with {his} bullwhip");
             self.lose_hit_points(damage, crate::end_of_game::Killer::Plain(&story));
         } else if (self.hero.fumbling() || self.hero.glib()) && self.rng.below(5) == 0 {
-            let hand = self.body_part(HAND);
+            let hand = self.hero.body_part(&self.catalog, HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
         } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {

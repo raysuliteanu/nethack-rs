@@ -1258,7 +1258,7 @@ impl Game {
                     && !self.topology.is_named(hero_level, "x-strt")
                 {
                     let ceiling = self.ceiling(Coord { x, y });
-                    let head = self.body_part(HEAD);
+                    let head = self.hero.body_part(&self.catalog, HEAD);
                     self.print_message(&format!(
                         "A rock is dislodged from the {ceiling} and falls on your {head}."
                     ));
@@ -1277,7 +1277,7 @@ impl Game {
                 {
                     self.print_message("Nothing happens.");
                 } else if dz < 0 {
-                    let face = self.body_part(FACE);
+                    let face = self.hero.body_part(&self.catalog, FACE);
                     self.print_message(&format!("Blood drips on your {face}."));
                 } else if self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none() {
                     let engraved = self.level.engraving_at(x, y).is_some_and(|e| {
@@ -1297,7 +1297,7 @@ impl Game {
                             } else {
                                 "at"
                             };
-                            let feet = plural(self.body_part(FOOT));
+                            let feet = plural(self.hero.body_part(&self.catalog, FOOT));
                             self.print_message(&format!("Blood {how} {place} your {feet}."));
                         }
                     }

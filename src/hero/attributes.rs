@@ -26,6 +26,7 @@
 //! C: trap.c
 
 use crate::dungeon::DungeonTopology;
+use crate::game::Catalog;
 use crate::game::Context;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
@@ -355,7 +356,9 @@ impl Game {
             && property.extrinsic.is_empty()
         {
             // C forgets the space before it (UB-056, bug-compatible with C).
-            let face = self.body_part(crate::monster::body_parts::FACE);
+            let face = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::FACE);
             return format!("due to goop covering your {face}");
         } else {
             return String::new();
@@ -877,21 +880,21 @@ impl Game {
                 self.catalog.monster_types[self.monsters.get(s).species.index()].is_swimmer()
             })
     }
-
-    /// C macro: youprop.h:Amphibious
-    pub(crate) fn hero_amphibious(&self) -> bool {
-        self.hero.has_property(MAGICAL_BREATHING)
-            || self.catalog.monster_types[self.hero.current_species.index()].amphibious()
-    }
-
-    /// C macro: youprop.h:Breathless
-    pub(crate) fn hero_breathless(&self) -> bool {
-        self.hero.has_property(MAGICAL_BREATHING)
-            || self.catalog.monster_types[self.hero.current_species.index()].breathless()
-    }
 }
 
 impl Hero {
+    /// C macro: youprop.h:Amphibious
+    pub(crate) fn hero_amphibious(&self, catalog: &Catalog) -> bool {
+        self.has_property(MAGICAL_BREATHING)
+            || catalog.monster_types[self.current_species.index()].amphibious()
+    }
+
+    /// C macro: youprop.h:Breathless
+    pub(crate) fn hero_breathless(&self, catalog: &Catalog) -> bool {
+        self.has_property(MAGICAL_BREATHING)
+            || catalog.monster_types[self.current_species.index()].breathless()
+    }
+
     /// C macro: youprop.h:Wwalking
     pub(crate) fn water_walking(&self, topology: &DungeonTopology) -> bool {
         self.has_property(WWALKING) && !topology.is_named(self.level, "water")
@@ -1493,7 +1496,10 @@ impl Game {
         }
         if how != 2 && self.hero.steed.is_none() {
             let both = W_RINGL | W_RINGR;
-            let mut name = self.body_part(crate::monster::body_parts::LEG).to_owned();
+            let mut name = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::LEG)
+                .to_owned();
             if legs.extrinsic & both == both {
                 name = plural(&name);
             }

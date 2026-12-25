@@ -535,7 +535,7 @@ impl Game {
             let glyph = self.glyph_at(at.x, at.y);
             if let Some(species) = species {
                 if is_hero {
-                    let arm = self.body_part(ARM);
+                    let arm = self.hero.body_part(&self.catalog, ARM);
                     self.you(&format!("surreptitiously sniff under your {arm}."));
                 }
                 if !self.hero_smells_species(species) {

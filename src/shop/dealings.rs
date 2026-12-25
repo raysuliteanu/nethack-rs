@@ -2149,7 +2149,7 @@ impl Game {
                 self.verbalize(&format!("{hello} {player}!  Didn't you forget to pay?"));
             } else {
                 let name = self.shopkeeper_name_upper(shopkeeper);
-                let arm = self.body_part(ARM);
+                let arm = self.hero.body_part(&self.catalog, ARM);
                 self.print_message(&format!("{name} taps you on the {arm}."));
             }
         } else if bill_count != 0 {

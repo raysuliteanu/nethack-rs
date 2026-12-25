@@ -483,7 +483,7 @@ impl Game {
             1 => self.you_feel("like you are being watched."),
             2 => {
                 const SPINE: usize = 12;
-                let spine = self.body_part(SPINE);
+                let spine = self.hero.body_part(&self.catalog, SPINE);
                 self.print_message(&format!("A shiver runs down your {spine}."));
             }
             _ => {}

@@ -1634,7 +1634,7 @@ impl Game {
             (o.blessed, o.cursed, o.class == SCROLL_CLASS);
         // C `Invisible`: invisible even to the hero.
         let dull = self.hero.blind() || (self.hero.invisible() && !self.hero.see_invisible());
-        let hands = plural(self.body_part(HAND));
+        let hands = plural(self.hero.body_part(&self.catalog, HAND));
         let human = self.catalog.monster_types[self.hero.current_species.index()].symbol == S_HUMAN;
         let confusion = self.hero.properties[CONFUSION].intrinsic;
         if !human || scroll_cursed {
@@ -1645,7 +1645,7 @@ impl Game {
             self.make_confused(n, false);
         } else if self.hero.confusion() {
             if scroll_blessed {
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 let what = if dull {
                     "faint buzz".to_owned()
                 } else {
@@ -1794,7 +1794,9 @@ impl Game {
         }
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
             self.buried_ball_to_freedom();
-            let leg = self.body_part(crate::monster::body_parts::LEG);
+            let leg = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::LEG);
             self.print_message_the(&format!("clasp on your {leg} vanishes."));
         }
         self.update_inventory();
@@ -1844,7 +1846,7 @@ impl Game {
             let msg = match self.hero_extras.worn.weapon {
                 Some(w) if amount >= 0 && self.objects.will_weld(&self.catalog, w) => {
                     let msg = if self.hero.blind() {
-                        let hand = self.body_part(HAND);
+                        let hand = self.hero.body_part(&self.catalog, HAND);
                         format!("Your right {hand} tingles.")
                     } else {
                         // C evaluates these in either order, with the
@@ -1859,7 +1861,7 @@ impl Game {
                     msg
                 }
                 _ => {
-                    let hands = plural(self.body_part(HAND));
+                    let hands = plural(self.hero.body_part(&self.catalog, HAND));
                     let verb = if amount >= 0 { "twitch" } else { "itch" };
                     format!("Your {hands} {verb}.")
                 }
@@ -1982,7 +1984,7 @@ impl Game {
             .wields_artifact(&self.objects, ART_MAGICBANE)
             && now >= 0
         {
-            let hand = self.body_part(HAND);
+            let hand = self.hero.body_part(&self.catalog, HAND);
             let how = if amount > 1 && now > 1 { "flin" } else { "it" };
             self.your(&format!("right {hand} {how}ches!"));
         }
@@ -2327,7 +2329,7 @@ impl Game {
             );
             return true;
         }
-        let hands = plural(self.body_part(HAND));
+        let hands = plural(self.hero.body_part(&self.catalog, HAND));
         if self.underwater() {
             let water = self.hallucination_liquid("water");
             self.print_message(&format!("A little {water} around you vaporizes."));
@@ -2467,7 +2469,7 @@ impl Game {
                     monster,
                     crate::monster::body_parts::STOMACH,
                 );
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 self.you_hear(&format!(
                     "something hit {whose} {stomach} over your {head}!"
                 ));

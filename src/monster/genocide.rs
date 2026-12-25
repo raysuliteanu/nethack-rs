@@ -181,7 +181,7 @@ impl Game {
                 self.update_inventory(); // Eggs & tins.
                 self.print_message(&format!("Wiped out all {names}."));
                 if self.hero.hero_polymorphed()
-                    && self.hero_is_shifted_vampire()
+                    && self.hero.hero_is_shifted_vampire(&self.catalog)
                     // Current shifted form or base vampire form.
                     && (species == self.hero.current_species
                         || species == self.hero.shapeshifter_species)
@@ -311,7 +311,7 @@ impl Game {
             }
             // First revert if current shifted form or base vampire form.
             if self.hero.hero_polymorphed()
-                && self.hero_is_shifted_vampire()
+                && self.hero.hero_is_shifted_vampire(&self.catalog)
                 && (species == self.hero.current_species
                     || species == self.hero.shapeshifter_species)
             {

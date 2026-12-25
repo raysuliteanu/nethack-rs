@@ -233,7 +233,7 @@ impl Game {
                 self.hero_extras.worn.left_ring,
                 self.hero_extras.worn.right_ring,
             );
-            let hand = self.body_part(HAND);
+            let hand = self.hero.body_part(&self.catalog, HAND);
             let slot = match (right, left) {
                 (None, _) | (_, None) => {
                     let (side, slot) = if right.is_none() {
@@ -353,7 +353,7 @@ impl Game {
                 return;
             }
         } else {
-            let hair = self.body_part(HAIR);
+            let hair = self.hero.body_part(&self.catalog, HAIR);
             let why = match garment {
                 Garment::Suit => "let's get a little closer".to_owned(),
                 Garment::Cloak | Garment::Shield => "it's in the way".to_owned(),

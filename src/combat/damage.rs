@@ -40,7 +40,8 @@ impl Game {
     pub(super) fn hates_blessings(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
-                self.creature_type(creature).hates_blessings() || self.hero_is_shifted_vampire()
+                self.creature_type(creature).hates_blessings()
+                    || self.hero.hero_is_shifted_vampire(&self.catalog)
             }
             Creature::Monster(m) => self.monsters.get(m).hates_blessings(),
         }
@@ -51,7 +52,8 @@ impl Game {
     pub(crate) fn creature_hates_silver(&self, creature: Creature) -> bool {
         match creature {
             Creature::Hero => {
-                self.creature_type(creature).hates_silver() || self.hero_is_shifted_vampire()
+                self.creature_type(creature).hates_silver()
+                    || self.hero.hero_is_shifted_vampire(&self.catalog)
             }
             Creature::Monster(m) => self.monsters.get(m).hates_silver(),
         }

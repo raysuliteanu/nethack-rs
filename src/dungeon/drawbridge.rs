@@ -126,8 +126,8 @@ impl Game {
         if self.is_pool(x, y) {
             let hero_lives = hero
                 && (self.hero.water_walking(&self.topology)
-                    || self.hero_amphibious()
-                    || self.hero_breathless()
+                    || self.hero.hero_amphibious(&self.catalog)
+                    || self.hero.hero_breathless(&self.catalog)
                     || self.swimming()
                     || self.flying()
                     || self.hero.levitation());

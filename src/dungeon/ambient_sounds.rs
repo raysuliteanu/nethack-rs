@@ -101,16 +101,16 @@ impl Game {
         {
             return false;
         }
-        let hair = self.body_part(HAIR);
+        let hair = self.hero.body_part(&self.catalog, HAIR);
         match self.rng.below(2) + i32::from(self.hero.hallucination()) {
             0 => self.you("suddenly realize it is unnaturally quiet."),
             1 => {
-                let neck = self.body_part(NECK);
+                let neck = self.hero.body_part(&self.catalog, NECK);
                 let stand = verb_tense(Some(hair), "stand");
                 self.print_message_the(&format!("{hair} on the back of your {neck} {stand} up."));
             }
             _ => {
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 let seem = verb_tense(Some(hair), "seem");
                 self.print_message_the(&format!("{hair} on your {head} {seem} to stand up."));
             }

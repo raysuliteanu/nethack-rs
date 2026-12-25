@@ -127,7 +127,7 @@ impl Game {
                 "themselves"
             };
             let both = self.objects.bimanual(&self.catalog, new_weapon);
-            let hand = self.hands(both);
+            let hand = self.hero.hands(&self.catalog, both);
             let which = if both {
                 ""
             } else if self.hero.hero_right_handed() {
@@ -524,7 +524,9 @@ impl Game {
             && self.welded(weapon)
         {
             if self.flags.verbose {
-                let hand = self.hands(self.objects.bimanual(&self.catalog, weapon));
+                let hand = self
+                    .hero
+                    .hands(&self.catalog, self.objects.bimanual(&self.catalog, weapon));
                 if pair {
                     more = false;
                 }
@@ -614,7 +616,7 @@ impl Game {
         ) {
             (Some(w), Some(s)) => (w, s),
             (w, s) => {
-                let hands = self.hands(w.is_none() && s.is_none());
+                let hands = self.hero.hands(&self.catalog, w.is_none() && s.is_none());
                 let which = if w.is_some() {
                     "left "
                 } else if s.is_some() {
@@ -678,7 +680,7 @@ impl Game {
             .worn
             .swap_weapon
             .expect("an alternate weapon");
-        let hand = self.hands(false);
+        let hand = self.hero.hands(&self.catalog, false);
         if !self.objects.get(object).cursed {
             let name = self.your_object_with_verb_capitalized(object, Some("slip"));
             self.print_message(&format!("{name} from your left {hand}!"));
@@ -823,7 +825,9 @@ impl Game {
 
     /// C: wield.c:weldmsg()
     pub(crate) fn weld_message(&mut self, object: ObjectId) {
-        let hand = self.hands(self.objects.bimanual(&self.catalog, object));
+        let hand = self
+            .hero
+            .hands(&self.catalog, self.objects.bimanual(&self.catalog, object));
         let saved_worn_mask = std::mem::take(&mut self.objects.get_mut(object).worn_mask);
         let name = self.your_object_with_verb_capitalized(object, Some("are"));
         self.print_message(&format!("{name} welded to your {hand}!"));

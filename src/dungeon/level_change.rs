@@ -173,7 +173,8 @@ impl Game {
             });
         if buried_here {
             let feet = crate::object::names::grammar::plural(
-                self.body_part(crate::monster::body_parts::FOOT),
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FOOT),
             );
             self.you(&format!("sense something below your {feet}."));
         }

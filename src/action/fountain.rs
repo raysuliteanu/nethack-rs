@@ -519,7 +519,7 @@ impl Game {
             24 if self.level.furniture_flags(&self.hero) & LOOTED == 0 => self.find_fountain_gem(),
             24 | 25 => self.fountain_gushes(false),
             26 => {
-                let arm = self.body_part(ARM);
+                let arm = self.hero.body_part(&self.catalog, ARM);
                 self.print_message(&format!("A strange tingling runs up your {arm}."));
             }
             27 => self.you_feel("a sudden chill."),
@@ -663,7 +663,7 @@ impl Game {
     /// The hero washes their hands, or gloves, in water.
     /// C: fountain.c:wash_hands()
     pub(super) fn wash_hands(&mut self) -> ErosionOutcome {
-        let hands = plural(self.body_part(HAND));
+        let hands = plural(self.hero.body_part(&self.catalog, HAND));
         let was_slippery = self.hero.glib();
         let gloved = if self.hero_extras.worn.gloves.is_some() {
             "gloved "
@@ -935,7 +935,7 @@ impl Game {
         } else if !self.hero.deaf() {
             "You hear a sloshing sound".to_owned()
         } else {
-            let face = self.body_part(FACE);
+            let face = self.hero.body_part(&self.catalog, FACE);
             format!("Something splashes you in the {face}")
         };
         let sound = if self.hero.deaf() { "" } else { "Flupp!  " };

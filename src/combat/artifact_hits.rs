@@ -287,7 +287,7 @@ impl Game {
                 self.print_message(&format!("Somehow, {who} misses you wildly."));
                 *damage = 0;
             } else if bodiless {
-                let neck = self.body_part(NECK);
+                let neck = self.hero.body_part(&self.catalog, NECK);
                 self.print_message(&format!("{blade} slices through your {neck}."));
             } else {
                 *damage = fatal;

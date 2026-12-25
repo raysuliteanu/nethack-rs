@@ -1396,8 +1396,10 @@ impl Game {
             self.objects
                 .artifact_exists(&mut self.catalog, object, &name, false, 0);
             self.free_object_tree(object);
-            let hands =
-                String::from_utf8_lossy(&make_plural(self.body_part(HAND).as_bytes())).into_owned();
+            let hands = String::from_utf8_lossy(&make_plural(
+                self.hero.body_part(&self.catalog, HAND).as_bytes(),
+            ))
+            .into_owned();
             self.print_message(&format!(
                 "For a moment, you feel something in your {hands}, but it disappears!"
             ));

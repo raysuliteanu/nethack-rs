@@ -1904,7 +1904,7 @@ impl Game {
         let Some(target) = target else { return }; // Shouldn't happen.
         let name = self.object_name(target);
         let weapon = self.the(&name);
-        let mut hand = self.body_part(HAND).to_owned();
+        let mut hand = self.hero.body_part(&self.catalog, HAND).to_owned();
         if self.objects.bimanual(&self.catalog, target) {
             hand = String::from_utf8_lossy(&crate::object::names::grammar::make_plural(
                 hand.as_bytes(),

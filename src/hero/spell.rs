@@ -12,6 +12,7 @@
 
 use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME, QueuedCommand};
 use crate::dungeon::level::Terrain;
+use crate::game::Hero;
 use crate::game::{Catalog, Context, Game, HeroExtras, ObjectId};
 use crate::game_loop::OccupationAction;
 use crate::hero::new_hero::{KEEN, KnownSpell, MAXSPELL, NO_SPELL};
@@ -151,7 +152,7 @@ impl Game {
                     self.shield_effect(self.hero.position.x, self.hero.position.y);
                     self.print_message_the("book radiates explosive energy, but you are unharmed!");
                 } else {
-                    let face = self.body_part(FACE);
+                    let face = self.hero.body_part(&self.catalog, FACE);
                     self.print_message(&format!(
                         "As you read the book, it radiates explosive energy in your {face}!"
                     ));
@@ -430,7 +431,8 @@ impl Game {
             }
             if dullness > 0 {
                 let eyes = crate::object::names::grammar::plural(
-                    self.body_part(crate::monster::body_parts::EYE),
+                    self.hero
+                        .body_part(&self.catalog, crate::monster::body_parts::EYE),
                 );
                 self.print_message(&format!(
                     "This book is so dull that you can't keep your {eyes} open."
@@ -621,12 +623,6 @@ impl Game {
         Some(spell_letter(i))
     }
 
-    /// The skill level the hero has in spells like `object_type`.
-    fn spell_skill(&self, object_type: ObjectTypeId) -> i32 {
-        let skill = self.catalog.spell_skill_type(object_type);
-        self.hero.weapon_skills[skill.index()].skill.into()
-    }
-
     /// Whether the hero cannot cast anything now.
     /// C: spell.c:rejectcasting()
     fn reject_casting(&mut self) -> bool {
@@ -795,7 +791,7 @@ impl Game {
             }
         }
         self.hero.spell_protection = (spell_protection + gain) as _;
-        let expert = self.spell_skill(SPE_PROTECTION) == i32::from(P_EXPERT);
+        let expert = self.hero.spell_skill(&self.catalog, SPE_PROTECTION) == i32::from(P_EXPERT);
         self.hero.spell_protection_period = if expert { 20 } else { 10 };
         if self.hero.spell_protection_timeout == 0 {
             self.hero.spell_protection_timeout = self.hero.spell_protection_period;
@@ -1093,7 +1089,7 @@ impl Game {
         o.blessed = false;
         o.cursed = false;
         o.quantity = 20;
-        let role_skill = self.spell_skill(object_type);
+        let role_skill = self.hero.spell_skill(&self.catalog, object_type);
         let skilled = role_skill >= i32::from(P_SKILLED);
         match object_type {
             SPE_FIREBALL | SPE_CONE_OF_COLD if skilled => {
@@ -1153,7 +1149,7 @@ impl Game {
                     .helmet
                     .is_some_and(|h| self.objects.get(h).kind == CORNUTHAUM)
                 {
-                    let head = self.body_part(HEAD);
+                    let head = self.hero.body_part(&self.catalog, HEAD);
                     self.you(&format!("sense a pointy hat on top of your {head}."));
                 }
             }
@@ -1563,7 +1559,11 @@ impl Game {
         }
         caster_penalty = caster_penalty.min(20);
         let mut chance = 11 * i32::from(self.current_attribute(role.spell_attribute as usize)) / 2;
-        let skill = self.spell_skill(sp_id).max(i32::from(P_UNSKILLED)) - 1;
+        let skill = self
+            .hero
+            .spell_skill(&self.catalog, sp_id)
+            .max(i32::from(P_UNSKILLED))
+            - 1;
         let difficulty = (spell_level - 1) * 4 - (skill * 6 + self.hero.experience_level / 3 + 1);
         if difficulty > 0 {
             chance -= nethack_data::support::util::integer_sqrt(900 * difficulty + 2000);
@@ -1598,7 +1598,7 @@ impl Game {
             return "100%".to_owned();
         }
         let percent = (sp_know - 1) / (KEEN / 100) + 1;
-        let skill = self.spell_skill(sp_id);
+        let skill = self.hero.spell_skill(&self.catalog, sp_id);
         let accuracy = if skill == i32::from(P_EXPERT) {
             2
         } else if skill == i32::from(P_SKILLED) {
@@ -1610,6 +1610,14 @@ impl Game {
         };
         let percent = accuracy * ((percent - 1) / accuracy + 1);
         format!("{}%-{percent}%", percent - accuracy + 1)
+    }
+}
+
+impl Hero {
+    /// The skill level the hero has in spells like `object_type`.
+    fn spell_skill(&self, catalog: &Catalog, object_type: ObjectTypeId) -> i32 {
+        let skill = catalog.spell_skill_type(object_type);
+        self.weapon_skills[skill.index()].skill.into()
     }
 }
 

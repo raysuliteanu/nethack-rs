@@ -174,7 +174,7 @@ impl Game {
             AD_PHYS => {
                 physical = true;
                 if self.monsters.get(monster).species == PM_FOG_CLOUD {
-                    let breathless = self.hero_breathless();
+                    let breathless = self.hero.hero_breathless(&self.catalog);
                     let t = self.creature_type(Creature::Hero);
                     let what = if t.flaming() {
                         "are smoldering out!"
@@ -186,7 +186,7 @@ impl Game {
                         "can barely breathe!"
                     };
                     self.you(&format!("are laden with moisture and {what}"));
-                    if (self.hero_amphibious() || breathless) && !t.flaming() {
+                    if (self.hero.hero_amphibious(&self.catalog) || breathless) && !t.flaming() {
                         damage = 0;
                     }
                 } else {

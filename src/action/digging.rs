@@ -713,7 +713,7 @@ impl Game {
                     } else if self.hero_extras.worn.boots.is_some() {
                         damage = (damage + 1) / 2;
                     }
-                    let foot = self.body_part(FOOT);
+                    let foot = self.hero.body_part(&self.catalog, FOOT);
                     self.you(&format!("hit yourself in the {foot}."));
                     let his = if self.flags.female { "her" } else { "his" };
                     let story = format!("chopping off {his} own {foot}");
@@ -2210,7 +2210,7 @@ impl Game {
                 ));
             }
             self.you(&format!("loosen a rock from the {ceiling}."));
-            let head = self.body_part(HEAD);
+            let head = self.hero.body_part(&self.catalog, HEAD);
             self.print_message(&format!("It falls on your {head}!"));
             self.rock_falls();
             return;

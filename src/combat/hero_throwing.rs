@@ -435,7 +435,8 @@ impl Game {
             let corpse = self
                 .objects
                 .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
-            let hands = crate::object::names::grammar::plural(self.body_part(HAND));
+            let hands =
+                crate::object::names::grammar::plural(self.hero.body_part(&self.catalog, HAND));
             self.you(&format!("throw {corpse} with your bare {hands}."));
             // Throwing a stack of them is no different from throwing one.
             let cause = self.killer_object_name(object);
@@ -776,7 +777,7 @@ impl Game {
                 let weapon_type = self.objects.weapon_type(&self.catalog, Some(object));
                 let needed = an(self.hero_extras.skill_name(weapon_type));
                 let what = self.objects.weapon_description(&self.catalog, object);
-                let hand = self.body_part(HAND);
+                let hand = self.hero.body_part(&self.catalog, HAND);
                 self.print_message(&format!(
                     "You aren't wielding {needed}, so you throw your {what} by {hand}."
                 ));
@@ -978,7 +979,7 @@ impl Game {
     /// The tether of the hero's thrown weapon has come off their arm.
     /// C: dothrow.c:throwit()
     fn tether_comes_off(&mut self) {
-        let arm = self.body_part(ARM);
+        let arm = self.hero.body_part(&self.catalog, ARM);
         self.print_message(&format!("The tether comes off your {arm}."));
     }
 
@@ -1050,7 +1051,7 @@ impl Game {
         let mut tether_released = false;
         if damage == 0 && tethered {
             let name = self.simple_object_names(object);
-            let arm = self.body_part(ARM);
+            let arm = self.hero.body_part(&self.catalog, ARM);
             self.print_message(&format!(
                 "Your tethered {name} snaps back but the tether slips from your {arm}."
             ));
@@ -1069,13 +1070,14 @@ impl Game {
             } else {
                 "at"
             };
-            let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
+            let feet =
+                crate::object::names::grammar::plural(self.hero.body_part(&self.catalog, FOOT));
             self.print_message(&format!("{subject} {verb} {place} your {feet}."));
         } else {
             damage += self.rng.roll(3);
             if tethered {
                 let name = self.simple_object_names(object);
-                let arm = self.body_part(ARM);
+                let arm = self.hero.body_part(&self.catalog, ARM);
                 self.your(&format!("tethered {name} returns and hits your {arm}!"));
             } else {
                 let verb = if blind { "hit" } else { "fly" };
@@ -1085,7 +1087,7 @@ impl Game {
                 } else {
                     " back toward you, hitting"
                 };
-                let arm = self.body_part(ARM);
+                let arm = self.hero.body_part(&self.catalog, ARM);
                 self.print_message(&format!("{what}{how} your {arm}!"));
             }
             if self.objects.get(object).artifact != 0 {
@@ -1109,7 +1111,7 @@ impl Game {
             let whose =
                 String::from_utf8_lossy(&nethack_data::support::util::s_suffix(name.as_bytes()))
                     .into_owned();
-            let arm = self.body_part(ARM);
+            let arm = self.hero.body_part(&self.catalog, ARM);
             self.print_message_the(&format!("{whose} tether comes off your {arm}."));
         }
         self.context.flight_is_over(true);
@@ -1279,7 +1281,7 @@ impl Game {
                 && !self.topology.is_water_plane(level)
             {
                 let ceiling = self.ceiling(hero);
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 self.print_message_the(&format!(
                     "gold hits the {ceiling}, then falls back on top of your {head}."
                 ));
@@ -1821,7 +1823,7 @@ impl Game {
             "almost hits"
         };
         let what = self.full_object_name_capitalized(object);
-        let head = self.body_part(HEAD);
+        let head = self.hero.body_part(&self.catalog, HEAD);
         self.print_message(&format!(
             "{what} {action} the {ceiling}, then falls back on top of your {head}."
         ));
@@ -1876,7 +1878,7 @@ impl Game {
             return self.head_petrified(object, gone);
         }
         if matches!(kind, EGG | CREAM_PIE | BLINDING_VENOM) {
-            let face = self.body_part(FACE);
+            let face = self.hero.body_part(&self.catalog, FACE);
             self.print_message(&format!("You've got it all over your {face}!"));
             if blinding != 0 {
                 if kind == BLINDING_VENOM && !self.hero.blind() {

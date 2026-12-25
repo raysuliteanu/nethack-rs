@@ -1156,7 +1156,8 @@ impl Game {
                         "bare"
                     };
                     let hands = crate::object::names::grammar::plural(
-                        self.body_part(crate::monster::body_parts::HAND),
+                        self.hero
+                            .body_part(&self.catalog, crate::monster::body_parts::HAND),
                     );
                     (
                         crate::display::NO_GLYPH,
@@ -2720,8 +2721,10 @@ impl Game {
     /// The hero's hands, as a choice for doing `action`.
     /// C: invent.c:getobj_hands_txt()
     fn get_object_hands_text(&mut self, action: &str) -> String {
-        let hands =
-            crate::object::names::grammar::plural(self.body_part(crate::monster::body_parts::HAND));
+        let hands = crate::object::names::grammar::plural(
+            self.hero
+                .body_part(&self.catalog, crate::monster::body_parts::HAND),
+        );
         match action {
             "grease" => format!(
                 "your {}",
@@ -2729,13 +2732,15 @@ impl Game {
                     "gloves".to_owned()
                 } else {
                     crate::object::names::grammar::plural(
-                        self.body_part(crate::monster::body_parts::FINGER),
+                        self.hero
+                            .body_part(&self.catalog, crate::monster::body_parts::FINGER),
                     )
                 }
             ),
             "write with" => format!(
                 "your {}",
-                self.body_part(crate::monster::body_parts::FINGERTIP)
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FINGERTIP)
             ),
             "wield" => format!(
                 "your {} {hands}{}",

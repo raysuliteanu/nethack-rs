@@ -583,7 +583,7 @@ impl Game {
         let turns = self.hero.properties[MAGICAL_BREATHING].intrinsic & TIMEOUT;
         // The hero might have moved out of the gas cloud, or not breathe.
         self.hero.properties[MAGICAL_BREATHING].intrinsic &= !TIMEOUT;
-        let in_danger = !self.hero_breathless() && self.region_danger();
+        let in_danger = !self.hero.hero_breathless(&self.catalog) && self.region_danger();
         self.hero.properties[MAGICAL_BREATHING].intrinsic |= turns;
         match turns {
             5 if in_danger => self.print_message("You seem to have some trouble breathing."),
@@ -831,7 +831,9 @@ impl Game {
                     }
                 }
             }
-            MAGICAL_BREATHING if !self.hero_breathless() && self.region_danger() => {
+            MAGICAL_BREATHING
+                if !self.hero.hero_breathless(&self.catalog) && self.region_danger() =>
+            {
                 let how = if self.hero.has_property(POISON_RES) {
                     "."
                 } else {
@@ -890,7 +892,9 @@ impl Game {
             if hallucinating {
                 let what = crate::object::names::grammar::capitalized(what);
                 let s = if one { "s" } else { "" };
-                let foot = self.body_part(crate::monster::body_parts::FOOT);
+                let foot = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FOOT);
                 self.print_message(&format!("Egads!  {what} bite{s} your {foot}!"));
             } else {
                 self.you(&format!("trip over {what}."));
@@ -959,7 +963,8 @@ impl Game {
         if self.hero.steed.is_some() {
             if !self.saddle_is_cursed() {
                 let foot = crate::object::names::grammar::plural(
-                    self.body_part(crate::monster::body_parts::FOOT),
+                    self.hero
+                        .body_part(&self.catalog, crate::monster::body_parts::FOOT),
                 );
                 match self.rng.below(4) {
                     1 => self.your(&format!("{foot} slip out of the stirrups.")),
@@ -977,7 +982,8 @@ impl Game {
                     "elbow".to_owned()
                 } else {
                     crate::object::names::grammar::plural(
-                        self.body_part(crate::monster::body_parts::FOOT),
+                        self.hero
+                            .body_part(&self.catalog, crate::monster::body_parts::FOOT),
                     )
                 };
                 self.you(&format!("trip over your own {what}."));
@@ -1107,8 +1113,10 @@ impl Game {
         use nethack_data::tables::ids::*;
         let i = self.hero.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
-            if self.hero_breathless() || self.rng.below(50) == 0 {
-                let neck = self.body_part(crate::monster::body_parts::NECK);
+            if self.hero.hero_breathless(&self.catalog) || self.rng.below(50) == 0 {
+                let neck = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::NECK);
                 let msg = match i {
                     5 => format!("Your {neck} is becoming constricted."),
                     4 => "Your blood is having trouble reaching your brain.".to_owned(),

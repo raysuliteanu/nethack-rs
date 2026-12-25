@@ -75,7 +75,7 @@ impl Game {
         match target {
             Creature::Hero => {
                 distance = 0;
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 self.print_message_the(&format!(
                     "{bottle} crashes on your {head} and breaks into shards."
                 ));

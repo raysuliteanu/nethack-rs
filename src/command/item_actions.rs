@@ -556,7 +556,7 @@ impl Game {
             let text = "Wield the tin opener to easily open tins";
             add(self, &["wield"], &[letter], b'w', text);
         } else if !already_worn {
-            let hands = plural(self.body_part(HAND));
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
             let text = format!("Wield this {stack} in your {hands}");
             add(self, &["wield"], &[letter], b'w', &text);
         }

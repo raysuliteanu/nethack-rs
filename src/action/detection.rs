@@ -306,7 +306,7 @@ impl Game {
             if stale {
                 self.redraw_screen();
             }
-            let feet = plural(self.body_part(FOOT));
+            let feet = plural(self.hero.body_part(&self.catalog, FOOT));
             self.you(&format!("notice some gold between your {feet}."));
             return false;
         }
@@ -358,7 +358,7 @@ impl Game {
     /// The smell of food makes the hero able to tell what is safe to eat.
     fn nose_starts_to_tingle(&mut self) {
         if !self.hero.senses_edibility {
-            let nose = self.body_part(NOSE);
+            let nose = self.hero.body_part(&self.catalog, NOSE);
             self.your(&format!("{nose} starts to tingle."));
         }
         self.hero.senses_edibility = true;
@@ -425,7 +425,7 @@ impl Game {
                     self.nose_starts_to_tingle();
                 }
             } else if let Some(source) = source {
-                let nose = self.body_part(NOSE);
+                let nose = self.hero.body_part(&self.catalog, NOSE);
                 let starts = blessed && !self.hero.senses_edibility;
                 let tingles = if starts { " then starts to tingle" } else { "" };
                 let text = format!("Your {nose} twitches{tingles}.");
@@ -473,7 +473,7 @@ impl Game {
             shown |= TER_MON; // For autodescribe of self.
         }
         if source.is_some() {
-            let nose = self.body_part(NOSE);
+            let nose = self.hero.body_part(&self.catalog, NOSE);
             if blessed {
                 let how = if self.hero.senses_edibility {
                     "continues"
@@ -916,7 +916,7 @@ impl Game {
             }
             here = true;
         }
-        let toes = plural(self.body_part(TOE));
+        let toes = plural(self.hero.body_part(&self.catalog, TOE));
         if !here {
             let text = format!("Your {toes} stop itching.");
             self.strange_feeling(source, Some(&text));
@@ -1710,11 +1710,11 @@ impl Game {
             if self.hero.hallucination() {
                 self.print_message("Wow!  Modern art.");
             } else {
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 self.your(&format!("{head} spins in bewilderment."));
             }
         } else if unmappable {
-            let head = self.body_part(HEAD);
+            let head = self.hero.body_part(&self.catalog, HEAD);
             self.your(&format!("{head} spins as something blocks the spell!"));
         }
         if unmappable {

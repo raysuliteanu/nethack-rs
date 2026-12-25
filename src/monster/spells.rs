@@ -615,7 +615,7 @@ impl Game {
                 // made the spell virtually harmless to players with magic
                 // resistance.
                 damage = self.half_if_resisted(damage);
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 match damage {
                     ..=5 => self.you(&format!("get a slight {head}ache.")),
                     6..=10 => self.your("brain is on fire!"),
@@ -656,7 +656,7 @@ impl Game {
             }
             Spell::BlindHero => {
                 // Note: resists_blnd() doesn't apply here.
-                let eye = self.body_part(EYE);
+                let eye = self.hero.body_part(&self.catalog, EYE);
                 let eyes = if self.creature_type(Creature::Hero).eye_count() == 1 {
                     eye.to_owned()
                 } else {

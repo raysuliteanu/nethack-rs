@@ -92,7 +92,7 @@ impl Game {
     pub(crate) fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
         let t = self.creature_type(creature);
         let vampire = match creature {
-            Creature::Hero => self.hero_is_shifted_vampire(),
+            Creature::Hero => self.hero.hero_is_shifted_vampire(&self.catalog),
             Creature::Monster(m) => self.monsters.get(m).is_vampire_shapeshifter(),
         };
         if t.nonliving() || vampire || t.breathless() || t.immune_poison_gas() {
@@ -109,7 +109,9 @@ impl Game {
             return PoisonGasEffect::None;
         }
         if creature.is_hero()
-            && (self.hero.invulnerable || self.hero_breathless() || self.underwater())
+            && (self.hero.invulnerable
+                || self.hero.hero_breathless(&self.catalog)
+                || self.underwater())
         {
             return PoisonGasEffect::None;
         }

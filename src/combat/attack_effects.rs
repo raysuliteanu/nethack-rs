@@ -1248,8 +1248,8 @@ impl Game {
             }
         } else if holds {
             let breathes = self.hero.has_property(SWIMMING)
-                || self.hero_amphibious()
-                || self.hero_breathless();
+                || self.hero.hero_amphibious(&self.catalog)
+                || self.hero.hero_breathless(&self.catalog);
             if self.is_pool(x, y) && !breathes {
                 let name = self.monster_name_upper(aggressor);
                 self.urgent_message(&format!("{name} drowns you..."));
@@ -1276,7 +1276,7 @@ impl Game {
                 if coils {
                     self.report_monster(aggressor, "brushes against you.");
                 } else {
-                    let leg = self.body_part(LEG);
+                    let leg = self.hero.body_part(&self.catalog, LEG);
                     self.report_monster(aggressor, &format!("brushes against your {leg}."));
                 }
             }
@@ -2224,7 +2224,7 @@ impl Game {
             (LEFT_SIDE, "left")
         };
         let name = self.monster_name_upper(aggressor);
-        let leg = self.body_part(LEG);
+        let leg = self.hero.body_part(&self.catalog, LEG);
         // This case is too obvious to ignore, but Nethack is not in general
         // very good at considering height--most short monsters still _can_
         // attack you when you're flying or mounted.

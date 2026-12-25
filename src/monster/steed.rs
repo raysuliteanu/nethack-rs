@@ -321,7 +321,7 @@ impl Game {
             || !self.test_move(hero.x, hero.y, at.x - hero.x, at.y - hero.y, TEST_MOVE)
         {
             if punished || !held {
-                let leg = self.body_part(LEG);
+                let leg = self.hero.body_part(&self.catalog, LEG);
                 self.you(&format!("are unable to swing your {leg} over."));
             } else {
                 self.you("are stuck here for now.");

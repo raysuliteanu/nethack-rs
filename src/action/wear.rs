@@ -112,7 +112,7 @@ impl Game {
     pub(crate) fn fingers_or_gloves(&mut self, check_gloves: bool) -> String {
         match self.hero_extras.worn.gloves {
             Some(gloves) if check_gloves => self.armor_simple_name(gloves),
-            _ => crate::object::names::grammar::plural(self.body_part(FINGER)),
+            _ => crate::object::names::grammar::plural(self.hero.body_part(&self.catalog, FINGER)),
         }
     }
 
@@ -134,7 +134,8 @@ impl Game {
             let how = if self.objects.get(object).kind == TOWEL {
                 format!(
                     " around your {}",
-                    self.body_part(crate::monster::body_parts::HEAD)
+                    self.hero
+                        .body_part(&self.catalog, crate::monster::body_parts::HEAD)
                 )
             } else {
                 String::new()
@@ -243,12 +244,6 @@ impl Game {
         ));
     }
 
-    /// The worn item `object`'s property from other sources than `mask`.
-    fn old_property(&self, object_type: ObjectTypeId, mask: WornSlots) -> WornSlots {
-        let p = self.catalog.object_types.types[object_type.index()].property;
-        self.hero.properties[p].extrinsic & !mask
-    }
-
     /// Adds the enchantment `delta` of gauntlets of dexterity or a helm
     /// of brilliance to the hero's attributes.
     /// C: do_wear.c:adj_abon()
@@ -287,7 +282,9 @@ impl Game {
         };
         let o = self.objects.get(object);
         let (object_type, special) = (o.kind, o.special);
-        let old_property = self.old_property(object_type, slot.mask());
+        let old_property = self
+            .hero
+            .old_property(&self.catalog, object_type, slot.mask());
         match object_type {
             CLOAK_OF_PROTECTION => self.make_known(object_type),
             ELVEN_CLOAK | ELVEN_BOOTS => self.toggle_stealth(object, old_property, true),
@@ -468,7 +465,7 @@ impl Game {
         let mask = slot.mask();
         let o = self.objects.get(object);
         let (object_type, special, in_use) = (o.kind, o.special, o.in_use);
-        let old_property = self.old_property(object_type, mask);
+        let old_property = self.hero.old_property(&self.catalog, object_type, mask);
         self.context.action.takeoff.mask &= !mask;
         let cancelled = self.context.action.takeoff.cancelled_donning;
         match slot {
@@ -809,8 +806,10 @@ impl Game {
                 if self.hero.properties[STRANGLED].intrinsic != 0 {
                     self.hero.properties[STRANGLED].intrinsic = 0;
                     self.display.state.update_status = true;
-                    if self.hero_breathless() {
-                        let neck = self.body_part(crate::monster::body_parts::NECK);
+                    if self.hero.hero_breathless(&self.catalog) {
+                        let neck = self
+                            .hero
+                            .body_part(&self.catalog, crate::monster::body_parts::NECK);
                         self.your(&format!("{neck} is no longer constricted!"));
                     } else {
                         self.you("can breathe more easily!");
@@ -1015,7 +1014,10 @@ impl Game {
                 let fingers = self.fingers_or_gloves(false);
                 format!("rings slip off your {fingers}.")
             } else {
-                format!("ring slips off your {}.", self.body_part(FINGER))
+                format!(
+                    "ring slips off your {}.",
+                    self.hero.body_part(&self.catalog, FINGER)
+                )
             };
             self.your(&msg);
             also = "also ";
@@ -1025,7 +1027,7 @@ impl Game {
                 self.context.loop_state.canned_queue.clear();
             }
         }
-        let hand = self.body_part(HAND);
+        let hand = self.hero.body_part(&self.catalog, HAND);
         let off_hand = if self.hero.hero_right_handed() {
             "left "
         } else {
@@ -1596,7 +1598,8 @@ impl Game {
             }
             Err(WearProblem::StuckFeet) => {
                 let feet = crate::object::names::grammar::plural(
-                    self.body_part(crate::monster::body_parts::FOOT),
+                    self.hero
+                        .body_part(&self.catalog, crate::monster::body_parts::FOOT),
                 );
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
@@ -1719,14 +1722,18 @@ impl Game {
                     return you("have too many hooves to wear boots.");
                 }
                 if self.hero.trap_turns != 0 {
-                    let foot = self.body_part(crate::monster::body_parts::FOOT);
+                    let foot = self
+                        .hero
+                        .body_part(&self.catalog, crate::monster::body_parts::FOOT);
                     let message = match self.hero.trap_type {
                         crate::dungeon::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
                         crate::dungeon::trap::TT_INFLOOR | crate::dungeon::trap::TT_LAVA => {
                             return Err(WearProblem::StuckFeet);
                         }
                         crate::dungeon::trap::TT_BURIEDBALL => {
-                            let leg = self.body_part(crate::monster::body_parts::LEG);
+                            let leg = self
+                                .hero
+                                .body_part(&self.catalog, crate::monster::body_parts::LEG);
                             format!("Your {leg} is attached to the buried ball!")
                         }
                         _ => String::new(),
@@ -1829,7 +1836,9 @@ impl Game {
             if let Some(b) = self.hero_extras.worn.blindfold {
                 match (self.objects.get(b).kind, object_type) {
                     (TOWEL, _) => {
-                        let face = self.body_part(crate::monster::body_parts::FACE);
+                        let face = self
+                            .hero
+                            .body_part(&self.catalog, crate::monster::body_parts::FACE);
                         self.your(&format!("{face} is already covered by a towel."));
                     }
                     (BLINDFOLD, LENSES) => self
@@ -1905,7 +1914,9 @@ impl Game {
             (Some(_), None) => W_RINGR,
             (None, Some(_)) => W_RINGL,
             (None, None) => loop {
-                let finger = self.body_part(crate::monster::body_parts::FINGER);
+                let finger = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FINGER);
                 let query = format!("Which {ring}{finger}, Right or Left?");
                 match self.ask_yes_no(&query, "rl", 0, true) {
                     0 | 0x1b => return Err(ECMD_OK),
@@ -1939,7 +1950,7 @@ impl Game {
             };
             let two = self.objects.bimanual(&self.catalog, weapon);
             if (mask == main || two) && self.welded(weapon) {
-                let hand = self.hands(two);
+                let hand = self.hero.hands(&self.catalog, two);
                 self.you(&format!(
                     "cannot free your weapon {hand} to put on the ring."
                 ));
@@ -2032,7 +2043,7 @@ impl Game {
                 && self.welded(weapon)
                 && (is(main) || self.objects.bimanual(&self.catalog, weapon))
             {
-                let hand = self.hands(false);
+                let hand = self.hero.hands(&self.catalog, false);
                 self.you(&format!("cannot free a weapon {hand} to remove the ring."));
                 self.set_buc_known(weapon, true);
                 return;
@@ -2091,7 +2102,9 @@ impl Game {
             }
         }
         if is(w.boots) && self.hero.trap_turns != 0 {
-            let foot = self.body_part(crate::monster::body_parts::FOOT);
+            let foot = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::FOOT);
             if self.hero.trap_type == crate::dungeon::trap::TT_BEARTRAP {
                 self.print_message_the(&format!(
                     "bear trap prevents you from pulling your {foot} out."
@@ -2505,6 +2518,19 @@ impl Game {
             self.hero.armor_class = armor_class as i8;
             self.display.state.update_status = true;
         }
+    }
+}
+
+impl Hero {
+    /// The worn item `object`'s property from other sources than `mask`.
+    fn old_property(
+        &self,
+        catalog: &Catalog,
+        object_type: ObjectTypeId,
+        mask: WornSlots,
+    ) -> WornSlots {
+        let p = catalog.object_types.types[object_type.index()].property;
+        self.properties[p].extrinsic & !mask
     }
 }
 

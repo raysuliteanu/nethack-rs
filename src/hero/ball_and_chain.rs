@@ -83,7 +83,7 @@ impl Game {
         self.release_ball(true);
         if hits {
             let mut damage = self.rng.range(7, 25);
-            let head = self.body_part(HEAD);
+            let head = self.hero.body_part(&self.catalog, HEAD);
             self.print_message_the(&format!("iron ball falls on your {head}."));
             if let Some(helmet) = self.hero_extras.worn.helmet {
                 if self.objects.hard_helmet(&self.catalog, Some(helmet)) {
@@ -821,7 +821,7 @@ impl Game {
                 self.set_wounded_legs(if left { LEFT_SIDE } else { RIGHT_SIDE }, turns);
                 if self.hero.steed.is_none() {
                     let side = if left { "left" } else { "right" };
-                    let leg = self.body_part(LEG);
+                    let leg = self.hero.body_part(&self.catalog, LEG);
                     self.your(&format!("{side} {leg} is severely damaged."));
                     let damage = self.hero.maybe_half_physical_damage(2);
                     self.lose_hit_points(

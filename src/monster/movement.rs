@@ -2327,7 +2327,7 @@ impl Game {
         !self.catalog.monster_vitals[PM_FOG_CLOUD.index()]
             .flags
             .intersects(G_GENOD)
-            && self.hero_is_shifted_vampire()
+            && self.hero.hero_is_shifted_vampire(&self.catalog)
             && !self.hero.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Hero)
     }

@@ -310,7 +310,7 @@ impl Game {
             || (creature.is_hero() && self.hero.lycanthropy >= LOW_PM)
             || monster_type.index == i32::from(PM_DEATH.0)
             || creature.monster().map_or_else(
-                || self.hero_is_shifted_vampire(),
+                || self.hero.hero_is_shifted_vampire(&self.catalog),
                 |m| self.monsters.get(m).is_vampire_shapeshifter(),
             )
             || self.is_defended(creature, AD_DRLI)
@@ -542,7 +542,7 @@ impl Game {
             return false;
         }
         let breathless = match creature {
-            Creature::Hero => self.hero_breathless(),
+            Creature::Hero => self.hero.hero_breathless(&self.catalog),
             Creature::Monster(id) => {
                 t.breathless()
                     || self

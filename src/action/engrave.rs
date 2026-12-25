@@ -956,7 +956,8 @@ impl Game {
             Some(o) => self.your_object_name(o),
             None => format!(
                 "your {}",
-                self.body_part(crate::monster::body_parts::FINGERTIP)
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FINGERTIP)
             ),
         };
         if !self.freehand()
@@ -964,7 +965,7 @@ impl Game {
                 Some(o) != self.hero_extras.worn.weapon && self.objects.get(o).worn_mask.is_empty()
             })
         {
-            let hand = self.hands(false);
+            let hand = self.hero.hands(&self.catalog, false);
             self.you(&format!("have no free {hand} to write with!"));
             return;
         }
@@ -1196,7 +1197,8 @@ impl Game {
             }
             None => format!(
                 "your {}",
-                self.body_part(crate::monster::body_parts::FINGERTIP)
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FINGERTIP)
             ),
         };
         self.you(&format!("{engrave_verb} the {surface_name} with {with}."));

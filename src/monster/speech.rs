@@ -839,7 +839,7 @@ impl Game {
         } else if form == PM_BABY_SILVER_DRAGON {
             says("Young Fool!  Your silver sheen does not frighten me!")
         } else if self.rng.below(2) == 0 {
-            let blood = self.body_part(BLOOD);
+            let blood = self.hero.body_part(&self.catalog, BLOOD);
             Speech::Says(format!("I vant to suck your {blood}!"))
         } else {
             let name = &self.hero_extras.race.individual;

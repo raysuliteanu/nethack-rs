@@ -66,7 +66,11 @@ impl Game {
                         self.monsters.monster_body_part(&self.catalog, steed, FOOT),
                     )
                 }
-                None => (Creature::Hero, "your".to_owned(), self.body_part(FOOT)),
+                None => (
+                    Creature::Hero,
+                    "your".to_owned(),
+                    self.hero.body_part(&self.catalog, FOOT),
+                ),
             };
             let feet = crate::object::names::grammar::plural(foot);
             let feet = if self.creature_type(who).slithy() {
@@ -693,7 +697,10 @@ impl Game {
                     "{name} pulls {what} away from you and absorbs {them}!"
                 ));
             } else {
-                let mut hands = self.body_part(crate::monster::body_parts::HAND).to_owned();
+                let mut hands = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::HAND)
+                    .to_owned();
                 if self.objects.bimanual(&self.catalog, object) {
                     hands = crate::object::names::grammar::plural(&hands);
                 }

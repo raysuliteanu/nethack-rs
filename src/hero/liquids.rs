@@ -36,7 +36,9 @@ const LAVA_KILLER: Killer = Killer::By("molten lava");
 impl Game {
     /// The hero need not breathe, or swims.
     fn survives_in_water(&self) -> bool {
-        self.hero_amphibious() || self.hero_breathless() || self.swimming()
+        self.hero.hero_amphibious(&self.catalog)
+            || self.hero.hero_breathless(&self.catalog)
+            || self.swimming()
     }
 
     /// Leaving or entering water or lava where the hero stands; `new_spot`
@@ -340,7 +342,7 @@ impl Game {
     /// The hero, who breathes water or swims, goes under.
     /// C: trap.c:drown()
     fn hero_sinks_safely(&mut self) {
-        if self.hero_amphibious() || self.hero_breathless() {
+        if self.hero.hero_amphibious(&self.catalog) || self.hero.hero_breathless(&self.catalog) {
             if self.flags.verbose {
                 self.print_message("But you aren't drowning.");
             }

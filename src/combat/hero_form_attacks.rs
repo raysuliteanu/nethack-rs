@@ -1754,7 +1754,7 @@ impl Game {
         self.hero_kills_monster(monster, XKILL_GIVEMSG | XKILL_NOCORPSE);
         if !self.monsters.get(monster).is_dead() {
             // Monster lifesaved.
-            let stomach = self.body_part(STOMACH);
+            let stomach = self.hero.body_part(&self.catalog, STOMACH);
             self.you(&format!(
                 "hurriedly regurgitate the sizzling in your {stomach}."
             ));

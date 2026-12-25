@@ -449,7 +449,10 @@ impl Game {
         self.exercise(A_CON, false);
         let hunger = self.hero.hunger();
         let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
-        if self.hero_breathless() || hunger || (!strangled && self.rng.below(20) == 0) {
+        if self.hero.hero_breathless(&self.catalog)
+            || hunger
+            || (!strangled && self.rng.below(20) == 0)
+        {
             if strangler {
                 self.you("choke, but recover your composure.");
                 return;
@@ -669,7 +672,8 @@ impl Game {
             let how = if self.hero.hallucination() {
                 "trippy"
             } else {
-                self.body_part(crate::monster::body_parts::LIGHT_HEADED)
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::LIGHT_HEADED)
             };
             self.you_feel(&format!("rather {how}."));
             let n = self.hero.properties[CONFUSION].intrinsic + i64::from(self.rng.dice(2, 4));
@@ -1264,7 +1268,7 @@ impl Game {
         let over_liquid = self.is_pool_or_lava(x, y)
             && (self.hero.water_walking(&self.topology)
                 || t.is_clinger()
-                || (self.flying() && !self.hero_breathless()));
+                || (self.flying() && !self.hero.hero_breathless(&self.catalog)));
         if !self.options.instance_flags.menu_requested
             && self.can_reach_floor(true)
             && !(feeding && self.hero.steed.is_some())
@@ -1356,7 +1360,9 @@ impl Game {
                 self.make_sick(0, None, true, SICK_VOMITABLE);
             }
             if self.hero.hunger_state >= FAINTING {
-                let stomach = self.body_part(crate::monster::body_parts::STOMACH);
+                let stomach = self
+                    .hero
+                    .body_part(&self.catalog, crate::monster::body_parts::STOMACH);
                 self.your(&format!("{stomach} heaves convulsively!"));
             } else {
                 vomited = true;

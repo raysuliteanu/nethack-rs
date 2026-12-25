@@ -20,6 +20,7 @@ use crate::dungeon::level::{
     D_BROKEN, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, Terrain,
 };
 use crate::flags::{AUTOUNLOCK_APPLY_KEY, AUTOUNLOCK_KICK, AUTOUNLOCK_UNTRAP};
+use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Context, Game, MonsterId, ObjectId};
@@ -140,7 +141,7 @@ impl Game {
             }
         }
         self.context.loop_state.lock_work.used_time += 1;
-        if work.used_time >= 50 || self.hero_has_no_hands() {
+        if work.used_time >= 50 || self.hero.hero_has_no_hands(&self.catalog) {
             let action = self.lock_action();
             self.you(&format!("give up your attempt at {action}."));
             self.exercise(A_DEX, true); // Even if you don't succeed.
@@ -316,7 +317,8 @@ impl Game {
         let skill = if pries { A_DEX } else { A_STR };
         self.context.loop_state.lock_work.used_time += 1;
         let weapon = self.hero_extras.worn.weapon;
-        let Some(weapon) = weapon.filter(|_| work.used_time < 50 && !self.hero_has_no_hands())
+        let Some(weapon) =
+            weapon.filter(|_| work.used_time < 50 && !self.hero.hero_has_no_hands(&self.catalog))
         else {
             self.you("give up your attempt to force the lock.");
             if work.used_time + 1 >= 50 {
@@ -375,11 +377,6 @@ impl Game {
         }
     }
 
-    /// Whether the hero's form has no hands.
-    fn hero_has_no_hands(&self) -> bool {
-        self.catalog.monster_types[self.hero.current_species.index()].has_no_hands()
-    }
-
     /// The hero uses `tool` on a lock: of `container` at their feet, of the
     /// door at `at`, or asks which. True if that took time or told them
     /// something.
@@ -399,8 +396,8 @@ impl Game {
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && kind.0 == work.tool {
             let reach = work.container.is_some() && !self.can_reach_floor(true);
-            if self.hero_has_no_hands() || self.hero.swallowed || reach {
-                let what = if self.hero_has_no_hands() {
+            if self.hero.hero_has_no_hands(&self.catalog) || self.hero.swallowed || reach {
+                let what = if self.hero.hero_has_no_hands(&self.catalog) {
                     match kind {
                         CREDIT_CARD => "hold the card",
                         LOCK_PICK => "hold the pick",
@@ -420,7 +417,7 @@ impl Game {
                 .set_occupation(OccupationAction::PickLock, action, 0);
             return true;
         }
-        if self.hero_has_no_hands() {
+        if self.hero.hero_has_no_hands(&self.catalog) {
             // Only a hero with hands gets here without a tool.
             let name = tool.map_or_else(String::new, |tool| self.full_object_name(tool));
             self.you_cant(&format!("hold {name} -- you have no hands!"));
@@ -919,7 +916,7 @@ impl Game {
     /// C: lock.c:doopen_indir()
     fn open_at(&mut self, at: Option<Coord>) -> i32 {
         let mut result = ECMD_OK;
-        if self.hero_has_no_hands() {
+        if self.hero.hero_has_no_hands(&self.catalog) {
             self.you_cant("open anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -1104,7 +1101,7 @@ impl Game {
     /// C: lock.c:doclose()
     pub(crate) fn close_command(&mut self) -> i32 {
         let mut result = ECMD_OK;
-        if self.hero_has_no_hands() {
+        if self.hero.hero_has_no_hands(&self.catalog) {
             self.you_cant("close anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -1291,7 +1288,7 @@ impl Game {
                 self.exercise(A_CON, false);
             }
             13..=16 => {
-                let part = self.body_part(body_part);
+                let part = self.hero.body_part(&self.catalog, body_part);
                 self.you_feel(&format!("a needle prick your {part}."));
                 self.hero_is_poisoned(
                     "needle",
@@ -1461,6 +1458,13 @@ impl Game {
             self.context.loop_state.can_move_message = Some(String::new());
         }
         gone
+    }
+}
+
+impl Hero {
+    /// Whether the hero's form has no hands.
+    fn hero_has_no_hands(&self, catalog: &Catalog) -> bool {
+        catalog.monster_types[self.current_species.index()].has_no_hands()
     }
 }
 

@@ -56,7 +56,8 @@ impl Game {
         } else if self.hero.levitation() || self.flying() {
             "beneath you".to_owned()
         } else {
-            let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
+            let feet =
+                crate::object::names::grammar::plural(self.hero.body_part(&self.catalog, FOOT));
             format!("under your {feet}")
         };
         self.you_feel(&format!("a strange vibration {place}."));
@@ -182,7 +183,7 @@ impl Game {
             }
             let held = self.hero.special_items;
             if !held.bell || !held.menorah {
-                let spine = self.body_part(SPINE);
+                let spine = self.hero.body_part(&self.catalog, SPINE);
                 self.print_message(&format!("A chill runs down your {spine}."));
                 if !held.bell {
                     self.you_hear("a faint chime...");

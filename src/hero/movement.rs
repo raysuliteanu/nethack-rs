@@ -1018,7 +1018,7 @@ impl Game {
     fn trap_holds_floating_hero(&mut self) {
         use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
         use crate::monster::body_parts::LEG;
-        let leg = self.body_part(LEG);
+        let leg = self.hero.body_part(&self.catalog, LEG);
         match self.hero.trap_type {
             TT_PIT => {
                 self.free_hero_from_trap(false);

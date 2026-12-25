@@ -101,7 +101,7 @@ impl Game {
                     self.print_message("There's not enough room to kick down here.");
                 }
                 crate::dungeon::trap::TT_WEB | crate::dungeon::trap::TT_BEARTRAP => {
-                    let leg = self.body_part(LEG);
+                    let leg = self.hero.body_part(&self.catalog, LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }
                 _ => {}
@@ -156,7 +156,7 @@ impl Game {
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             match self.rng.below(3) {
                 0 => {
-                    let leg = self.body_part(LEG);
+                    let leg = self.hero.body_part(&self.catalog, LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }
                 1 if self
@@ -833,7 +833,8 @@ impl Game {
             let corpse = self
                 .objects
                 .corpse_name(&self.catalog, object, None, CXN_PFX_THE);
-            let feet = crate::object::names::grammar::plural(self.body_part(FOOT));
+            let feet =
+                crate::object::names::grammar::plural(self.hero.body_part(&self.catalog, FOOT));
             self.you(&format!("kick {corpse} with your bare {feet}."));
             // If the hero turns into a golem, the kick continues.
             if !self.stone_makes_golem() {

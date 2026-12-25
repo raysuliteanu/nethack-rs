@@ -266,7 +266,7 @@ impl Game {
             } else {
                 "bare"
             };
-            let hands = plural(self.body_part(HAND));
+            let hands = plural(self.hero.body_part(&self.catalog, HAND));
             self.you(&format!("begin {verb} monsters with your {how} {hands}."));
         }
     }
@@ -2351,7 +2351,7 @@ impl Game {
         if self.hero.confusing_touch == 0 || self.monsters.get(monster).confused {
             return;
         }
-        let hands = plural(self.body_part(HAND));
+        let hands = plural(self.hero.body_part(&self.catalog, HAND));
         let unseen =
             self.hero.blind() || (self.hero.hero_invisible() && !self.hero.has_property(SEE_INVIS));
         let last = self.hero.confusing_touch == 1;

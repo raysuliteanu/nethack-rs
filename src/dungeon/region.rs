@@ -254,7 +254,7 @@ impl Game {
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         self.level.is_hero_inside_gas_cloud()
             && !you.nonliving()
-            && !self.hero_breathless()
+            && !self.hero.hero_breathless(&self.catalog)
             && !self.hero.has_property(MAGICAL_BREATHING)
             && !self.hero.has_property(POISON_RES)
     }
@@ -651,7 +651,8 @@ impl Game {
         }
         if !self.hero.blind() {
             let eyes = crate::object::names::grammar::plural(
-                self.body_part(crate::monster::body_parts::EYE),
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::EYE),
             );
             self.your(&format!("{eyes} sting."));
             self.make_blinded(1, false);
@@ -663,8 +664,10 @@ impl Game {
             self.monsters_notice_resistance(nethack_data::tables::ids::M_SEEN_POISON);
             return;
         }
-        let lungs =
-            crate::object::names::grammar::plural(self.body_part(crate::monster::body_parts::LUNG));
+        let lungs = crate::object::names::grammar::plural(
+            self.hero
+                .body_part(&self.catalog, crate::monster::body_parts::LUNG),
+        );
         self.print_message(&format!("Something is burning your {lungs}!"));
         self.you("cough and spit blood!");
         let hero = self.hero.position;

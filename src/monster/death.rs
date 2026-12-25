@@ -628,7 +628,9 @@ impl Game {
             };
             match killer.filter(|_| was_swallowed) {
                 Some(Creature::Hero) => {
-                    let stomach = self.body_part(crate::monster::body_parts::STOMACH);
+                    let stomach = self
+                        .hero
+                        .body_part(&self.catalog, crate::monster::body_parts::STOMACH);
                     self.there(&format!("is an explosion in your {stomach}!"));
                     let what = species_name(&t, m.female);
                     let damage = self.hero.maybe_half_physical_damage(damage);
@@ -1317,7 +1319,7 @@ impl Game {
             };
         }
         // For each "special" damage type give extra experience.
-        let amphibious = self.hero_amphibious();
+        let amphibious = self.hero.hero_amphibious(&self.catalog);
         for attack in &t.attacks {
             let kind = attack.damage_type;
             experience += if kind > AD_PHYS && kind < AD_BLND {

@@ -274,7 +274,7 @@ impl Game {
         let rock = self.trap_missile(ROCK, trap);
         self.place_object(rock, hero.x, hero.y);
         let what = an(&self.object_name(rock));
-        let head = self.body_part(HEAD);
+        let head = self.hero.body_part(&self.catalog, HEAD);
         self.print_message(&format!(
             "A trap door in {ceiling} opens and {what} falls on your {head}!"
         ));
@@ -368,7 +368,7 @@ impl Game {
             self.exercise(A_DEX, false);
             return;
         }
-        let foot = self.body_part(FOOT);
+        let foot = self.hero.body_part(&self.catalog, FOOT);
         self.print_message(&format!("{whose} bear trap closes on your {foot}!"));
         if matches!(self.hero.current_species, PM_OWLBEAR | PM_BUGBEAR) {
             self.you("howl in anger!");
@@ -407,13 +407,13 @@ impl Game {
         let place = self.rng.below(5);
         match place {
             0 => {
-                let head = self.body_part(HEAD);
+                let head = self.hero.body_part(&self.catalog, HEAD);
                 self.print_message(&format!("{GUSH_OF_WATER} you on the {head}!"));
                 self.water_hits(self.hero_extras.worn.helmet);
             }
             1 | 2 => {
                 let side = if place == 1 { "left" } else { "right" };
-                let arm = self.body_part(ARM);
+                let arm = self.hero.body_part(&self.catalog, ARM);
                 self.print_message(&format!("{GUSH_OF_WATER} your {side} {arm}!"));
                 if place == 1 {
                     if self.water_hits(self.hero_extras.worn.shield) {
@@ -947,7 +947,7 @@ impl Game {
         match fate {
             ..10 => self.magic_trap_makes_monsters(),
             13 => {
-                let spine = self.body_part(SPINE);
+                let spine = self.hero.body_part(&self.catalog, SPINE);
                 self.print_message(&format!("A shiver runs up and down your {spine}!"));
             }
             14 => self.you_hear(if self.hero.hallucination() {
@@ -1337,7 +1337,7 @@ impl Game {
                 .level
                 .object_kind_at(&self.objects, BOULDER, hero.x, hero.y)
         {
-            let leg = self.body_part(LEG);
+            let leg = self.hero.body_part(&self.catalog, LEG);
             self.your(&format!("{leg} gets stuck in a crevice."));
             let messages = self.interface.windows.message;
             self.window.display_window(messages, false);

@@ -140,7 +140,7 @@ impl Game {
             } else {
                 "begins constricting"
             };
-            let neck = self.body_part(NECK);
+            let neck = self.hero.body_part(&self.catalog, NECK);
             self.your(&format!("{name} {how} your {neck}!"));
             self.make_known(AMULET_OF_STRANGULATION);
         } else if strangled && !self.can_be_strangled(Creature::Hero) {
@@ -402,7 +402,8 @@ impl Game {
             .body_armor
             .is_some_and(|a| armor_to_dragon(self.objects.get(a).kind) != NON_PM);
         let is_were = self.hero.lycanthropy >= LOW_PM;
-        let is_vampire = self.hero_type().is_vampire() || self.hero_is_shifted_vampire();
+        let is_vampire =
+            self.hero_type().is_vampire() || self.hero.hero_is_shifted_vampire(&self.catalog);
         if self.hero.unchanging() {
             self.you("fail to transform!");
             return;
@@ -445,13 +446,6 @@ impl Game {
                 self.new_light_source(x, y, radius as i16, LS_MONSTER, LightId::Hero);
             }
         }
-    }
-
-    /// Whether the hero is a vampire in another shape.
-    /// C macro: monst.h:is_vampshifter()
-    pub(crate) fn hero_is_shifted_vampire(&self) -> bool {
-        self.hero.shapeshifter_species >= LOW_PM
-            && self.catalog.monster_types[self.hero.shapeshifter_species.index()].is_vampire()
     }
 
     /// The hero becomes a `species`, or something random for `NON_PM`, if it
@@ -1177,7 +1171,7 @@ impl Game {
             (t.is_mind_flayer(), "emit a mental blast"),
             (t.sound == MS_SHRIEK, "shriek"),
             (
-                t.is_vampire() || self.hero_is_shifted_vampire(),
+                t.is_vampire() || self.hero.hero_is_shifted_vampire(&self.catalog),
                 "change shape",
             ),
         ];
@@ -2093,6 +2087,13 @@ impl Game {
 }
 
 impl Hero {
+    /// Whether the hero is a vampire in another shape.
+    /// C macro: monst.h:is_vampshifter()
+    pub(crate) fn hero_is_shifted_vampire(&self, catalog: &Catalog) -> bool {
+        self.shapeshifter_species >= LOW_PM
+            && catalog.monster_types[self.shapeshifter_species.index()].is_vampire()
+    }
+
     /// Whether the hero can choose a form when awake.
     fn controls_polymorph(&self, context: &Context) -> bool {
         self.has_property(POLYMORPH_CONTROL) && !(self.stunned() || self.unaware(context))

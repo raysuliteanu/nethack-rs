@@ -1202,14 +1202,14 @@ impl Game {
             *blinded = self.rng.roll(25);
             if kind == CREAM_PIE {
                 if self.hero.blind() {
-                    let face = self.body_part(FACE);
+                    let face = self.hero.body_part(&self.catalog, FACE);
                     self.print_message(&format!("There's something sticky all over your {face}."));
                 } else {
                     self.print_message("Yecch!  You've been creamed.");
                 }
             } else if kind == BLINDING_VENOM {
                 if self.hero.blind() {
-                    let eyes = make_plural(self.body_part(EYE).as_bytes());
+                    let eyes = make_plural(self.hero.body_part(&self.catalog, EYE).as_bytes());
                     let eyes = String::from_utf8_lossy(&eyes).into_owned();
                     let sting = verb_tense(Some(&eyes), "sting");
                     self.your(&format!("{eyes} {sting}."));
@@ -1293,7 +1293,7 @@ impl Game {
                     let flies = self.the_object_with_verb(missile, Some("fly"));
                     let name = self.monster_name(monster);
                     let his = self.monster_his(monster);
-                    let arm = self.body_part(ARM);
+                    let arm = self.hero.body_part(&self.catalog, ARM);
                     self.print_message(&format!(
                         "{flies} back toward {name}, hitting {his} {arm}!"
                     ));

@@ -31,7 +31,7 @@ impl Game {
         let hero_level = self.hero.level;
         if self.is_pool(x, y) && !over_liquid {
             return self.swimming()
-                || self.hero_amphibious()
+                || self.hero.hero_amphibious(&self.catalog)
                 || (!self.topology.is_named(hero_level, "water")
                     && !self.level.is_water_wall(x, y)
                     && (self.hero.levitation()

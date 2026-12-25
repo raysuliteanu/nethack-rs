@@ -1808,7 +1808,9 @@ impl Game {
             let hand = self
                 .monsters
                 .monster_body_part(&self.catalog, shopkeeper, HAND);
-            let neck = self.body_part(crate::monster::body_parts::NECK);
+            let neck = self
+                .hero
+                .body_part(&self.catalog, crate::monster::body_parts::NECK);
             self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));
         }
         self.shopkeeper_pursues(shopkeeper);

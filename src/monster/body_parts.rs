@@ -9,20 +9,17 @@
 //! C: polyself.c
 
 use crate::game::Catalog;
-use crate::game::{Game, Hero};
+use crate::game::Hero;
 use crate::monster::MonsterStore;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
 
-impl Game {
+impl Hero {
     /// The hero's name for body part `part` (C `HAND` and the like) in the
     /// hero's form.
     /// C: polyself.c:body_part()
-    pub(crate) fn body_part(&self, part: usize) -> &'static str {
-        body_part_of(
-            &self.catalog.monster_types[self.hero.current_species.index()],
-            part,
-        )
+    pub(crate) fn body_part(&self, catalog: &Catalog, part: usize) -> &'static str {
+        body_part_of(&catalog.monster_types[self.current_species.index()], part)
     }
 }
 

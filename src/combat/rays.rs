@@ -376,7 +376,7 @@ impl Game {
                             let what = self.the_upper(&what);
                             self.print_message(&format!("{what} whizzes by you!"));
                         } else if damage_type == ZT_LIGHTNING {
-                            let arm = self.body_part(ARM);
+                            let arm = self.hero.body_part(&self.catalog, ARM);
                             self.your(&format!("{arm} tingles."));
                         }
                         if damage_type == ZT_LIGHTNING {
@@ -534,7 +534,7 @@ impl Game {
                 self.print_message(&format!("{name} disintegrates."));
                 let whose =
                     crate::object::names::grammar::possessive(&self.monster_name_upper(monster));
-                let eyes = plural(self.body_part(EYE));
+                let eyes = plural(self.hero.body_part(&self.catalog, EYE));
                 self.print_message(&format!("{whose} body reintegrates before your {eyes}!"));
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} resurrects!"));
