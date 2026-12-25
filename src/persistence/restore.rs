@@ -2101,6 +2101,31 @@ mod tests {
         assert_eq!(panic_from(&save, eaten), None);
     }
 
+    /// The codec checks that a timer's function takes an object, not that
+    /// the object burns; C reports lighting another one when its burn
+    /// timer goes off late, and goes on.
+    #[test]
+    fn burn_timers_of_other_objects_are_reported_as_c_does() {
+        use crate::timer::{BURN_OBJECT, TIMER_OBJECT, TimerArg};
+        use nethack_data::tables::ids::LONG_SWORD;
+        let save = damaged_save(|g| {
+            let sword = g.make_object(LONG_SWORD, false, false);
+            g.objects.get_mut(sword).age = 100;
+            g.add_to_inventory(sword);
+            g.start_timer(5, TIMER_OBJECT, BURN_OBJECT, TimerArg::Object(sword));
+        });
+        let burnt = |g: &mut Game| {
+            g.clock.moves += 10;
+            g.run_timers();
+            assert!(
+                impossibilities(g).contains("begin burn: unexpected long sword"),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, burnt), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.

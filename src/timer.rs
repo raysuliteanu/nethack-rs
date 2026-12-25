@@ -1668,10 +1668,12 @@ impl Game {
                         .artifact_light_radius(&self.hero_extras, object),
                 )
             }
-            kind => unreachable!(
-                "begin burn: unexpected {}: only light sources are lit; C reports this with impossible()",
-                kind.0
-            ),
+            // Only a damaged file has another object burn: its timer.
+            _ => {
+                let name = self.object_name(object);
+                self.impossible(&format!("begin burn: unexpected {name}"));
+                (Some(age), 3)
+            }
         };
         match turns {
             Some(turns) => {
