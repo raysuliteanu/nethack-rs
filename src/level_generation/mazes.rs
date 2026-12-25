@@ -539,7 +539,9 @@ impl Game {
         if self.catalog.object_types.types[object_type.index()].class == FOOD_CLASS {
             if object_type == SLIME_MOLD {
                 let fruit = ORCFRUIT[self.rng.below(ORCFRUIT.len() as i32) as usize];
-                let fruit_id = self.add_fruit(fruit);
+                let fruit_id = self
+                    .catalog
+                    .add_fruit(&mut self.flags, &mut self.rng, fruit);
                 self.objects.get_mut(object).special = fruit_id as i8;
             }
             let more = i64::from(self.rng.below(3));

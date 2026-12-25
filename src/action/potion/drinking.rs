@@ -24,6 +24,8 @@ use super::drink_ok;
 use crate::action::eat::SICK_ALL;
 use crate::command::{ECMD_CANCEL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::level::Terrain;
+use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::{Game, Hero, ObjectId};
 use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
@@ -688,22 +690,6 @@ impl Game {
         }
     }
 
-    /// The fruit's name, or its juice's.
-    /// C: objnam.c:fruitname()
-    pub(in crate::action) fn fruit_name(&self, juice: bool) -> String {
-        let name = self
-            .catalog
-            .fruits
-            .iter()
-            .find(|f| f.id == self.context.action.current_fruit)
-            .map_or(&b"slime mold"[..], |f| &f.name);
-        let of = nethack_data::support::util::find_substring_ignore_case(name, b" of ");
-        let name = of.map_or(name, |i| &name[i + 4..]);
-        let name = crate::object::names::grammar::make_singular(name);
-        let juice = if juice { " juice" } else { "" };
-        format!("{}{juice}", String::from_utf8_lossy(&name))
-    }
-
     /// Of see invisible, and of fruit juice, which tastes like it.
     /// C: potion.c:peffect_see_invisible()
     fn potion_effect_see_invisible(&mut self, object: ObjectId, feedback: &mut PotionFeedback) {
@@ -722,7 +708,7 @@ impl Game {
             self.print_message(&format!("Yecch!  This tastes {how}."));
         } else {
             let prefix_re = if diluted { "reconstituted " } else { "" };
-            let fruit = self.fruit_name(true);
+            let fruit = self.catalog.fruit_name(&self.context, true);
             self.print_message(&if hallucinating {
                 format!("This tastes like 10% real {prefix_re}{fruit} all-natural beverage.")
             } else {
@@ -792,14 +778,14 @@ impl Game {
         let healer = self.hero_extras.role.species == PM_HEALER;
         let resists = self.hero.has_property(POISON_RES);
         if blessed {
-            let juice = self.fruit_name(true);
+            let juice = self.catalog.fruit_name(&self.context, true);
             self.print_message(&format!("(But in fact it was mildly stale {juice}.)"));
             if !healer {
                 self.lose_hit_points(1, "mildly contaminated potion");
             }
         } else {
             if resists {
-                let juice = self.fruit_name(true);
+                let juice = self.catalog.fruit_name(&self.context, true);
                 self.print_message(&format!(
                     "(But in fact it was biologically contaminated {juice}.)"
                 ));
@@ -1330,6 +1316,23 @@ impl Game {
                 self.try_call(object);
             }
         }
+    }
+}
+
+impl Catalog {
+    /// The fruit's name, or its juice's.
+    /// C: objnam.c:fruitname()
+    pub(in crate::action) fn fruit_name(&self, context: &Context, juice: bool) -> String {
+        let name = self
+            .fruits
+            .iter()
+            .find(|f| f.id == context.action.current_fruit)
+            .map_or(&b"slime mold"[..], |f| &f.name);
+        let of = nethack_data::support::util::find_substring_ignore_case(name, b" of ");
+        let name = of.map_or(name, |i| &name[i + 4..]);
+        let name = crate::object::names::grammar::make_singular(name);
+        let juice = if juice { " juice" } else { "" };
+        format!("{}{juice}", String::from_utf8_lossy(&name))
     }
 }
 

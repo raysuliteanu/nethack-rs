@@ -14,8 +14,10 @@
 //!
 //! C: objnam.c
 
-use crate::game::{Catalog, Game};
+use crate::flags::Flags;
+use crate::game::Catalog;
 use grammar::make_singular;
+use nethack_data::rng::GameRng;
 use nethack_data::support::util::compare_ignore_case;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
@@ -85,23 +87,23 @@ pub(crate) fn sanitized(name: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-impl Game {
+impl Catalog {
     /// The id of fruit name `s`, from a bones file or an orc gang rather
     /// than the player, added if new.
     /// C: options.c:fruitadd()
-    pub(crate) fn add_fruit(&mut self, s: &[u8]) -> i32 {
+    pub(crate) fn add_fruit(&mut self, flags: &mut Flags, rng: &mut GameRng, s: &[u8]) -> i32 {
         let mut alternative_name = s[..s.len().min(PL_FSIZ - 1)].to_vec();
         sanitize_name(&mut alternative_name);
-        self.flags.made_fruit = true;
-        let highest = match self.catalog.fruit_from_name(&alternative_name, false) {
-            Ok(i) => return self.catalog.fruits[i].id,
+        flags.made_fruit = true;
+        let highest = match self.fruit_from_name(&alternative_name, false) {
+            Ok(i) => return self.fruits[i].id,
             Err(highest) => highest,
         };
         // At most 127 named fruits; then any one will do.
         if highest >= 127 {
-            return self.rng.roll(127);
+            return rng.roll(127);
         }
-        self.catalog.fruits.insert(
+        self.fruits.insert(
             0,
             Fruit {
                 name: alternative_name,
@@ -110,9 +112,7 @@ impl Game {
         );
         highest + 1
     }
-}
 
-impl Catalog {
     /// The index in `fruits` of the fruit named `name`, or by its prefix
     /// unless `exact`; otherwise the highest fruit id.
     /// C: objnam.c:fruit_from_name()

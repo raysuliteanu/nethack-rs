@@ -233,7 +233,12 @@ impl Game {
                     let old = self.catalog.bones_fruits.iter();
                     let old = old.clone().find(|f| f.id == i32::from(object.special));
                     match old.map(|f| f.name.clone()) {
-                        Some(name) => object.special = self.add_fruit(&name) as i8,
+                        Some(name) => {
+                            object.special =
+                                self.catalog
+                                    .add_fruit(&mut self.flags, &mut self.rng, &name)
+                                    as i8
+                        }
                         None => self.impossible("no old fruit?"),
                     }
                 }

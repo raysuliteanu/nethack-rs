@@ -357,7 +357,7 @@ impl Game {
             21 => {
                 self.print_message_the("water is contaminated!");
                 if self.resists_poison(Creature::Hero) {
-                    let fruit = self.fruit_name(false);
+                    let fruit = self.catalog.fruit_name(&self.context, false);
                     self.print_message(&format!(
                         "Perhaps it is runoff from the nearby {fruit} farm."
                     ));
@@ -1130,7 +1130,7 @@ impl Game {
         match kind {
             RIN_LEVITATION => self.print_message_the("sink quivers upward for a moment."),
             RIN_POISON_RESISTANCE => {
-                let fruit = plural(&self.fruit_name(false));
+                let fruit = plural(&self.catalog.fruit_name(&self.context, false));
                 self.you(&format!("smell rotten {fruit}."));
             }
             RIN_AGGRAVATE_MONSTER => {
