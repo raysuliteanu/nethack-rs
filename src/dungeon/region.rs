@@ -23,10 +23,10 @@ pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
 pub(crate) const NO_CALLBACK: i16 = -1;
 /// The gas cloud's every-turn callback.
 /// C: INSIDE_GAS_CLOUD
-const INSIDE_GAS_CLOUD: i16 = 0;
+pub(crate) const INSIDE_GAS_CLOUD: i16 = 0;
 /// The gas cloud's expiry callback.
 /// C: EXPIRE_GAS_CLOUD
-const EXPIRE_GAS_CLOUD: i16 = 1;
+pub(crate) const EXPIRE_GAS_CLOUD: i16 = 1;
 /// In `player_flags`.
 /// C: REG_HERO_INSIDE
 pub(crate) const REG_HERO_INSIDE: u32 = 0x01;
@@ -403,7 +403,7 @@ impl Level {
                 .iter()
                 .all(|&c| c == NO_CALLBACK),
                 "a region has no callbacks for monsters entering or leaving: only force fields would, \
-                 and nothing makes one (the save codec does not check them)"
+                 and nothing makes one (the save codec refuses them)"
             );
             let was_inside = region.monsters.iter().position(|&m| m == id);
             match (was_inside, region.contains(x, y)) {

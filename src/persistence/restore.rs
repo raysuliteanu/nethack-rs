@@ -569,6 +569,23 @@ impl Game {
             ] {
                 *callback = reader.i16()?;
             }
+            // C calls its callbacks by these indices. A game's regions are
+            // gas clouds or have none: no other function would be called.
+            {
+                use crate::dungeon::region::{EXPIRE_GAS_CLOUD, INSIDE_GAS_CLOUD, NO_CALLBACK};
+                let none = [
+                    region.can_enter_callback,
+                    region.enter_callback,
+                    region.can_leave_callback,
+                    region.leave_callback,
+                ];
+                if !none.iter().all(|&c| c == NO_CALLBACK)
+                    || ![NO_CALLBACK, EXPIRE_GAS_CLOUD].contains(&region.expire_callback)
+                    || ![NO_CALLBACK, INSIDE_GAS_CLOUD].contains(&region.inside_callback)
+                {
+                    return Err(SaveError::Invalid("region"));
+                }
+            }
             region.player_flags = reader.u32()?;
             if bones {
                 // They were about the old hero.
@@ -2758,6 +2775,26 @@ mod tests {
         assert_refused(&save_with_bubble([-50, 1, 78, 20], edge), |_| {});
         assert_refused(&save_with_bubble([3, 1, 78, 300], |_| {}), |_| {});
         assert_eq!(panic_from(&save_with_bubble(area, |_| {}), |_| {}), None);
+    }
+
+    #[test]
+    fn impossible_region_callbacks_are_refused() {
+        let cloud = |damage: fn(&mut crate::dungeon::region::Region)| {
+            damaged_save(move |g| {
+                let at = floor_spot(g);
+                g.create_gas_cloud(at.x, at.y, 2, 5);
+                damage(g.level.regions.last_mut().expect("a cloud was made"));
+            })
+        };
+        let walk_in = |g: &mut Game| {
+            let at = g.level.regions[0].bounding_box;
+            g.level.in_out_region(at.low_x, at.low_y);
+        };
+        assert_refused(&cloud(|r| r.can_enter_callback = 0), walk_in);
+        assert_refused(&cloud(|r| r.leave_callback = 7), walk_in);
+        assert_refused(&cloud(|r| r.inside_callback = 9), walk_in);
+        assert_refused(&cloud(|r| r.expire_callback = -5), walk_in);
+        assert_eq!(panic_from(&cloud(|_| {}), walk_in), None);
     }
 
     #[test]
