@@ -153,7 +153,7 @@ impl Game {
             // attacking, i.e. a floating eye.
             if cut
                 || self.monsters.get(monster).is_dead()
-                || !self.hero.hero_polymorphed()
+                || !self.hero.is_polymorphed()
                 || self.context.multi_turn < 0
             {
                 break;
@@ -574,8 +574,7 @@ impl Game {
             }
             let name = self.monster_name(monster);
             self.you(&format!("grab {name}!"));
-            self.hero
-                .set_hero_stuck_to(&mut self.display, Some(monster));
+            self.hero.set_stuck_to(&mut self.display, Some(monster));
             self.silver_rings_sear(monster, silver);
             result = self.form_attack_hits(monster, &attack, special);
         }
@@ -871,8 +870,7 @@ impl Game {
                         .sticks()
                     && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
-                    self.hero
-                        .set_hero_stuck_to(&mut self.display, Some(monster)); // It's now stuck to you.
+                    self.hero.set_stuck_to(&mut self.display, Some(monster)); // It's now stuck to you.
                     if barbs {
                         let name = self.monster_name_your(monster);
                         self.your(&format!("barbs stick to {name}!"));
@@ -1070,7 +1068,7 @@ impl Game {
         }
         // Record the name before losing sight of monster.
         let name = self.monster_name_upper(monster);
-        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfing_hero(monster);
+        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfed_by(monster);
         let saw = sees(self);
         if self.hero_teleports_monster(monster, false) && saw && !sees(self) {
             self.print_message(&format!("{name} suddenly disappears!"));
@@ -1337,8 +1335,7 @@ impl Game {
                 let verb = if coils { "coil" } else { "swing" };
                 let name = self.monster_name(monster);
                 self.you(&format!("{verb} yourself around {name}!"));
-                self.hero
-                    .set_hero_stuck_to(&mut self.display, Some(monster));
+                self.hero.set_stuck_to(&mut self.display, Some(monster));
             }
         } else if self.hero.stuck_to == Some(monster) && !tail_miss {
             // Monsters don't wear amulets of magical breathing.
@@ -1473,7 +1470,7 @@ impl Game {
             if let Some(gold) = gold.take() {
                 self.monster_pick_up(monster, gold);
             }
-            if !self.hero.hero_polymorphed() {
+            if !self.hero.is_polymorphed() {
                 break; // No longer have ability to steal.
             }
             let worn = self.objects.get(object).worn_mask;
@@ -1807,11 +1804,11 @@ impl Game {
     /// C: uhitm.c:start_engulf()
     fn show_hero_engulfing(&mut self, monster: MonsterId) {
         let you = self.creature_type(Creature::Hero);
-        let visible = !self.hero.hero_is_unseen_by_self();
+        let visible = !self.hero.is_unseen_by_self();
         if visible {
             let hero = self.hero.position;
             self.map_location(hero.x, hero.y, true);
-            let glyph = self.hero.hero_as_monster_glyph(&mut self.rng);
+            let glyph = self.hero.as_monster_glyph(&mut self.rng);
             self.temporary_glyph_at(DISP_ALWAYS, glyph as i16);
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
@@ -1832,7 +1829,7 @@ impl Game {
 
     /// C: uhitm.c:end_engulf()
     fn end_hero_engulfing(&mut self) {
-        if !self.hero.hero_is_unseen_by_self() {
+        if !self.hero.is_unseen_by_self() {
             self.temporary_glyph_at(DISP_END, 0);
             let hero = self.hero.position;
             self.update_location(hero.x, hero.y);
@@ -1866,7 +1863,7 @@ impl MonsterStore {
 impl Hero {
     /// Whether the hero is invisible and can't see that.
     /// C macro: youprop.h:Invisible
-    fn hero_is_unseen_by_self(&self) -> bool {
+    fn is_unseen_by_self(&self) -> bool {
         self.hero_invisible() && !self.see_invisible()
     }
 }

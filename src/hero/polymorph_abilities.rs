@@ -70,7 +70,7 @@ impl Game {
             } else {
                 self.aggravate();
             }
-        } else if you.is_vampire() || self.hero.hero_is_shifted_vampire(&self.catalog) {
+        } else if you.is_vampire() || self.hero.is_shifted_vampire(&self.catalog) {
             return self.change_shape_as_vampire();
         } else if let Some(steed) = self.hero.steed.filter(|&steed| {
             self.monsters
@@ -79,7 +79,7 @@ impl Game {
         }) {
             self.pet_attacks_from_afar(steed, true);
             return ECMD_TIME;
-        } else if self.hero.hero_polymorphed() {
+        } else if self.hero.is_polymorphed() {
             self.print_message("Any special ability you may have is purely reflexive.");
         } else {
             self.you("don't have a special ability in your normal form!");
@@ -617,7 +617,7 @@ impl Game {
             let m = self.monsters.get(monster);
             let t = self.monsters.monster_type_of(&self.catalog, monster);
             if m.is_dead()
-                || self.hero.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
+                || self.hero.distance_to(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
                 || m.peaceful
                 || t.mindless()
             {

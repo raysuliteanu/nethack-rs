@@ -266,7 +266,7 @@ impl Game {
             self.heal_legs(0);
         }
         let t = self.creature_type(Creature::Hero);
-        if self.hero.hero_polymorphed()
+        if self.hero.is_polymorphed()
             && (!t.humanoid() || t.is_very_small() || t.is_big() || t.slithy())
         {
             self.you("won't fit on a saddle.");
@@ -625,7 +625,7 @@ impl Game {
             for (j, &(dx, dy)) in steps.iter().enumerate() {
                 let (x, y) = (hero.x + dx, hero.y + dy);
                 if !is_on_map(x, y)
-                    || self.hero.hero_at(x, y)
+                    || self.hero.is_at(x, y)
                     || !self.level.accessible(x, y)
                     || self.level.monster_at_position(x, y).is_some()
                     || !self.test_move(hero.x, hero.y, dx, dy, TEST_MOVE)
@@ -633,7 +633,7 @@ impl Game {
                     continue;
                 }
                 candidates += 1;
-                let distance = self.hero.distance_to_hero(x, y);
+                let distance = self.hero.distance_to(x, y);
                 let better = match nearest {
                     None => true,
                     Some(nearest) => {
@@ -1078,7 +1078,7 @@ impl Game {
                 let controlled = self.hero.has_property(TELEPORT_CONTROL) && !self.hero.stunned();
                 if controlled
                     || !self.display.vision.could_see(x, y)
-                    || self.hero.distance_to_hero(x, y) >= 16
+                    || self.hero.distance_to(x, y) >= 16
                 {
                     self.learn_wand(object);
                 }

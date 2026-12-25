@@ -66,7 +66,7 @@ impl Game {
             }
         }
         if let Some((x, y)) = pet
-            && self.hero.distance_to_hero(x, y) > 2
+            && self.hero.distance_to(x, y) > 2
         {
             let x = x + self.rng.below(3) as i16 - 1;
             let y = y + self.rng.below(3) as i16 - 1;
@@ -1055,7 +1055,7 @@ impl Game {
         }
         self.free_hero_from_trap(false);
         let was_swallowed = self.hero.swallowed;
-        self.hero.set_hero_stuck_to(&mut self.display, None);
+        self.hero.set_stuck_to(&mut self.display, None);
         let (x0, y0) = (self.hero.position.x, self.hero.position.y);
         self.hero.previous_position.x = x0;
         self.hero.previous_position.y = y0;

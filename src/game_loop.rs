@@ -239,10 +239,7 @@ impl Game {
         } else {
             NHCORE_RESTORE_OLD_GAME
         });
-        if !new_game
-            && self.hero.hero_polymorphed()
-            && self.hero_extras.hero_is_genocided(&self.catalog)
-        {
+        if !new_game && self.hero.is_polymorphed() && self.hero_extras.is_genocided(&self.catalog) {
             // Death via self-genocide is pending.
             let dead = self.dead_inside();
             self.print_message(&format!("You're back, but you still feel {dead} inside."));
@@ -251,7 +248,7 @@ impl Game {
         if self.hero.hallucination() {
             self.print_message("NetHack is filmed in front of an undead studio audience.");
         }
-        let female = if self.hero.hero_polymorphed() {
+        let female = if self.hero.is_polymorphed() {
             self.hero.own_female
         } else {
             self.flags.female
@@ -347,7 +344,7 @@ impl Game {
             self.pickup(1);
             self.context.action.seer_turn = i64::from(self.rng.roll(30));
             self.hero.movement = NORMAL_SPEED as i16;
-            self.hero_extras.init_hero_track();
+            self.hero_extras.init_track();
         }
         self.display.state.redraw_status = true;
         if resuming {
@@ -634,7 +631,7 @@ impl Game {
         if self.hero.invulnerable {
             // In tip-top shape for now.
             self.context.loop_state.encumbrance = crate::hero::movement::UNENCUMBERED;
-        } else if if !self.hero.hero_polymorphed() {
+        } else if if !self.hero.is_polymorphed() {
             self.hero.hit_points < self.hero.max_hit_points
         } else {
             self.hero.polymorph_hit_points < self.hero.polymorph_max_hit_points
@@ -684,7 +681,7 @@ impl Game {
             if self.hero.polymorph() && self.rng.below(100) == 0 {
                 self.context.loop_state.change = 1;
             } else if self.hero.lycanthropy >= nethack_data::tables::ids::LOW_PM
-                && !self.hero.hero_polymorphed()
+                && !self.hero.is_polymorphed()
                 && self.rng.below(80 - 20 * i32::from(self.clock.night())) == 0
             {
                 self.context.loop_state.change = 2;
@@ -817,7 +814,7 @@ impl Game {
     fn regenerate_hit_points(&mut self, load: i32) {
         let encumbrance_ok = load < crate::hero::movement::MOD_ENCUMBER || !self.hero.moved;
         let mut reached_full = false;
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let (x, y) = (self.hero.position.x, self.hero.position.y);
             let hit_points = self.hero.polymorph_hit_points;
             let most = self.hero.polymorph_max_hit_points;
@@ -828,7 +825,7 @@ impl Game {
             } else if t.symbol == nethack_data::tables::ids::S_EEL
                 && !self.is_pool(x, y)
                 && !self.topology.is_named(self.hero.level, "water")
-                && !self.hero.hero_breathless(&self.catalog)
+                && !self.hero.breathless(&self.catalog)
             {
                 // Eel out of water loses hp, similar to monster eels; as hp
                 // gets lower, rate of further loss slows down.
@@ -844,8 +841,7 @@ impl Game {
                     && (!halved || self.clock.moves % 2 == 0);
                 -i32::from(loses)
             } else if hit_points < most
-                && (self.hero.hero_can_regenerate()
-                    || (encumbrance_ok && self.clock.moves % 20 == 0))
+                && (self.hero.can_regenerate() || (encumbrance_ok && self.clock.moves % 20 == 0))
             {
                 1
             } else {
@@ -857,12 +853,12 @@ impl Game {
                 reached_full = self.hero.polymorph_hit_points == self.hero.polymorph_max_hit_points;
             }
         } else if self.hero.hit_points < self.hero.max_hit_points
-            && (encumbrance_ok || self.hero.hero_can_regenerate())
+            && (encumbrance_ok || self.hero.can_regenerate())
         {
             let level_change = self.hero.experience_level
                 + i32::from(self.current_attribute(nethack_data::tables::ids::A_CON));
             let mut heal = i32::from(level_change > self.rng.below(100));
-            if self.hero.hero_can_regenerate() {
+            if self.hero.can_regenerate() {
                 heal += 1;
             }
             if self.hero.sleepy() && self.hero.fell_asleep_at != 0 {
@@ -1006,7 +1002,7 @@ impl Game {
 impl HeroExtras {
     /// Forgets the hero's trail.
     /// C: track.c:initrack()
-    pub(crate) fn init_hero_track(&mut self) {
+    pub(crate) fn init_track(&mut self) {
         self.track_count = 0;
         self.track_index = 0;
         self.track = [nethack_data::support::coord::Coord { x: 0, y: 0 }; UTSZ];

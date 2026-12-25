@@ -149,7 +149,7 @@ impl Game {
     /// C: pager.c:mhidden_description()
     pub(crate) fn look_at_self(&mut self) -> String {
         // Include race with role unless polymorphed.
-        let race = if self.hero.hero_polymorphed() {
+        let race = if self.hero.is_polymorphed() {
             String::new()
         } else {
             format!(
@@ -163,7 +163,7 @@ impl Game {
             && p.blocked.is_empty()
             && (sense_self || !self.hero.blind());
         let invisible = if invisible { "invisible " } else { "" };
-        let hero_gender = if self.hero.hero_own_form_is_female(&self.flags) {
+        let hero_gender = if self.hero.own_form_is_female(&self.flags) {
             FEMALE
         } else {
             0
@@ -178,7 +178,7 @@ impl Game {
         };
         let hero = self.hero.position;
         let glyph = self.glyph_at(hero.x, hero.y);
-        let pose = if self.hero.hero_polymorphed() {
+        let pose = if self.hero.is_polymorphed() {
             self.hero.appearance_type
         } else {
             APPEARANCE_NOTHING
@@ -462,7 +462,7 @@ impl Game {
                 } else {
                     ", engulfing you"
                 }
-            } else if self.hero.hero_polymorphed()
+            } else if self.hero.is_polymorphed()
                 && self
                     .creature_type(crate::monster::traits::Creature::Hero)
                     .sticks()
@@ -589,7 +589,7 @@ impl Game {
         let mut species = None;
         let mut seen_how = String::new();
         let mode = self.options.instance_flags.terrain_mode;
-        let shows_self = self.hero.hero_at(x, y)
+        let shows_self = self.hero.is_at(x, y)
             && self.hero.can_spot_self()
             && !(self.options.instance_flags.saved_swallowed
                 && self
@@ -597,11 +597,11 @@ impl Game {
                     .stuck_to
                     .is_some_and(|engulfer| glyph == self.true_monster_glyph(engulfer)))
             && (mode == 0 || mode & TER_MON != 0);
-        let next_to_hero = self.hero.distance_to_hero(x, y) <= 2;
+        let next_to_hero = self.hero.distance_to(x, y) <= 2;
         let buf = if shows_self {
             if self.hero_extras.role.species == PM_WIZARD
                 && self.hero_extras.race.species == PM_GNOME
-                && !self.hero.hero_polymorphed()
+                && !self.hero.is_polymorphed()
             {
                 species = Some(PM_WIZARD);
             }
@@ -838,7 +838,7 @@ impl Game {
                 })
                 && !(self.hero_extras.race.species == PM_HUMAN
                     || self.hero_extras.race.species == PM_ELF)
-                && !self.hero.hero_polymorphed()
+                && !self.hero.is_polymorphed()
             {
                 found += i32::from(append_text(&mut out_str, "you"));
             }
@@ -1272,9 +1272,9 @@ impl Game {
                 self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
             );
         }
-        let far = self.hero.distance_to_hero(x, y) > near_distance
+        let far = self.hero.distance_to(x, y) > near_distance
             || (!self.display.vision.can_see_location(x, y)
-                && (!self.hero.hero_at(x, y) || self.hero.levitation()));
+                && (!self.hero.is_at(x, y) || self.hero.levitation()));
         if far && !self.context.loop_state.decor_levitate_override {
             return self.water_body_name(x, y);
         }

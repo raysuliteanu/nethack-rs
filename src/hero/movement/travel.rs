@@ -31,7 +31,7 @@ impl Game {
         let hero_level = self.hero.level;
         if self.is_pool(x, y) && !over_liquid {
             return self.swimming()
-                || self.hero.hero_amphibious(&self.catalog)
+                || self.hero.amphibious(&self.catalog)
                 || (!self.topology.is_named(hero_level, "water")
                     && !self.level.is_water_wall(x, y)
                     && (self.hero.levitation()
@@ -53,7 +53,7 @@ impl Game {
                         .worn
                         .boots
                         .is_some_and(|o| self.objects.get(o).erosion_proof))
-                || (self.hero.hero_polymorphed() && you.likes_lava());
+                || (self.hero.is_polymorphed() && you.likes_lava());
         }
         if you.passes_walls() && self.level.may_pass_wall(x, y) {
             return true;
@@ -88,7 +88,7 @@ impl Game {
         if self.hero.current_species == nethack_data::tables::ids::PM_GRID_BUG {
             return false;
         }
-        if self.hero.hero_passes_walls() {
+        if self.hero.passes_walls() {
             return true;
         }
         if self.level.terrain_at(x, y) == Terrain::Door
@@ -199,7 +199,7 @@ impl Game {
                         {
                             continue;
                         }
-                        if (!self.hero.hero_passes_walls() && self.level.closed_door(x, y))
+                        if (!self.hero.passes_walls() && self.level.closed_door(x, y))
                             || (self.level.object_kind_at(
                                 &self.objects,
                                 nethack_data::tables::ids::BOULDER,
@@ -350,7 +350,7 @@ impl Game {
                         }
                     }
                 }
-                if self.hero.hero_at(path_x, path_y) {
+                if self.hero.is_at(path_x, path_y) {
                     // No guesses: just go in the general direction.
                     let (current_x, current_y) = (self.hero.position.x, self.hero.position.y);
                     self.hero.dx = i32::from((self.hero.travel_goal.x - current_x).signum());
@@ -384,7 +384,7 @@ impl Game {
     pub(crate) fn is_valid_travel_point(&mut self, x: i16, y: i16) -> bool {
         let (target_x, target_y) = (self.hero.travel_goal.x, self.hero.travel_goal.y);
         let glyph = self.glyph_at(x, y);
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             return true;
         }
         if crate::dungeon::level::is_on_map(x, y)

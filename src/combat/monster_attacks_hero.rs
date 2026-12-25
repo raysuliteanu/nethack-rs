@@ -183,7 +183,7 @@ impl Game {
         let m = self.monsters.get(monster).clone();
         let invisible = self.hero.hero_invisible();
         let unseen = !m.can_see || (invisible && !t.perceives());
-        let displaced = self.hero.hero_displaced();
+        let displaced = self.hero.displaced();
         let submerged = self.underwater();
         // Need to have some basis for attacking the wrong spot.
         if !unseen && !displaced && !submerged {
@@ -276,7 +276,7 @@ impl Game {
                     y: believed_y,
                 },
             ),
-            found_hero: self.hero.hero_at(believed_x, believed_y),
+            found_hero: self.hero.is_at(believed_x, believed_y),
             seen: self.can_see_monster(monster),
         }
     }
@@ -339,8 +339,7 @@ impl Game {
                 self.print_message(&format!("Wait, {who}!  That's a {form} named {name}!"));
             }
             if sticky {
-                self.hero
-                    .set_hero_stuck_to(&mut self.display, Some(monster));
+                self.hero.set_stuck_to(&mut self.display, Some(monster));
             }
             self.hero.appearance_type = crate::monster::creation::APPEARANCE_NOTHING;
             self.hero.appearance = 0;
@@ -377,7 +376,7 @@ impl Game {
             self.print_message(&format!("Something {what}!"));
         }
         if self.context.multi_turn < 0 {
-            let what = if self.hero.hero_polymorphed() {
+            let what = if self.hero.is_polymorphed() {
                 an(self.hero_form_name_by_current_sex())
             } else {
                 "yourself".to_owned()
@@ -584,7 +583,7 @@ impl Game {
                 }
                 // (Hero might have been displaced.)
                 let at = self.context.projectile_position;
-                if !self.hero.hero_at(at.x, at.y) {
+                if !self.hero.is_at(at.x, at.y) {
                     continue;
                 }
             }
@@ -1061,7 +1060,7 @@ impl Game {
     fn drain_life_force(&mut self, damage: i32) {
         let mut loss = self.rng.below(damage / 2 + 1);
         let level = self.hero.experience_level;
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let maximum = self.hero.max_hit_points;
         if polymorphed || maximum > 25 * level {
             loss = damage;
@@ -1088,7 +1087,7 @@ impl Game {
     /// C: mhitu.c:mdamageu()
     pub(crate) fn monster_damages_hero(&mut self, monster: MonsterId, damage: i32) {
         self.display.state.update_status = true;
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             self.hero.polymorph_hit_points -= damage;
             self.show_damage(damage);
             let hero = &mut self.hero;

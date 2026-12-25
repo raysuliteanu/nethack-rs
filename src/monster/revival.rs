@@ -630,7 +630,7 @@ impl Game {
                     };
                     self.print_message(&format!("{who} claws itself out of the ground!"));
                     self.update_location(x, y);
-                } else if self.hero.distance_to_hero(x, y) < 5 * 5 {
+                } else if self.hero.distance_to(x, y) < 5 * 5 {
                     self.you_hear("scratching noises.");
                 }
                 self.fill_pit(x, y);

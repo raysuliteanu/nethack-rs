@@ -139,7 +139,7 @@ impl Game {
         let m = self.monsters.get(monster);
         if self
             .hero
-            .hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+            .is_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             None
         } else if self.hero.invisible()
@@ -149,7 +149,7 @@ impl Game {
                 .perceives()
         {
             Some(Misplaced::Near)
-        } else if self.hero.hero_displaced() {
+        } else if self.hero.displaced() {
             Some(Misplaced::Image)
         } else {
             None
@@ -487,7 +487,7 @@ impl Game {
             "inflicted",
             monster,
         );
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             self.hero.polymorph_hit_points = 0;
             self.return_to_own_form(); // Fatal if unchanging.
             return;

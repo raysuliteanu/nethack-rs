@@ -152,7 +152,7 @@ impl Game {
             }
             4 => {
                 self.you_feel("much, much better!");
-                let polymorphed = self.hero.hero_polymorphed();
+                let polymorphed = self.hero.is_polymorphed();
                 let hero = &mut self.hero;
                 if polymorphed {
                     if hero.polymorph_hit_points >= hero.polymorph_max_hit_points - 5 {
@@ -405,7 +405,7 @@ impl Game {
                 self.print_message("A splash tetra you are not.");
                 return ECMD_OK;
             }
-            if self.hero.hero_polymorphed()
+            if self.hero.is_polymorphed()
                 && matches!(self.hero.current_species, PM_GIANT_EEL | PM_ELECTRIC_EEL)
             {
                 self.you("yearn for the Sargasso Sea.");
@@ -473,7 +473,7 @@ impl Game {
             return ECMD_OK;
         }
         let terrain = self.level.terrain_at(x, y);
-        let gremlin = self.hero.hero_polymorphed() && species == PM_GREMLIN;
+        let gremlin = self.hero.is_polymorphed() && species == PM_GREMLIN;
         if (self.is_pool(x, y) && !self.underwater())
             || (gremlin && (terrain == Terrain::Fountain || self.is_pool(x, y)))
         {
@@ -485,8 +485,7 @@ impl Game {
         // Ensure we're not standing on the precipice.
         let on_edge = trap.is_some_and(|trap| {
             let t = &self.level.traps[trap];
-            self.hero.hero_teeters_at_pit(&self.level, trap)
-                || (is_hole(i32::from(t.kind)) && t.seen)
+            self.hero.teeters_at_pit(&self.level, trap) || (is_hole(i32::from(t.kind)) && t.seen)
         });
         if let Some(object) = self.level.objects_at[cell_index(x, y)].filter(|_| !on_edge) {
             self.sit_on_object(object);
@@ -617,7 +616,7 @@ impl Game {
             .hallucination_liquid(&self.program, &mut self.rng, "water");
         self.you(&format!("sit in the {water}."));
         let Coord { x, y } = self.hero.position;
-        if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREMLIN {
+        if self.hero.is_polymorphed() && self.hero.current_species == PM_GREMLIN {
             // Splitting--or failing to do so--protects gear from the water.
             if self.split_monster(Creature::Hero, None).is_some()
                 && self.level.terrain_at(x, y) == Terrain::Fountain

@@ -875,7 +875,7 @@ impl Game {
         } else if crate::dungeon::level::is_on_map(fixed.x, fixed.y) {
             // It just doesn't work onto the hero's or another monster's spot.
             if self.level.monster_at_position(fixed.x, fixed.y).is_none()
-                && !self.hero.hero_at(fixed.x, fixed.y)
+                && !self.hero.is_at(fixed.x, fixed.y)
             {
                 self.relocate_monster_to_with(monster, fixed, crate::dungeon::teleport::RLOC_MSG);
             }
@@ -1409,7 +1409,7 @@ impl Game {
         }
         if self.burn_floor_objects(at, sees, false)
             && !sees
-            && self.hero.distance_to_hero(at.x, at.y) <= 3 * 3
+            && self.hero.distance_to(at.x, at.y) <= 3 * 3
         {
             self.you("smell smoke.");
         }

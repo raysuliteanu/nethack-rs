@@ -141,7 +141,7 @@ impl Game {
             }
         }
         self.context.loop_state.lock_work.used_time += 1;
-        if work.used_time >= 50 || self.hero.hero_has_no_hands(&self.catalog) {
+        if work.used_time >= 50 || self.hero.has_no_hands(&self.catalog) {
             let action = self.lock_action();
             self.you(&format!("give up your attempt at {action}."));
             self.exercise(A_DEX, true); // Even if you don't succeed.
@@ -318,7 +318,7 @@ impl Game {
         self.context.loop_state.lock_work.used_time += 1;
         let weapon = self.hero_extras.worn.weapon;
         let Some(weapon) =
-            weapon.filter(|_| work.used_time < 50 && !self.hero.hero_has_no_hands(&self.catalog))
+            weapon.filter(|_| work.used_time < 50 && !self.hero.has_no_hands(&self.catalog))
         else {
             self.you("give up your attempt to force the lock.");
             if work.used_time + 1 >= 50 {
@@ -396,8 +396,8 @@ impl Game {
         let work = self.context.loop_state.lock_work;
         if work.used_time != 0 && kind.0 == work.tool {
             let reach = work.container.is_some() && !self.can_reach_floor(true);
-            if self.hero.hero_has_no_hands(&self.catalog) || self.hero.swallowed || reach {
-                let what = if self.hero.hero_has_no_hands(&self.catalog) {
+            if self.hero.has_no_hands(&self.catalog) || self.hero.swallowed || reach {
+                let what = if self.hero.has_no_hands(&self.catalog) {
                     match kind {
                         CREDIT_CARD => "hold the card",
                         LOCK_PICK => "hold the pick",
@@ -417,7 +417,7 @@ impl Game {
                 .set_occupation(OccupationAction::PickLock, action, 0);
             return true;
         }
-        if self.hero.hero_has_no_hands(&self.catalog) {
+        if self.hero.has_no_hands(&self.catalog) {
             // Only a hero with hands gets here without a tool.
             let name = tool.map_or_else(String::new, |tool| self.full_object_name(tool));
             self.you_cant(&format!("hold {name} -- you have no hands!"));
@@ -437,7 +437,7 @@ impl Game {
             },
         };
         let automatic = at.is_some() || container.is_some();
-        let chance = if self.hero.hero_at(spot.x, spot.y) {
+        let chance = if self.hero.is_at(spot.x, spot.y) {
             match self.pick_container_lock(tool, automatic, container) {
                 Ok(chance) => chance,
                 Err(learned) => return learned,
@@ -538,7 +538,7 @@ impl Game {
                     b'n' => {}
                     b'q' => return Err(false),
                     _ => {
-                        let sure = self.hero_extras.hero_has_magic_key(&self.objects);
+                        let sure = self.hero_extras.has_magic_key(&self.objects);
                         let confused =
                             self.hero.has_property(CONFUSION) || self.hero.hallucination();
                         self.untrap_box(object, sure, confused);
@@ -679,7 +679,7 @@ impl Game {
                 b'n' => {}
                 b'q' => return Err(false),
                 _ => {
-                    let sure = self.hero_extras.hero_has_magic_key(&self.objects);
+                    let sure = self.hero_extras.has_magic_key(&self.objects);
                     let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
                     self.untrap_door(at, sure, confused);
                     return Err(true); // Even if no trap found.
@@ -918,7 +918,7 @@ impl Game {
     /// C: lock.c:doopen_indir()
     fn open_at(&mut self, at: Option<Coord>) -> i32 {
         let mut result = ECMD_OK;
-        if self.hero.hero_has_no_hands(&self.catalog) {
+        if self.hero.has_no_hands(&self.catalog) {
             self.you_cant("open anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -943,7 +943,7 @@ impl Game {
         let Coord { x, y } = spot;
         // Open at yourself/up/down: switch to loot unless there is a closed
         // door here (possible with Passes_walls) and direction isn't 'down'.
-        if self.hero.hero_at(x, y) && (self.hero.dz > 0 || !self.level.closed_door(x, y)) {
+        if self.hero.is_at(x, y) && (self.hero.dz > 0 || !self.level.closed_door(x, y)) {
             return self.loot_command();
         }
         // This used to be done prior to get_adjacent_loc() but doing so was
@@ -1103,7 +1103,7 @@ impl Game {
     /// C: lock.c:doclose()
     pub(crate) fn close_command(&mut self) -> i32 {
         let mut result = ECMD_OK;
-        if self.hero.hero_has_no_hands(&self.catalog) {
+        if self.hero.has_no_hands(&self.catalog) {
             self.you_cant("close anything -- you have no hands!");
             return ECMD_OK;
         }
@@ -1116,7 +1116,7 @@ impl Game {
         }
         let x = self.hero.position.x + self.hero.dx as i16;
         let y = self.hero.position.y + self.hero.dy as i16;
-        if self.hero.hero_at(x, y) && !self.hero.has_property(PASSES_WALLS) {
+        if self.hero.is_at(x, y) && !self.hero.has_property(PASSES_WALLS) {
             self.you("are in the way!");
             return ECMD_TIME;
         }
@@ -1465,7 +1465,7 @@ impl Game {
 
 impl Hero {
     /// Whether the hero's form has no hands.
-    fn hero_has_no_hands(&self, catalog: &Catalog) -> bool {
+    fn has_no_hands(&self, catalog: &Catalog) -> bool {
         catalog.monster_types[self.current_species.index()].has_no_hands()
     }
 }

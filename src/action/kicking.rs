@@ -360,8 +360,7 @@ impl Game {
         // This is almost always worthless, since you can either take one turn
         // and do all your kicks, or else take one turn and attack the monster
         // normally, getting all your attacks _including_ all your kicks.
-        if self.hero.hero_polymorphed()
-            && self.creature_type(Creature::Hero).has_attack_type(AT_KICK)
+        if self.hero.is_polymorphed() && self.creature_type(Creature::Hero).has_attack_type(AT_KICK)
         {
             self.kick_with_form_attacks(monster);
             return;
@@ -1268,7 +1267,7 @@ impl Game {
             return;
         }
         self.exercise(A_DEX, true);
-        let buster = self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).is_giant();
+        let buster = self.hero.is_polymorphed() && self.creature_type(Creature::Hero).is_giant();
         // Door is known to be closed or locked.
         let opens = buster || {
             let luck = self.luck();

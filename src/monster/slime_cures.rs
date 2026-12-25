@@ -74,7 +74,7 @@ impl Game {
                     if crate::dungeon::level::is_on_map(x, y)
                         && self.level.accessible(x, y)
                         && self.level.monster_at_position(x, y).is_none()
-                        && !self.hero.hero_at(x, y)
+                        && !self.hero.is_at(x, y)
                     {
                         spots.push(Coord { x, y });
                     }

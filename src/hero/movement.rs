@@ -161,7 +161,7 @@ impl Game {
             |&one, &other| {
                 let distance = |monster| {
                     let m = self.monsters.get(monster);
-                    self.hero.distance_to_hero(m.position.x, m.position.y)
+                    self.hero.distance_to(m.position.x, m.position.y)
                 };
                 distance(one) - distance(other)
             },
@@ -184,8 +184,8 @@ impl Game {
         }
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let distance = self.hero.distance_to_hero(x, y);
-        let is_closer = distance <= self.hero.distance_to_hero(old_x, old_y);
+        let distance = self.hero.distance_to(x, y);
+        let is_closer = distance <= self.hero.distance_to(old_x, old_y);
         let how = if distance < 3 {
             " next to you"
         } else if distance > BOLT_LIM * BOLT_LIM {
@@ -540,7 +540,7 @@ impl Game {
     /// C: hack.c:could_move_onto_boulder()
     /// C macro: hack.c:squeezeablylightinvent()
     fn could_move_onto_boulder(&mut self, boulder_x: i16, boulder_y: i16) -> bool {
-        if self.hero.hero_passes_walls() {
+        if self.hero.passes_walls() {
             return true;
         }
         if self.hero.steed.is_some() {
@@ -572,7 +572,7 @@ impl Game {
     /// 3 Sokoban).
     /// C: hack.c:cant_squeeze_thru()
     fn hero_cant_squeeze_through(&mut self) -> i32 {
-        if self.hero.hero_passes_walls() {
+        if self.hero.passes_walls() {
             return 0;
         }
         let monster_type = &self.catalog.monster_types[self.hero.current_species.index()];
@@ -804,7 +804,7 @@ impl Game {
                 } else {
                     self.print_message(&format!("Startled, {name} can no longer hold you!"));
                 }
-                self.hero.set_hero_stuck_to(&mut self.display, None);
+                self.hero.set_stuck_to(&mut self.display, None);
             }
             // Kludge alert: drown() and lava_effects() print various messages
             // almost every time they're called which conflict with the "fall
@@ -964,7 +964,7 @@ impl Game {
         let mut carrying_capacity = WT_WEIGHTCAP_STRCON
             * (i64::from(self.condensed_strength()) + i64::from(self.current_attribute(A_CON)))
             + WT_WEIGHTCAP_SPARE;
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             // Consistent with what monsters can carry.
             let t = &self.catalog.monster_types[self.hero.current_species.index()];
             let weight = i64::from(t.corpse_weight);

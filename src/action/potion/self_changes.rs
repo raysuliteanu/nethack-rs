@@ -225,7 +225,7 @@ impl Game {
     pub(crate) fn change_sex(&mut self) {
         // Some monsters are always of one sex and their sex can't be changed.
         let t = &self.catalog.monster_types[self.hero.current_species.index()];
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         if !polymorphed || (!t.is_male() && !t.is_female() && !t.is_neuter()) {
             self.flags.female = !self.flags.female;
         }

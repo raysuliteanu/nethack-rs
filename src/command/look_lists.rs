@@ -78,7 +78,7 @@ impl Game {
             let text = if !monsters {
                 glyph_is_object(glyph).then(|| self.look_at_object(x, y, glyph))
             } else if glyph_is_monster(glyph) {
-                if self.hero.hero_at(x, y) && self.hero.can_spot_self() {
+                if self.hero.is_at(x, y) && self.hero.can_spot_self() {
                     Some(self.look_at_self())
                 } else {
                     self.level

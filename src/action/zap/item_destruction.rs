@@ -85,7 +85,7 @@ impl Game {
     ) -> bool {
         let Coord { x, y } = at;
         let index = crate::dungeon::level::cell_index(x, y);
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         let mut burned = false;
         for object in self.objects.next_here_chain(self.level.objects_at[index]) {
             let o = self.objects.get(object);
@@ -380,7 +380,7 @@ impl Game {
             let prop = g.catalog.object_types.types[o.kind.index()].property;
             let turns_lycanthrope = o.kind == POT_WATER
                 && g.hero.lycanthropy >= LOW_PM
-                && if g.hero.hero_polymorphed() {
+                && if g.hero.is_polymorphed() {
                     o.blessed
                 } else {
                     o.cursed

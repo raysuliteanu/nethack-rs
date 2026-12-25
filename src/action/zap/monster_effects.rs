@@ -163,7 +163,7 @@ impl Game {
                     }
                     self.monster_changes_speed(monster, -1, Some(zapped), false);
                     self.monsters.check_gear_next_turn(monster); // Might want speed boots.
-                    if self.hero.is_engulfing_hero(monster) && t.is_whirly() {
+                    if self.hero.is_engulfed_by(monster) && t.is_whirly() {
                         let name = self.monster_name(monster);
                         self.you(&format!("disrupt {name}!"));
                         self.print_message("A huge hole opens up...");
@@ -401,7 +401,7 @@ impl Game {
             return false;
         }
         let by_zap = kind != POT_POLYMORPH;
-        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfing_hero(monster);
+        let sees = |g: &Self| g.can_see_monster(monster) || g.hero.is_engulfed_by(monster);
         let tells = !self.hero.hallucination() && sees(self);
         let mut learns = false;
         // Dropped inventory won't be hit by this zap.
@@ -430,7 +430,7 @@ impl Game {
             }
             if changed
                 && tells
-                && (self.can_spot_monster(monster) || self.hero.is_engulfing_hero(monster))
+                && (self.can_spot_monster(monster) || self.hero.is_engulfed_by(monster))
             {
                 learns = true;
             }
@@ -625,7 +625,7 @@ impl Game {
         let objects = self.objects.object_chain(inventory);
         if objects.is_empty() {
             let name = self.monster_name_never_it_upper(monster);
-            let besides = if self.hero.is_engulfing_hero(monster) {
+            let besides = if self.hero.is_engulfed_by(monster) {
                 " besides you"
             } else {
                 ""
@@ -862,7 +862,7 @@ impl Game {
         if let Some(region) = self.level.visible_region_at(x, y) {
             // At present, the hero must be next to the monster.
             let r = self.hero.xray_range.max(1);
-            if how.region || self.hero.distance_to_hero(x, y) <= r * (r + 1) {
+            if how.region || self.hero.distance_to(x, y) <= r * (r + 1) {
                 let poison =
                     self.level.regions[region].glyph == crate::dungeon::region::GLYPH_POISONCLOUD;
                 let gas = if poison { "poison gas" } else { "vapor" };
@@ -892,7 +892,7 @@ impl Game {
             }
             self.expel_hero(monster, true);
         } else if self.creature_type(Creature::Hero).sticks() {
-            self.hero.set_hero_stuck_to(&mut self.display, None);
+            self.hero.set_stuck_to(&mut self.display, None);
             let name = self.monster_name(monster);
             self.you(&format!("release {name}."));
         } else {
@@ -958,7 +958,7 @@ impl Game {
             });
         }
         // Might pacify monster if adjacent.
-        if self.rng.below(2) != 0 && self.hero.distance_to_hero(x, y) <= 2 {
+        if self.rng.below(2) != 0 && self.hero.distance_to(x, y) <= 2 {
             self.reward_untrapping(trap, monster);
         }
         true
@@ -1073,7 +1073,7 @@ impl Game {
             return false;
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
-        if self.hero.is_engulfing_hero(monster) && self.no_teleport_level(monster) {
+        if self.hero.is_engulfed_by(monster) && self.no_teleport_level(monster) {
             if verbosely {
                 let name = self.monster_name(monster);
                 self.you(&format!("are no longer inside {name}!"));
@@ -1221,7 +1221,7 @@ impl Game {
     pub(in crate::action) fn light_burns_gremlin(&mut self, monster: MonsterId, damage: i32) {
         let m = self.monsters.get(monster);
         let (x, y, hit_points) = (m.position.x, m.position.y, m.hit_points);
-        if !self.hero.deaf() && self.hero.distance_to_hero(x, y) <= 90 {
+        if !self.hero.deaf() && self.hero.distance_to(x, y) <= 90 {
             // Its cry can be heard somewhat farther than the waking radius.
             let how = if damage > hit_points / 2 {
                 "wails in agony"

@@ -2311,7 +2311,7 @@ impl Game {
                         center = self.hero.position; // Try to reach too far, get burned.
                     }
                 }
-                if self.hero.hero_at(center.x, center.y) {
+                if self.hero.is_at(center.x, center.y) {
                     self.print_message_the("scroll erupts in a tower of flame!");
                     self.options.instance_flags.last_msg =
                         crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
@@ -2444,7 +2444,7 @@ impl Game {
     ) {
         let rock = self.falling_rock(confused);
         let there = self.level.monster_at_position(x, y);
-        let engulfer = there.filter(|&m| self.hero.is_engulfing_hero(m));
+        let engulfer = there.filter(|&m| self.hero.is_engulfed_by(m));
         let victim = there.filter(|&m| {
             let t = self.monsters.monster_type_of(&self.catalog, m);
             !t.amorphous() && !t.passes_walls() && !t.noncorporeal() && !t.unsolid()
@@ -2755,7 +2755,7 @@ impl Game {
     fn can_center_cloud(&self, x: i16, y: i16) -> bool {
         self.valid_cloud_position(x, y)
             && self.display.vision.can_see_location(x, y)
-            && self.hero.distance_to_hero(x, y) < 32
+            && self.hero.distance_to(x, y) < 32
     }
 
     /// Marks where a stinking cloud can be put, or stops marking it.

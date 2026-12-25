@@ -108,7 +108,7 @@ impl Game {
         if article == Article::Your && !tame {
             article = Article::The;
         }
-        if self.hero.is_engulfing_hero(monster) {
+        if self.hero.is_engulfed_by(monster) {
             article = Article::The;
             suppress |= SUPPRESS_INVISIBLE;
         }
@@ -118,7 +118,7 @@ impl Game {
             && article != Article::Your
             && !game_over
             && self.hero.steed != Some(monster)
-            && !self.hero.is_engulfing_hero(monster)
+            && !self.hero.is_engulfed_by(monster)
             && !suppress.contains(SUPPRESS_IT);
         let do_saddle = !suppress.contains(SUPPRESS_SADDLE);
         let use_appearance = appears_as_monster && !suppress.contains(SUPPRESS_MAPPEARANCE);
@@ -372,7 +372,7 @@ impl Game {
         if m.species == PM_HIGH_CLERIC
             && !self.hero.hallucination()
             && self.topology.is_named(self.hero.level, "astral")
-            && self.hero.distance_to_hero(m.position.x, m.position.y) > 2
+            && self.hero.distance_to(m.position.x, m.position.y) > 2
         {
             let the = if article == Article::The { "the " } else { "" };
             let title = if m.female {

@@ -411,7 +411,7 @@ impl Game {
         else {
             return;
         };
-        if self.hero.hero_shops().contains(&room) {
+        if self.hero.shop_rooms().contains(&room) {
             return;
         }
         let noise = self.rng.below(2) as usize + usize::from(self.hero.hallucination());

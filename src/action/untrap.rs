@@ -233,7 +233,7 @@ impl Game {
         if self
             .level
             .object_kind_at(&self.objects, BOULDER, at.x, at.y)
-            && !self.hero.hero_passes_walls()
+            && !self.hero.passes_walls()
             && !under_hero
         {
             self.there("is a boulder in your way.");
@@ -651,7 +651,7 @@ impl Game {
     /// whether it took time. `sure` is not to fail.
     /// C: trap.c:untrap()
     pub(crate) fn untrap(&mut self, sure: bool) -> bool {
-        let sure = sure || self.hero_extras.hero_has_magic_key(&self.objects);
+        let sure = sure || self.hero_extras.has_magic_key(&self.objects);
         let confused = self.hero.has_property(CONFUSION) || self.hero.hallucination();
         if !self.get_direction(None) {
             return false;
@@ -664,7 +664,7 @@ impl Game {
             return false;
         }
         let trap = self.level.trap_at(at).filter(|&t| self.level.traps[t].seen);
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         // Are there one or more containers here?
         let index = crate::dungeon::level::cell_index(x, y);
         let boxes = if here {
@@ -952,7 +952,7 @@ impl HeroExtras {
     /// Whether the hero carries the Master Key of Thievery in a state that
     /// disarms traps.
     /// C: artifact.c:has_magic_key(), for the hero
-    pub(super) fn hero_has_magic_key(&self, objects: &ObjectStore) -> bool {
+    pub(super) fn has_magic_key(&self, objects: &ObjectStore) -> bool {
         objects.object_chain(self.inventory).into_iter().any(|o| {
             let o = objects.get(o);
             ArtifactNumber(i16::from(o.artifact)) == ART_MASTER_KEY_OF_THIEVERY

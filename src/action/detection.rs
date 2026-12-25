@@ -297,7 +297,7 @@ impl Game {
                 let o = self.objects.get(object);
                 let (x, y) = (o.position.x, o.position.y);
                 self.map_found_object(gold, x, y);
-                under_hero |= self.hero.hero_at(x, y);
+                under_hero |= self.hero.is_at(x, y);
             }
         }
         for monster in self.monsters.detectable_monsters(&self.level) {
@@ -307,7 +307,7 @@ impl Game {
             if loose || self.monsters.get(monster).species == PM_GOLD_GOLEM {
                 self.rng.roll(10); // Usually more than 1.
                 self.map_imaginary_object(GOLD_PIECE, 0, x, y);
-                under_hero |= self.hero.hero_at(x, y);
+                under_hero |= self.hero.is_at(x, y);
                 continue;
             }
             let found = self
@@ -317,7 +317,7 @@ impl Game {
                 .find_map(|object| gold_in(self, object));
             if let Some(gold) = found {
                 self.map_found_object(gold, x, y);
-                under_hero |= self.hero.hero_at(x, y);
+                under_hero |= self.hero.is_at(x, y);
             }
         }
         let mut shown = TER_DETECT | TER_OBJ;
@@ -791,7 +791,7 @@ impl Game {
             if trapped {
                 self.objects.get_mut(object).trap_known = true;
                 self.observe_object(object);
-                if self.hero.hero_at(x, y) {
+                if self.hero.is_at(x, y) {
                     found.here = true;
                 } else {
                     found.there = true;
@@ -1273,7 +1273,7 @@ impl Game {
         // see_monsters() to update visible ones and warned-of ones.
         for x in columns {
             for y in rows.clone() {
-                if self.hero.hero_at(x, y) {
+                if self.hero.is_at(x, y) {
                     continue;
                 }
                 let glyph = self.glyph_at(x, y);
@@ -1346,7 +1346,7 @@ impl Game {
             }
             let trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
             if trapped {
-                if self.hero.distance_to_hero(x, y) < 3 {
+                if self.hero.distance_to(x, y) < 3 {
                     self.body_part_trapped("door", false);
                 } else {
                     let how = if self.display.vision.can_see_location(x, y) {
@@ -1378,7 +1378,7 @@ impl Game {
                 *count += 1;
             }
             let mut noticed = false;
-            let opened = if self.hero.hero_at(x, y) {
+            let opened = if self.hero.is_at(x, y) {
                 self.holding_trap_frees_hero()
                     || self.falling_trap_opens_under_hero(true, &mut noticed)
             } else {
@@ -1420,7 +1420,7 @@ impl Game {
             })
         };
         let carries = |monster: MonsterId| has_trapped(self.monsters.get(monster).inventory);
-        (self.hero.hero_at(x, y)
+        (self.hero.is_at(x, y)
             && (has_trapped(self.hero_extras.inventory) || self.hero.steed.is_some_and(carries)))
             || self.level.monster_at_position(x, y).is_some_and(carries)
     }
@@ -1594,7 +1594,7 @@ impl Game {
             if let Some(engulfer) = self
                 .hero
                 .stuck_to
-                .filter(|_| monsters && swallowed && self.hero.hero_at(x, y))
+                .filter(|_| monsters && swallowed && self.hero.is_at(x, y))
             {
                 glyph = self.true_monster_glyph(engulfer);
             } else if (!monsters && (glyph_is_monster(glyph) || glyph_is_warning(glyph)))

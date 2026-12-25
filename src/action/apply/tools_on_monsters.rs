@@ -85,12 +85,12 @@ impl Game {
                 continue;
             }
             let (x, y) = (m.position.x, m.position.y);
-            if self.hero.distance_to_hero(x, y) > 2 {
+            if self.hero.distance_to(x, y) > 2 {
                 self.move_monster_next_to_with(monster, RLOC_NOMSG);
             }
             let m = self.monsters.get(monster);
             let (x, y, id) = (m.position.x, m.position.y, m.id);
-            if self.hero.distance_to_hero(x, y) > 2 {
+            if self.hero.distance_to(x, y) > 2 {
                 let leash = self
                     .hero_extras
                     .leashes_in_use(&self.objects)
@@ -138,12 +138,12 @@ impl Game {
             let m = self.monsters.get(pet);
             let at = m.position;
             let before = nethack_data::support::util::distance_squared(Coord { x, y }, at);
-            if self.hero.distance_to_hero(at.x, at.y) <= before
-                || !self.hero.hero_is_farther_than(at.x, at.y, 3)
+            if self.hero.distance_to(at.x, at.y) <= before
+                || !self.hero.is_farther_than(at.x, at.y, 3)
             {
                 continue; // Still close enough.
             }
-            let too_far = self.hero.hero_is_farther_than(at.x, at.y, 5);
+            let too_far = self.hero.is_farther_than(at.x, at.y, 5);
             let t = self.monsters.monster_type_of(&self.catalog, pet);
             if self.objects.get(leash).cursed && !t.breathless() {
                 let dies = too_far || {
@@ -224,7 +224,7 @@ impl Game {
         if !is_on_map(x, y) {
             return ECMD_OK;
         }
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             if let Some(steed) = self.hero.steed.filter(|_| self.hero.dz > 0) {
                 self.use_leash_on(leash, steed, x, y);
                 return ECMD_TIME;

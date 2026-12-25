@@ -407,7 +407,7 @@ impl Game {
                 TT_LAVA => !self.level.is_lava(x, y),
                 _ => false,
             };
-            if self.hero.trap_turns != 0 && self.hero.hero_at(x, y) && held {
+            if self.hero.trap_turns != 0 && self.hero.is_at(x, y) && held {
                 self.free_hero_from_trap(false);
             }
         } else if matches!(level.terrain, Terrain::Stairs | Terrain::Ladder)
@@ -1151,7 +1151,7 @@ impl Game {
             let i = self.rng.below_on_display_rng(total as i32 + 1) as usize;
             if i == total {
                 // Like "tourist trap".
-                let female = self.hero.hero_own_form_is_female(&self.flags);
+                let female = self.hero.own_form_is_female(&self.flags);
                 let role = if self.rng.below(3) != 0 {
                     let name = &self.hero_extras.role.name;
                     name.female
@@ -1335,7 +1335,7 @@ impl Game {
                 } else if self.hero.hallucination() {
                     self.you_hear("someone bowling.");
                 } else {
-                    let where_ = if self.hero.distance_to_hero(at.x, at.y) <= 4 * 4 {
+                    let where_ = if self.hero.distance_to(at.x, at.y) <= 4 * 4 {
                         "nearby"
                     } else {
                         "in the distance"
@@ -1402,7 +1402,7 @@ impl Game {
                     rolling = None;
                     break;
                 }
-            } else if self.hero.hero_at(at.x, at.y) {
+            } else if self.hero.is_at(at.x, at.y) {
                 let damage = self.weapon_damage(boulder, Creature::Hero);
                 if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);

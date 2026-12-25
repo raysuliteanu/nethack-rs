@@ -79,7 +79,7 @@ changed what was done.
 - **Coordinates**: 104 of 517 `x, y` parameter pairs became a `Coord`; the
   plan expected 200 to 250. A signature changed only where its callers
   already hold the point as one value. The functions called from loops
-  over the map (`hero_at`, `terrain_at`, `is_pool`) keep `x, y`.
+  over the map (`is_at`, `terrain_at`, `is_pool`) keep `x, y`.
 - **`Option` for "none"**: three conversions; the plan expected about
   forty. Most sentinels are compared by order, saved wider than their
   type, or compared with ids that may be 0.

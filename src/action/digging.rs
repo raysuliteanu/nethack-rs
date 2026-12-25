@@ -135,7 +135,7 @@ impl Game {
             let t = &self.level.traps[t];
             is_pit(i32::from(t.kind)) && t.seen
         });
-        if self.hero.hero_is_in_pit() {
+        if self.hero.is_in_pit() {
             if target_in_pit {
                 return self
                     .level
@@ -388,7 +388,7 @@ impl Game {
                 self.lose_hit_points(damage, Killer::By("axing a hard object"));
             }
             self.wake_nearby_monsters(false);
-        } else if self.hero.hero_is_in_pit()
+        } else if self.hero.is_in_pit()
             && let (Some(trap), Some(with_hero)) = (trap, under_hero)
             && is_pit(i32::from(self.level.traps[trap].kind))
             && !self.level.pits_are_joined(Some(trap), Some(with_hero))
@@ -400,7 +400,7 @@ impl Game {
             }
         } else {
             let what = self.your_object_with_verb(tool, None);
-            self.you(&if self.hero.hero_is_in_pit() && under_hero.is_some() {
+            self.you(&if self.hero.is_in_pit() && under_hero.is_some() {
                 format!("swing {what}, but the rubble has no place to go.")
             } else {
                 format!("swing {what} through thin air.")
@@ -428,8 +428,7 @@ impl Game {
             };
             self.you(&format!("cannot stay under{what} long enough."));
         } else if let Some(trap) = trap.filter(|&t| {
-            self.hero.hero_teeters_at_pit(&self.level, t)
-                || self.hero.hero_escaped_shaft(&self.level, t)
+            self.hero.teeters_at_pit(&self.level, t) || self.hero.escaped_shaft(&self.level, t)
         }) {
             self.trigger_trap(trap, FORCEBUNGLE);
             // Might escape trap and still be teetering at brink.
@@ -900,7 +899,7 @@ impl Game {
     /// C: dig.c:mkcavearea()
     fn change_cave_around_hero(&mut self, collapses: bool) {
         let hero = self.hero.position;
-        let was_lit = self.hero.was_lit_around_hero(&self.level);
+        let was_lit = self.hero.was_lit_around(&self.level);
         let in_corridor = self.level.terrain_at(hero.x, hero.y) == Terrain::Corridor;
         self.print_message(if collapses {
             "Crash!  The ceiling collapses around you!"
@@ -1197,7 +1196,7 @@ impl Game {
                 let nutrition = self.catalog.object_types.types[HEAVY_IRON_BALL.index()].weight;
                 self.more_hungry(-(nutrition as i32));
             }
-            text = if self.hero.hero_at(x, y) {
+            text = if self.hero.is_at(x, y) {
                 "devour the iron bars."
             } else {
                 "eat through the bars."
@@ -1318,11 +1317,7 @@ impl Game {
     }
 
     fn report_floor_too_hard(&mut self, at: Coord) {
-        let there = if self.hero.hero_at(at.x, at.y) {
-            ""
-        } else {
-            "t"
-        };
+        let there = if self.hero.is_at(at.x, at.y) { "" } else { "t" };
         let surface = self.surface(at.x, at.y);
         self.print_message_the(&format!("{surface} {there}here is too hard to dig in."));
     }
@@ -1398,7 +1393,7 @@ impl Game {
             if let Some(trap) = trap.filter(|_| kind.is_some_and(is_pit))
                 && self.rng.below(2) != 0
             {
-                let adjacent = if self.hero.hero_at(x, y) {
+                let adjacent = if self.hero.is_at(x, y) {
                     ""
                 } else {
                     "adjacent "
@@ -1599,7 +1594,7 @@ impl Game {
             }
         }
         // Damage to the hero.
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             self.pool_effects(false);
         } else if let Some(monster) = self.level.monster_at_position(x, y) {
             self.monster_in_liquid(monster);
@@ -1622,7 +1617,7 @@ impl Game {
     fn make_dug_hole(&mut self, digger: Digger, at: Coord, kind: i32) {
         let Coord { x, y } = at;
         let by_hero = digger == Digger::Hero;
-        let at_hero = self.hero.hero_at(x, y);
+        let at_hero = self.hero.is_at(x, y);
         if at_hero && self.hero.trap_turns != 0 {
             if self.hero.trap_type == TT_BURIEDBALL {
                 self.buried_ball_to_punishment();
@@ -1911,7 +1906,7 @@ impl Game {
         cell.door_flags = 0;
         let message = self
             .hero
-            .hero_at(at.x, at.y)
+            .is_at(at.x, at.y)
             .then_some("Suddenly %s flows in from the adjacent pit!");
         self.liquid_flows(at, filling, Some(pit), message);
         for direction in 0..8 {
@@ -1985,7 +1980,7 @@ impl Game {
         ) {
             return false;
         }
-        if self.hero.hero_at(at.x, at.y) {
+        if self.hero.is_at(at.x, at.y) {
             if self.hero.trap_type != TT_BURIEDBALL {
                 self.free_hero_from_trap(true);
             }
@@ -2355,7 +2350,7 @@ impl Hero {
         into: usize,
         from: Option<usize>,
     ) -> bool {
-        self.hero_is_in_pit() && level.pits_are_joined(Some(into), from)
+        self.is_in_pit() && level.pits_are_joined(Some(into), from)
     }
 
     /// Whether the hero goes from the pit `from`, where they are, into another
@@ -2368,7 +2363,7 @@ impl Hero {
         from: Option<usize>,
     ) -> bool {
         let pit = |t: usize| is_pit(i32::from(level.traps[t].kind));
-        self.hero_is_in_pit()
+        self.is_in_pit()
             && from.is_some_and(pit)
             && pit(into)
             && direction_from_delta(self.dx, self.dy).is_some()
@@ -2376,24 +2371,24 @@ impl Hero {
 
     /// Whether the hero is at the edge of trap `trap`, a pit they know of.
     /// C: trap.c:uteetering_at_seen_pit()
-    pub(crate) fn hero_teeters_at_pit(&self, level: &Level, trap: usize) -> bool {
+    pub(crate) fn teeters_at_pit(&self, level: &Level, trap: usize) -> bool {
         let t = &level.traps[trap];
         is_pit(i32::from(t.kind))
             && t.seen
-            && self.hero_at(t.position.x, t.position.y)
-            && !self.hero_is_in_pit()
+            && self.is_at(t.position.x, t.position.y)
+            && !self.is_in_pit()
     }
 
     /// Whether the hero is at the edge of trap `trap`, a hole they know of.
     /// C: trap.c:uescaped_shaft()
-    pub(crate) fn hero_escaped_shaft(&self, level: &Level, trap: usize) -> bool {
+    pub(crate) fn escaped_shaft(&self, level: &Level, trap: usize) -> bool {
         let t = &level.traps[trap];
-        is_hole(i32::from(t.kind)) && t.seen && self.hero_at(t.position.x, t.position.y)
+        is_hole(i32::from(t.kind)) && t.seen && self.is_at(t.position.x, t.position.y)
     }
 
     /// Whether any place near the hero was lit.
     /// C: dig.c:rm_waslit()
-    fn was_lit_around_hero(&self, level: &Level) -> bool {
+    fn was_lit_around(&self, level: &Level) -> bool {
         let hero = self.position;
         if level.terrain_at(hero.x, hero.y) == Terrain::Room && level.was_lit_at(hero) {
             return true;
@@ -2415,7 +2410,7 @@ impl Level {
 
 impl Hero {
     /// Whether the hero is in a pit.
-    fn hero_is_in_pit(&self) -> bool {
+    fn is_in_pit(&self) -> bool {
         self.trap_turns != 0 && self.trap_type == TT_PIT
     }
 }

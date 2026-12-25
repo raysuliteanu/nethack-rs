@@ -391,7 +391,7 @@ impl Game {
 
     /// C macro: attrib.h:ATTRMAX()
     pub(crate) fn attribute_maximum(&self, attribute: usize) -> i32 {
-        if attribute == A_STR && self.hero.hero_polymorphed() {
+        if attribute == A_STR && self.hero.is_polymorphed() {
             return self.form_maximum_strength();
         }
         i32::from(self.hero_extras.race.attribute_max[attribute])
@@ -888,13 +888,13 @@ impl Game {
 
 impl Hero {
     /// C macro: youprop.h:Amphibious
-    pub(crate) fn hero_amphibious(&self, catalog: &Catalog) -> bool {
+    pub(crate) fn amphibious(&self, catalog: &Catalog) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || catalog.monster_types[self.current_species.index()].amphibious()
     }
 
     /// C macro: youprop.h:Breathless
-    pub(crate) fn hero_breathless(&self, catalog: &Catalog) -> bool {
+    pub(crate) fn breathless(&self, catalog: &Catalog) -> bool {
         self.has_property(MAGICAL_BREATHING)
             || catalog.monster_types[self.current_species.index()].breathless()
     }
@@ -942,7 +942,7 @@ impl Hero {
     }
 
     /// C macro: allmain.c:U_CAN_REGEN()
-    pub(crate) fn hero_can_regenerate(&self) -> bool {
+    pub(crate) fn can_regenerate(&self) -> bool {
         self.regeneration() || (self.sleepy() && self.fell_asleep_at != 0)
     }
 
@@ -957,7 +957,7 @@ impl Hero {
     }
 
     /// C macro: youprop.h:Passes_walls
-    pub(crate) fn hero_passes_walls(&self) -> bool {
+    pub(crate) fn passes_walls(&self) -> bool {
         self.has_property(PASSES_WALLS)
     }
 
@@ -1030,7 +1030,7 @@ impl Game {
             return;
         }
         // No physical exercise while polymorphed; the body's temporary.
-        if self.hero.hero_polymorphed() && i != A_WIS {
+        if self.hero.is_polymorphed() && i != A_WIS {
             return;
         }
         if i32::from(self.hero.attribute_exercise.values[i]).abs() < AVAL {
@@ -1146,7 +1146,7 @@ impl Game {
                 let base = i32::from(self.hero.attributes.values[i]);
                 let skip = (if exercised < 0 { base <= low_limit } else { base >= high_limit })
                     // No exercise but Wisdom while polymorphed.
-                    || (self.hero.hero_polymorphed() && i != A_WIS)
+                    || (self.hero.is_polymorphed() && i != A_WIS)
                     // Not always a gain.
                     || self.rng.below(AVAL)
                         > if i != A_WIS {
@@ -1222,7 +1222,7 @@ impl Game {
         }
         // Increase hit points (when polymorphed, do monster form first in
         // order to retain normal human/whatever increase for later).
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let more = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_hit_points += more;
             // Acts on the form's most hit points while polymorphed.
@@ -1343,7 +1343,7 @@ impl Game {
         if h.experience > 0 {
             h.experience = experience_for_level(hero_level) - 1;
         }
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let count = self.monster_level_hit_points(crate::monster::traits::Creature::Hero);
             self.hero.polymorph_max_hit_points -= count;
             self.hero.polymorph_hit_points -= count;
@@ -1423,7 +1423,7 @@ impl Game {
     ) {
         self.display.state.update_status = true;
         self.end_running(true);
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let hero = &mut self.hero;
             hero.polymorph_hit_points -= n;
             hero.polymorph_max_hit_points =
@@ -1551,7 +1551,7 @@ impl Hero {
     /// Sets the hero's most hit points.
     /// C: attrib.c:setuhpmax()
     pub(crate) fn set_max_hit_points(&mut self, display: &mut Display, new_max: i32) {
-        if !self.hero_polymorphed() {
+        if !self.is_polymorphed() {
             self.set_own_max_hit_points(display, new_max);
             return;
         }
@@ -1691,7 +1691,7 @@ impl Hero {
     }
 
     /// C macro: you.h:u_at()
-    pub(crate) fn hero_at(&self, x: i16, y: i16) -> bool {
+    pub(crate) fn is_at(&self, x: i16, y: i16) -> bool {
         self.position == Coord { x, y }
     }
 

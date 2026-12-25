@@ -831,7 +831,7 @@ impl Game {
             self.display.symbols.override_primary_symbols[at] = symbol;
             self.display.symbols.override_rogue_symbols[at] = symbol;
             if !self.options.state.initial {
-                let set = if self.hero.hero_on_rogue_level(&self.topology) {
+                let set = if self.hero.is_on_rogue_level(&self.topology) {
                     GraphicsSet::Rogue
                 } else {
                     GraphicsSet::Primary
@@ -907,7 +907,7 @@ impl Game {
         self.display.switch_symbols(true);
         if id == OptionId::IbmGraphics
             && !self.options.state.initial
-            && self.hero.hero_on_rogue_level(&self.topology)
+            && self.hero.is_on_rogue_level(&self.topology)
         {
             self.assign_graphics(GraphicsSet::Rogue);
         }
@@ -1580,7 +1580,7 @@ impl Game {
         if set == GraphicsSet::Primary {
             let has_name = self.display.symbols.sets[set as usize].name.is_some();
             self.display.switch_symbols(has_name);
-        } else if !self.options.state.initial && self.hero.hero_on_rogue_level(&self.topology) {
+        } else if !self.options.state.initial && self.hero.is_on_rogue_level(&self.topology) {
             self.assign_graphics(set);
         }
         self.options.state.needs_redraw = true;

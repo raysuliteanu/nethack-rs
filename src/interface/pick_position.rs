@@ -801,7 +801,7 @@ impl Game {
         let mut out = Vec::new();
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                if self.hero.hero_at(x, y)
+                if self.hero.is_at(x, y)
                     || self.location_is_interesting(x, y, location_kind, area.as_ref())
                 {
                     out.push(Coord { x, y });

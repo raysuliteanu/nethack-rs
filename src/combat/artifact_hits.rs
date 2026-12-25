@@ -95,7 +95,7 @@ impl Game {
             }
         };
         let hero_attacks = attacker == Some(Creature::Hero);
-        let inside = matches!(defender, Creature::Monster(m) if self.hero.is_engulfing_hero(m));
+        let inside = matches!(defender, Creature::Monster(m) if self.hero.is_engulfed_by(m));
         let visible = attacker.is_some_and(|a| sees(self, a))
             || sees(self, defender)
             || (hero_attacks && inside && !self.hero.blind());
@@ -209,8 +209,7 @@ impl Game {
         let number = ArtifactNumber(i16::from(self.objects.get(hit.artifact).artifact));
         let hero_attacks = hit.attacker == Some(Creature::Hero);
         let t = self.creature_type(hit.defender);
-        let engulfer =
-            matches!(hit.defender, Creature::Monster(m) if self.hero.is_engulfing_hero(m));
+        let engulfer = matches!(hit.defender, Creature::Monster(m) if self.hero.is_engulfed_by(m));
         let hit_points = match hit.defender {
             Creature::Hero => self.hero.current_hit_points(),
             Creature::Monster(m) => self.monsters.get(m).hit_points,
@@ -488,7 +487,7 @@ impl Game {
                             && self.hero.stuck_to == Some(a)
                             && self.creature_type(Creature::Hero).sticks()
                         {
-                            self.hero.set_hero_stuck_to(&mut self.display, None);
+                            self.hero.set_stuck_to(&mut self.display, None);
                             let name = self.monster_name(a);
                             self.you(&format!("release {name}!"));
                         }

@@ -142,7 +142,7 @@ impl Game {
         {
             return true;
         }
-        if self.hero.hero_in_gehennom(&self.topology) {
+        if self.hero.is_in_gehennom(&self.topology) {
             m.alignment > A_NEUTRAL
         } else {
             m.generation_flags.intersects(G_HELL)
@@ -212,7 +212,7 @@ impl Game {
         let upper = self.topology.is_named(hero_level, "rogue");
         let elemental_level =
             self.topology.in_endgame(hero_level) && !self.topology.is_named(hero_level, "astral");
-        let in_hell = self.hero.hero_in_gehennom(&self.topology);
+        let in_hell = self.hero.is_in_gehennom(&self.topology);
 
         let mut total_weight = 0;
         let mut selected = None;
@@ -279,7 +279,7 @@ impl Game {
         attack_type: i8,
     ) -> Option<Species> {
         let max_level = self.hero.level_difficulty(&self.topology) >> 1;
-        let gehennom = self.hero.hero_in_gehennom(&self.topology);
+        let gehennom = self.hero.is_in_gehennom(&self.topology);
         if class < 1 || class as usize >= MAXMCLASSES {
             return None;
         }
@@ -422,7 +422,7 @@ impl Game {
 impl Hero {
     /// Whether the hero is in Gehennom.
     /// C macro: dungeon.h:Inhell
-    pub(crate) fn hero_in_gehennom(&self, topology: &DungeonTopology) -> bool {
+    pub(crate) fn is_in_gehennom(&self, topology: &DungeonTopology) -> bool {
         topology.in_hell(self.level)
     }
 

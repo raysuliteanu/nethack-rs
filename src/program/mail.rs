@@ -119,7 +119,7 @@ impl Game {
                     continue;
                 }
                 for x in [left, right] {
-                    let distance = self.hero.distance_to_hero(x, row as i16);
+                    let distance = self.hero.distance_to(x, row as i16);
                     if distance <= farthest {
                         continue;
                     }
@@ -153,7 +153,7 @@ impl Game {
         let mut nearest = -1;
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !crate::dungeon::level::is_on_map(x, y) || self.hero.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero.is_at(x, y) {
                     continue;
                 }
                 if self.level.accessible(x, y) && self.level.monster_at_position(x, y).is_none() {
@@ -242,7 +242,7 @@ impl Game {
                 if monster.is_some() {
                     let exclamation = EXCLAMATIONS[self.rng.below(3) as usize];
                     self.verbalize(exclamation);
-                } else if self.hero.hero_at(x, y) {
+                } else if self.hero.is_at(x, y) {
                     self.verbalize("Excuse me.");
                 }
             }

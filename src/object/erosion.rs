@@ -81,7 +81,7 @@ impl Game {
             && carrier.is_none()
             && self.display.vision.can_see_location(spot.x, spot.y)
             && (!self.is_pool(spot.x, spot.y)
-                || (self.underwater() && self.hero.distance_to_hero(spot.x, spot.y) <= 2));
+                || (self.underwater() && self.hero.distance_to(spot.x, spot.y) <= 2));
         let print = flags & EF_VERBOSE != 0;
         let (action, msg, by_the) = match kind {
             ErosionType::Burn => ("smoulder", "burnt", "heat"),

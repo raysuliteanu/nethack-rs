@@ -337,7 +337,7 @@ impl Game {
         if let Some(trap) = trap {
             // If water walking/swimming/magical breathing, maybe fall into the
             // new pit; if flying or levitating, nothing will happen.
-            if self.hero.hero_at(x, y) {
+            if self.hero.is_at(x, y) {
                 self.trigger_trap(trap, crate::monster::movement::NO_TRAP_FLAGS);
             } else if let Some(monster) = monster {
                 self.trigger_monster_trap(monster, crate::monster::movement::NO_TRAP_FLAGS);
@@ -424,7 +424,7 @@ impl Game {
         } else if !lava {
             self.you_hear("a crackling sound.");
         }
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             if self.hero.underwater {
                 // Leave the no longer existent water.
                 self.hero.underwater = false;

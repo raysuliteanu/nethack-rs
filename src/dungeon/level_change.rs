@@ -145,7 +145,7 @@ impl Game {
     /// C: dungeon.c:earth_sense()
     fn earth_sense(&mut self) {
         if self.hero_extras.race.species != nethack_data::tables::ids::PM_DWARF
-            || self.hero.hero_polymorphed()
+            || self.hero.is_polymorphed()
         {
             return;
         }

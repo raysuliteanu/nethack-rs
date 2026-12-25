@@ -113,7 +113,7 @@ impl Game {
     /// C: hack.c:carrying_too_much()
     fn carrying_too_much(&mut self) -> bool {
         let load = self.near_capacity();
-        let (hit_points, max_hit_points) = if self.hero.hero_polymorphed() {
+        let (hit_points, max_hit_points) = if self.hero.is_polymorphed() {
             (
                 self.hero.polymorph_hit_points,
                 self.hero.polymorph_max_hit_points,
@@ -121,7 +121,7 @@ impl Game {
         } else {
             (self.hero.hit_points, self.hero.max_hit_points)
         };
-        let limit = if self.hero.hero_polymorphed() { 5 } else { 10 };
+        let limit = if self.hero.is_polymorphed() { 5 } else { 10 };
         if (load >= OVERLOADED
             || (load > SLT_ENCUMBER && hit_points < limit && hit_points != max_hit_points))
             && !self.topology.is_named(self.hero.level, "air")
@@ -203,7 +203,7 @@ impl Game {
     /// none to go in.
     /// C: hack.c:impaired_movement()
     fn impaired_movement(&mut self) -> bool {
-        if !self.hero.hero_maybe_impaired(&mut self.rng) {
+        if !self.hero.maybe_impaired(&mut self.rng) {
             return false;
         }
         for _ in 0..=50 {
@@ -437,12 +437,12 @@ impl Game {
         }
         if !self.monsters.monster_next_to_hero(&self.hero, holder) {
             // Perhaps it fled (or was teleported or ... ).
-            self.hero.set_hero_stuck_to(&mut self.display, None);
+            self.hero.set_stuck_to(&mut self.display, None);
             return false;
         }
         if self.catalog.monster_types[self.hero.current_species.index()].sticks() {
             // The monster is stuck to the hero, not the hero to it.
-            self.hero.set_hero_stuck_to(&mut self.display, None);
+            self.hero.set_stuck_to(&mut self.display, None);
             let name = self.monster_name_your(holder);
             self.you(&format!("release {name}."));
             return false;
@@ -466,7 +466,7 @@ impl Game {
             self.set_multi_turn(0);
             return true;
         }
-        self.hero.set_hero_stuck_to(&mut self.display, None);
+        self.hero.set_stuck_to(&mut self.display, None);
         self.you(&format!("pull free from {name}."));
         false
     }
@@ -1221,7 +1221,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
         // Grid bugs stop trying to move diagonally.
-        if self.hero.hero_moves_like_grid_bug() && dx != 0 && dy != 0 {
+        if self.hero.moves_like_grid_bug() && dx != 0 && dy != 0 {
             self.you("cannot move diagonally.");
             self.set_multi_turn(0);
             return;
@@ -1236,11 +1236,11 @@ impl Game {
         'outer: for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
                 let in_front = x == hero_x + dx && y == hero_y + dy;
-                if !crate::dungeon::level::is_on_map(x, y) || self.hero.hero_at(x, y) {
+                if !crate::dungeon::level::is_on_map(x, y) || self.hero.is_at(x, y) {
                     continue;
                 }
                 // Grid bugs ignore diagonals.
-                if self.hero.hero_moves_like_grid_bug() && x != hero_x && y != hero_y {
+                if self.hero.moves_like_grid_bug() && x != hero_x && y != hero_y {
                     continue;
                 }
                 let monster = self.level.monster_at_position(x, y);
@@ -1451,7 +1451,7 @@ impl Game {
             .attacks
             .iter()
             .find(|a| a.kind == nethack_data::tables::ids::AT_EXPL)
-            .filter(|_| self.hero.hero_polymorphed());
+            .filter(|_| self.hero.is_polymorphed());
         let mut boulder = None;
         let solid;
         let target;
@@ -1551,25 +1551,21 @@ impl Game {
 impl Hero {
     /// Whether the hero cannot move diagonally.
     /// C macro: hack.h:NODIAG()
-    fn hero_moves_like_grid_bug(&self) -> bool {
+    fn moves_like_grid_bug(&self) -> bool {
         self.current_species == nethack_data::tables::ids::PM_GRID_BUG
     }
 
     /// Whether the hero, stunned or confused, moves just anywhere.
     /// C: hack.c:u_maybe_impaired()
-    fn hero_maybe_impaired(&self, rng: &mut GameRng) -> bool {
+    fn maybe_impaired(&self, rng: &mut GameRng) -> bool {
         self.stunned() || (self.confusion() && rng.below(5) == 0)
     }
 
     /// Picks a random direction, for an impaired hero.
     /// C: cmd.c:confdir()
     pub(crate) fn confused_direction(&mut self, rng: &mut GameRng, force_impairment: bool) {
-        if force_impairment || self.hero_maybe_impaired(rng) {
-            let directions = if self.hero_moves_like_grid_bug() {
-                4
-            } else {
-                8
-            };
+        if force_impairment || self.maybe_impaired(rng) {
+            let directions = if self.moves_like_grid_bug() { 4 } else { 8 };
             let k = DIRS_ORD[rng.below(directions) as usize];
             self.dx = i32::from(crate::command::XDIR[k]);
             self.dy = i32::from(crate::command::YDIR[k]);

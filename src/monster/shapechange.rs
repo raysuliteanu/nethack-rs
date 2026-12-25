@@ -114,14 +114,14 @@ impl Game {
     /// C: wizard.c:pick_nasty()
     pub(super) fn pick_nasty(&mut self, difficulty_cap: i32) -> Species {
         let mut result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
-        if self.hero.hero_on_rogue_level(&self.topology)
+        if self.hero.is_on_rogue_level(&self.topology)
             && !monster_symbol_upper(&self.catalog.monster_types[result.index()])
         {
             result = NASTIES[self.rng.below(NASTIES.len() as i32) as usize];
         }
         let m = &self.catalog.monster_types[result.index()];
         let wrong_place = m.generation_flags
-            & if self.hero.hero_in_gehennom(&self.topology) {
+            & if self.hero.is_in_gehennom(&self.topology) {
                 G_NOHELL
             } else {
                 G_HELL
@@ -154,7 +154,7 @@ impl Game {
             .filter(|&i| self.catalog.monster_types[i.index()].is_animal())
             .collect();
         let mut result = animals[self.rng.below(animals.len() as i32) as usize];
-        if self.hero.hero_on_rogue_level(&self.topology)
+        if self.hero.is_on_rogue_level(&self.topology)
             && !monster_symbol_upper(&self.catalog.monster_types[result.index()])
         {
             result = animals[self.rng.below(animals.len() as i32) as usize];
@@ -170,7 +170,7 @@ impl Game {
         let shifter_species = m.shapeshifter_species;
         let in_own_form = m.species == shifter_species;
         let (monster_x, monster_y) = (m.position.x, m.position.y);
-        let uppercase_only = self.hero.hero_on_rogue_level(&self.topology);
+        let uppercase_only = self.hero.is_on_rogue_level(&self.topology);
         let mut wolf_chance = 10;
         let mut species = shifter_species;
         let mut stage = shifter_species;
@@ -311,7 +311,7 @@ impl Game {
                 let retry = tries > 0
                     && !self.valid_special_monster(monster, species)
                     && (tries > 40
-                        && self.hero.hero_on_rogue_level(&self.topology)
+                        && self.hero.is_on_rogue_level(&self.topology)
                         && !monster_symbol_upper(&self.catalog.monster_types[species.index()]));
                 if !retry {
                     break;
@@ -601,7 +601,7 @@ impl Game {
         if self.context.action.monster_moving
             && !self
                 .hero
-                .hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+                .is_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             self.set_believed_hero_position(monster);
         }
@@ -620,7 +620,7 @@ impl Game {
         }
         // select_new_form() loops when resorting to random but it doesn't
         // always pick that so we still retry here too.
-        let rogue = self.hero.hero_on_rogue_level(&self.topology);
+        let rogue = self.hero.is_on_rogue_level(&self.topology);
         for tries_left in (1..=20).rev() {
             let candidate = self.select_new_form(monster);
             let form = self
@@ -842,7 +842,7 @@ impl Game {
         let mut change = false;
         let hidden = |g: &Self| {
             !g.can_see_monster(monster)
-                || g.hero.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
+                || g.hero.distance_to(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
         };
         if !vampire {
             // Regular shapeshifter.

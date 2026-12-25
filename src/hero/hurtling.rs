@@ -392,14 +392,14 @@ impl Game {
                     self.update_location(x, y);
                 }
             }
-        } else if self.hero.hero_at(x, y) {
+        } else if self.hero.is_at(x, y) {
             // A monster has caused it to hurtle against hero.
             let name = self.monster_name_or_someone_upper(monster);
             self.print_message(&format!("{name} bumps into you."));
             self.stop_occupation();
             let w = self.hero_extras.worn;
             // The monster may turn to stone by touching the hero's form.
-            if self.hero.hero_polymorphed()
+            if self.hero.is_polymorphed()
                 && self.creature_type(Creature::Hero).touch_petrifies()
                 && bare(self, monster)
             {

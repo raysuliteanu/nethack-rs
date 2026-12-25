@@ -268,7 +268,7 @@ impl Game {
             .or_else(|| {
                 chests.iter().copied().min_by_key(|&o| {
                     let o = self.objects.get(o);
-                    self.hero.distance_to_hero(o.position.x, o.position.y)
+                    self.hero.distance_to(o.position.x, o.position.y)
                 })
             });
         if let Some(coffers) = coffers {
@@ -312,7 +312,7 @@ impl Game {
         ) else {
             return ECMD_OK;
         };
-        let underfoot = self.hero.hero_at(at.x, at.y);
+        let underfoot = self.hero.is_at(at.x, at.y);
         let has_container = !self
             .level
             .containers_at(&self.objects, at.x, at.y)

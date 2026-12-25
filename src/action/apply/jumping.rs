@@ -83,7 +83,7 @@ impl Game {
             let m = self.monsters.get(holder);
             let lets_go = m.tameness != 0 && !self.hero.conflict() && !m.confused;
             if lets_go {
-                self.hero.set_hero_stuck_to(&mut self.display, None);
+                self.hero.set_stuck_to(&mut self.display, None);
                 let name = self.monster_name(holder);
                 self.you(&format!("pull free from {name}."));
                 return ECMD_TIME;
@@ -130,11 +130,7 @@ impl Game {
             self.print_message(msg);
             return ECMD_FAIL;
         }
-        if let Some(steed) = self
-            .hero
-            .steed
-            .filter(|_| self.hero.hero_at(spot.x, spot.y))
-        {
+        if let Some(steed) = self.hero.steed.filter(|_| self.hero.is_at(spot.x, spot.y)) {
             let name = self.monster_name_your_upper(steed);
             self.print_message(&format!("{name} isn't capable of jumping in place."));
             return ECMD_FAIL;
@@ -149,7 +145,7 @@ impl Game {
             }
             self.free_hero_from_trap(true);
         }
-        if self.hero.hero_at(spot.x, spot.y) {
+        if self.hero.is_at(spot.x, spot.y) {
             // Escaping from a trap takes precedence over jumping in place.
             if was_trapped {
                 let hunger = self.rng.roll(10);
@@ -279,7 +275,7 @@ impl Game {
         const VERT: i32 = 2;
         const DIAG: i32 = 3;
         let jumping = self.hero.properties[JUMPING];
-        let distance = self.hero.distance_to_hero(x, y);
+        let distance = self.hero.distance_to(x, y);
         if magic == 0
             && jumping.intrinsic & !INTRINSIC == 0
             && jumping.extrinsic.is_empty()

@@ -145,7 +145,7 @@ impl Game {
         self.window.start_menu(window, MENU_BEHAVE_STANDARD);
         let mut choices = Choices::new();
         let mut automatic = None;
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             self.add_actions_here(&mut choices);
         } else if adjacent {
             automatic = self.add_actions_next_to_hero(x, y, &mut choices);
@@ -168,8 +168,8 @@ impl Game {
             .any(|&button| button.is_some() && button == clicklook);
         if matches!(click, CLICK_1 | CLICK_2)
             && !button_looks
-            && (!self.hero.hero_at(x, y)
-                || self.hero.hero_polymorphed()
+            && (!self.hero.is_at(x, y)
+                || self.hero.is_polymorphed()
                 || self.glyph_at(x, y) != self.hero_glyph())
         {
             choices.push((SpotAction::LookAt, "Look at map symbol".to_owned()));
@@ -572,7 +572,7 @@ impl Game {
                 let corridor = mention_corridors
                     && glyph_is_map_symbol(glyph)
                     && matches!(glyph_map_symbol(glyph), DARK_CORRIDOR | LIT_CORRIDOR);
-                if !self.hero.hero_at(x, y)
+                if !self.hero.is_at(x, y)
                     && (self.location_is_interesting(x, y, GLOC_INTERESTING, None) || corridor)
                 {
                     let (_, _, first_match, _) =
@@ -611,7 +611,7 @@ impl Game {
                         | Terrain::DrawbridgeUp
                 ))
         });
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         if !here {
             self.interface.set_message_location(x, y);
         }

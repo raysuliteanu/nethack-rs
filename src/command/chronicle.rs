@@ -245,7 +245,7 @@ impl Game {
     /// `before` and `after` are indexes in `GENDERS`.
     /// C: polyself.c:livelog_newform()
     pub(crate) fn log_new_form(&mut self, polymorphed: bool, before: i32, after: i32) {
-        if self.hero.hero_polymorphed() || before == after {
+        if self.hero.is_polymorphed() || before == after {
             return;
         }
         let (was_female, female) = (before != 0, after != 0);

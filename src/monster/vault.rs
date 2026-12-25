@@ -166,7 +166,7 @@ impl Game {
                 let o = self.objects.get(ball);
                 !self.objects.carried(ball) && o.position == (Coord { x, y })
             });
-            if (self.hero.hero_at(x, y) && !dead)
+            if (self.hero.is_at(x, y) && !dead)
                 || (!force_show && self.display.vision.could_see(x, y))
                 || ball_here
             {
@@ -207,7 +207,7 @@ impl Game {
         // Only if the hero is still alive: this might get here when the game
         // is over.
         let hero = self.hero.position;
-        let hit_points = if self.hero.hero_polymorphed() {
+        let hit_points = if self.hero.is_polymorphed() {
             self.hero.polymorph_hit_points
         } else {
             self.hero.hit_points
@@ -336,7 +336,7 @@ impl Game {
         // Arriving with gold anywhere but next to the guard sets it loose.
         if (self.hero_extras.money_count(&self.objects) != 0
             || self.hero_extras.hidden_gold(&self.objects, true) != 0)
-            && self.hero.hero_is_farther_than(x, y, 1)
+            && self.hero.is_farther_than(x, y, 1)
         {
             if self.monsters.get(guard).peaceful {
                 if self.can_spot_monster(guard) {
@@ -823,7 +823,7 @@ impl Game {
         let m = self.monsters.get(guard);
         let from = m.position;
         let species = m.species;
-        let under_hero = self.hero.hero_at(at.x, at.y);
+        let under_hero = self.hero.is_at(at.x, at.y);
         let seen = self.display.vision.can_see_location(at.x, at.y);
         if under_hero {
             // Grab the gold from between the hero's feet. If the guard is two
@@ -831,7 +831,7 @@ impl Game {
             let Some(gold) = self.level.gold_at(&self.objects, at.x, at.y) else {
                 return; // Should not happen.
             };
-            let distance = self.hero.distance_to_hero(from.x, from.y);
+            let distance = self.hero.distance_to(from.x, from.y);
             if distance > 2 && seen {
                 let (mut best, mut best_distance) = (from, distance);
                 for _ in 0..10 {
@@ -840,7 +840,7 @@ impl Game {
                     let Some(spot) = self.nearby_position(at, species) else {
                         continue;
                     };
-                    let distance = self.hero.distance_to_hero(spot.x, spot.y);
+                    let distance = self.hero.distance_to(spot.x, spot.y);
                     let walk = |c: Coord| nethack_data::support::util::distance_squared(c, from);
                     if distance < best_distance
                         || (distance == best_distance && walk(spot) < walk(best))
@@ -938,7 +938,7 @@ impl Game {
             crate::monster::names::NameSuppression::empty(),
             false,
         );
-        self.you(&if self.hero.hero_is_farther_than(x, y, 2) {
+        self.you(&if self.hero.is_farther_than(x, y, 2) {
             format!("see {name} approaching.")
         } else {
             format!("are confronted by {name}.")
@@ -1033,7 +1033,7 @@ impl Game {
             return SpecialMove::Stayed;
         }
         let done = self.monsters.guard_info(guard).done;
-        if self.hero.hero_is_farther_than(x, y, 1) || done {
+        if self.hero.is_farther_than(x, y, 1) || done {
             if !done && self.rng.below(10) == 0 {
                 let held = self.hero.stuck_to.is_some()
                     && !self
@@ -1061,7 +1061,7 @@ impl Game {
     ) -> Option<SpecialMove> {
         let m = self.monsters.get(guard);
         let (x, y) = (m.position.x, m.position.y);
-        if hero_in_vault && (carries_gold || self.hero.hero_is_farther_than(x, y, 1)) {
+        if hero_in_vault && (carries_gold || self.hero.is_farther_than(x, y, 1)) {
             let warnings = self.monsters.guard_info(guard).warnings;
             if warnings == 3 && !self.hero.deaf() {
                 let what = match (carries_gold, money) {
@@ -1546,7 +1546,7 @@ impl Level {
 impl Hero {
     /// Whether the hero is more than `n` squares away from (`x`, `y`).
     /// C: apply.c:um_dist()
-    pub(crate) fn hero_is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
+    pub(crate) fn is_farther_than(&self, x: i16, y: i16, n: i16) -> bool {
         let hero = self.position;
         (hero.x - x).abs() > n || (hero.y - y).abs() > n
     }

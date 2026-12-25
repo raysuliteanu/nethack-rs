@@ -145,7 +145,7 @@ impl Game {
                 2
             };
             let near_distance = (r * r) * 2 - r;
-            if self.hero.distance_to_hero(x, y) <= near_distance {
+            if self.hero.distance_to(x, y) <= near_distance {
                 self.observe_object(object);
                 glyph = self.object_to_glyph(object);
             }
@@ -166,7 +166,7 @@ impl Game {
     /// Remembers an unseen monster at (`x`, `y`) (not the hero's spot).
     /// C: display.c:map_invisible()
     pub(crate) fn map_invisible(&mut self, x: i16, y: i16) {
-        if !self.hero.hero_at(x, y) {
+        if !self.hero.is_at(x, y) {
             self.level.remember_glyph(x, y, GLYPH_INVISIBLE);
             self.show_glyph(x, y, GLYPH_INVISIBLE);
         }
@@ -437,7 +437,7 @@ impl Game {
                 && self.monsters.monster_visible(&self.hero, m)
                 && monster_info.appearance_kind() != APPEARANCE_FURNITURE
                 && monster_info.appearance_kind() != APPEARANCE_OBJECT
-                && self.hero.distance_to_hero(monster_x, monster_y) <= r * (r + 1)
+                && self.hero.distance_to(monster_x, monster_y) <= r * (r + 1)
             {
                 return true;
             }
@@ -602,7 +602,7 @@ impl Game {
                 self.show_glyph(x, y, g);
             }
         }
-        if !self.hero.hero_at(x, y)
+        if !self.hero.is_at(x, y)
             && let Some(m) = self.level.monster_at_position(x, y)
             && self.senses_monster(m)
         {
@@ -632,7 +632,7 @@ impl Game {
             return;
         }
         if self.hero.swallowed {
-            if self.hero.hero_at(x, y) {
+            if self.hero.is_at(x, y) {
                 self.display_self();
             }
             return;
@@ -640,7 +640,7 @@ impl Game {
         if self.underwater()
             && !self.topology.is_named(self.hero.level, "water")
             && (!(self.is_pool(x, y) || self.level.is_lava(x, y) || self.level.is_ice(x, y))
-                || self.hero.distance_to_hero(x, y) > 2)
+                || self.hero.distance_to(x, y) > 2)
         {
             return;
         }
@@ -667,7 +667,7 @@ impl Game {
                     return;
                 }
             }
-            if self.hero.hero_at(x, y) {
+            if self.hero.is_at(x, y) {
                 let see_self = self.hero.can_spot_self();
                 self.map_location(x, y, !see_self);
                 if see_self {
@@ -708,7 +708,7 @@ impl Game {
                     self.map_location(x, y, true);
                 }
             }
-        } else if self.hero.hero_at(x, y) {
+        } else if self.hero.is_at(x, y) {
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             self.feel_location(hero_x, hero_y);
             if self.hero.can_spot_self() {

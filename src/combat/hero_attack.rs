@@ -183,7 +183,7 @@ impl Game {
             return true;
         }
         let you = self.creature_type(Creature::Hero);
-        if self.hero.hero_polymorphed() && you.has_no_attacks() {
+        if self.hero.is_polymorphed() && you.has_no_attacks() {
             // Certain "pacifist" monsters don't attack.
             self.you("have no way to attack monsters physically.");
             self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
@@ -220,7 +220,7 @@ impl Game {
                 self.you("miss wildly and stumble forwards.");
                 return false;
             }
-            if self.hero.hero_polymorphed() {
+            if self.hero.is_polymorphed() {
                 self.hero_attacks_in_form(monster);
             } else {
                 self.hero_strikes(monster, &you.attacks[0]);
@@ -244,7 +244,7 @@ impl Game {
             && !crate::display::glyph_is_invisible(
                 self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph,
             )
-            && !self.hero.is_engulfing_hero(monster)
+            && !self.hero.is_engulfed_by(monster)
         {
             self.map_invisible(x, y);
         }
@@ -294,7 +294,7 @@ impl Game {
     ) -> bool {
         // If you're close enough to attack, alert any waiting monster.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
-        if self.hero.is_engulfing_hero(monster) {
+        if self.hero.is_engulfed_by(monster) {
             return false;
         }
         if self.context.action.force_fight {
@@ -333,8 +333,7 @@ impl Game {
                     && sticky
                     && self.monsters.monster_next_to_hero(&self.hero, monster)
                 {
-                    self.hero
-                        .set_hero_stuck_to(&mut self.display, Some(monster));
+                    self.hero.set_stuck_to(&mut self.display, Some(monster));
                 }
             }
             self.wake_up(monster, true); // Always necessary; also un-mimics mimics.
@@ -445,8 +444,7 @@ impl Game {
             // Must be adjacent; attack via polearm could be from farther away.
             && self.monsters.monster_next_to_hero(&self.hero, monster)
         {
-            self.hero
-                .set_hero_stuck_to(&mut self.display, Some(monster));
+            self.hero.set_stuck_to(&mut self.display, Some(monster));
         }
         self.wake_up(monster, false); // Clears mimicking.
         // If hero is blind, wakeup() won't display the monster even though
@@ -575,7 +573,7 @@ impl Game {
     /// C: weapon.c:abon()
     /// C macro: attrib.h:STR18()
     pub(crate) fn attribute_to_hit_bonus(&self) -> i32 {
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             return self.adjusted_level(&self.creature_type(Creature::Hero)) - 3;
         }
         const fn strength18(x: i32) -> i32 {
@@ -748,7 +746,7 @@ impl Game {
             + self.monster_armor_class(monster)
             + i32::from(self.hero.to_hit_bonus)
             + sign_of(luck) * ((luck.abs() + 2) / 3)
-            + if self.hero.hero_polymorphed() {
+            + if self.hero.is_polymorphed() {
                 i32::from(self.creature_type(Creature::Hero).level)
             } else {
                 self.hero.experience_level
@@ -765,7 +763,7 @@ impl Game {
         }
         // Role/race adjustments.
         let mut penalty = 0;
-        if self.hero_extras.role.species == PM_MONK && !self.hero.hero_polymorphed() {
+        if self.hero_extras.role.species == PM_MONK && !self.hero.is_polymorphed() {
             if self.hero_extras.worn.body_armor.is_some() {
                 penalty = self.hero_extras.role.spell_armor;
                 bonus -= penalty;
@@ -987,7 +985,7 @@ impl Game {
             let m = self.monsters.get(monster);
             if self.rng.below(25) == 0
                 && m.hit_points < m.max_hit_points / 2
-                && !self.hero.is_engulfing_hero(monster)
+                && !self.hero.is_engulfed_by(monster)
             {
                 // Maybe should regurgitate if swallowed?
                 let turns = if self.rng.below(3) == 0 {
@@ -1000,7 +998,7 @@ impl Game {
                     && !self.hero.swallowed
                     && !self.creature_type(Creature::Hero).sticks()
                 {
-                    self.hero.set_hero_stuck_to(&mut self.display, None);
+                    self.hero.set_stuck_to(&mut self.display, None);
                 }
             }
             // Vorpal Blade hit converted to miss; could be headless monster or
@@ -1158,14 +1156,14 @@ impl Game {
             && blow.damage > 1
             && melee
             && object.is_none()
-            && !self.hero.hero_polymorphed()
+            && !self.hero.is_polymorphed()
         {
             // VERY small chance of stunning opponent if unarmed.
             already_killed = self.maybe_stagger(monster, &mut blow);
         } else if !unarmed
             && blow.damage > 1
             && melee
-            && !self.hero.hero_polymorphed()
+            && !self.hero.is_polymorphed()
             && !self.hero.two_weapon
             && self.hero_extras.worn.weapon.is_some()
         {
@@ -1539,7 +1537,7 @@ impl Game {
             // Multi-shot throwing is too powerful here.
             && hand_to_hand
             && self.can_backstab(monster)
-            && !self.hero.hero_polymorphed()
+            && !self.hero.is_polymorphed()
         {
             let name = self.monster_name(monster);
             self.you(&format!("strike {name} from behind!"));

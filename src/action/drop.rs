@@ -668,7 +668,7 @@ impl Game {
             .map(|t| i32::from(self.level.traps[t].kind));
         let pit_or_hole = trap
             .is_some_and(|t| crate::dungeon::trap::is_pit(t) || crate::dungeon::trap::is_hole(t));
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         let o = self.objects.get(object);
         let (kind, class, globby, blessed) = (o.kind, o.class, o.globby, o.blessed);
         let was_hero_s = o.inventory_letter != 0;
@@ -700,8 +700,7 @@ impl Game {
                 == crate::object::erosion::ErosionOutcome::Destroyed;
         } else if here
             && let Some(trap) = self.level.trap_at(Coord { x, y }).filter(|&t| {
-                self.hero.hero_teeters_at_pit(&self.level, t)
-                    || self.hero.hero_escaped_shaft(&self.level, t)
+                self.hero.teeters_at_pit(&self.level, t) || self.hero.escaped_shaft(&self.level, t)
             })
         {
             let t = &self.level.traps[trap];
@@ -754,7 +753,7 @@ impl Game {
             .expect("a pit or hole is there");
         let t = &self.level.traps[trap];
         let (kind, seen) = (i32::from(t.kind), t.seen);
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         let monster = self.level.monster_at_position(x, y);
         let trapped = monster.filter(|&m| self.monsters.get(m).trapped);
         let hero_trapped = self.hero.trap_turns != 0 && here;

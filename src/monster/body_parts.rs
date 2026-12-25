@@ -412,7 +412,7 @@ fn body_part_of(t: &nethack_data::tables::MonsterType, part: usize) -> &'static 
 impl Hero {
     /// The hero is right-handed.
     /// C macro: you.h:URIGHTY
-    pub(crate) fn hero_right_handed(&self) -> bool {
+    pub(crate) fn is_right_handed(&self) -> bool {
         self.handedness == crate::hero::new_hero::RIGHT_HANDED
     }
 }

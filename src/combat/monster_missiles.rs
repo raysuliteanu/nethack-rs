@@ -260,7 +260,7 @@ impl Game {
                     if hit {
                         let creature = match monster {
                             Some(monster) => Some(Creature::Monster(monster)),
-                            None => self.hero.hero_at(x, y).then_some(Creature::Hero),
+                            None => self.hero.is_at(x, y).then_some(Creature::Hero),
                         };
                         if let Some(creature) = creature {
                             self.defender_affects_object(creature, object, None);
@@ -740,7 +740,7 @@ impl Game {
         let known = self.flags.verbose
             && (self.display.vision.can_see_location(at.x, at.y)
                 || self.can_spot_monster(monster)
-                || (verb == "hit" && self.hero.is_engulfing_hero(monster)));
+                || (verb == "hit" && self.hero.is_engulfed_by(monster)));
         let misses = verb == "miss";
         let verb = verb_tense(Some(what), verb);
         let the = self.catalog.the_upper(&mut self.program, what);
@@ -1004,7 +1004,7 @@ impl Game {
                 if self.missile_reaches_monster(target, missile, range, true) {
                     break;
                 }
-            } else if self.hero.hero_at(at.x, at.y) {
+            } else if self.hero.is_at(at.x, at.y) {
                 if self.context.multi_turn != 0 {
                     self.set_multi_turn(0);
                 }
@@ -1083,7 +1083,7 @@ impl Game {
             let verb = self.objects.object_tense(&self.catalog, missile, verb);
             self.print_message(&format!("{the} {verb} onto the sink."));
         } else if self.context.fight_state.volley.count > 1
-            && (!self.context.fight_state.missile_reported || !self.hero.hero_at(at.x, at.y))
+            && (!self.context.fight_state.missile_reported || !self.hero.is_at(at.x, at.y))
             && (seen
                 || self
                     .context
@@ -1617,7 +1617,7 @@ impl Game {
         {
             return None;
         }
-        let clear = if self.hero.hero_at(target_x, target_y) {
+        let clear = if self.hero.is_at(target_x, target_y) {
             self.display.vision.could_see(from_x, from_y)
         } else {
             self.display.vision.clear_path(

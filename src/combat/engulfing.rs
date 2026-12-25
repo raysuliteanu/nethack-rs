@@ -174,7 +174,7 @@ impl Game {
             AD_PHYS => {
                 physical = true;
                 if self.monsters.get(monster).species == PM_FOG_CLOUD {
-                    let breathless = self.hero.hero_breathless(&self.catalog);
+                    let breathless = self.hero.breathless(&self.catalog);
                     let t = self.creature_type(Creature::Hero);
                     let what = if t.flaming() {
                         "are smoldering out!"
@@ -186,7 +186,7 @@ impl Game {
                         "can barely breathe!"
                     };
                     self.you(&format!("are laden with moisture and {what}"));
-                    if (self.hero.hero_amphibious(&self.catalog) || breathless) && !t.flaming() {
+                    if (self.hero.amphibious(&self.catalog) || breathless) && !t.flaming() {
                         damage = 0;
                     }
                 } else {
@@ -335,8 +335,7 @@ impl Game {
         self.monsters.get_mut(monster).trapped = false; // No longer on old trap.
         self.monsters
             .place_monster(&mut self.level, monster, hero.x, hero.y);
-        self.hero
-            .set_hero_stuck_to(&mut self.display, Some(monster));
+        self.hero.set_stuck_to(&mut self.display, Some(monster));
         self.update_location(hero.x, hero.y);
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         if let Some(steed) = self.hero.steed {
@@ -392,7 +391,7 @@ impl Game {
             if self.hero_extras.worn.ball.is_some() {
                 self.place_ball_and_chain();
             }
-            self.hero.set_hero_stuck_to(&mut self.display, None);
+            self.hero.set_stuck_to(&mut self.display, None);
             return true;
         }
         let messages = self.interface.windows.message;
@@ -736,7 +735,7 @@ impl Game {
             AD_BLND => {
                 if self.can_see_monster(monster)
                     && !self.resists_blinding(Creature::Hero)
-                    && self.hero.distance_to_hero(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM
+                    && self.hero.distance_to(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM
                 {
                     if fails {
                         let look = self.rng.range(2, 2) as usize;

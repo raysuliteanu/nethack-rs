@@ -1409,7 +1409,7 @@ impl Game {
         }
         if hero_sees_monster
             && xray_distance > 0
-            && self.hero.distance_to_hero(m.position.x, m.position.y) <= xray_distance
+            && self.hero.distance_to(m.position.x, m.position.y) <= xray_distance
         {
             how_seen |= MONSEEN_XRAYVIS;
         }

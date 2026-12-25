@@ -761,7 +761,7 @@ impl Game {
         for (xx, yy) in spots {
             // Skip if it's hero's location or a diagonal spot and monster
             // can't move diagonally or some other monster is there.
-            if self.hero.hero_at(xx, yy)
+            if self.hero.is_at(xx, yy)
                 || (xx != x && yy != y && !diagonals)
                 || ((xx, yy) != (x, y) && self.level.monster_at_position(xx, yy).is_some())
             {
@@ -1610,7 +1610,7 @@ impl Game {
     /// C: mthrowu.c:m_lined_up()
     pub(crate) fn line_to_hero(&mut self, monster: MonsterId) -> Option<(i16, i16)> {
         // Hero concealment usually trumps monst awareness of being lined up.
-        if self.hero.hero_polymorphed()
+        if self.hero.is_polymorphed()
             && self.rng.below(25) != 0
             && (self.hero.undetected
                 || !matches!(
@@ -1738,7 +1738,7 @@ impl Game {
                 && self.rng.below(5) == 0
                 && m.weapon == Some(id)
                 // Hero's location must be known and adjacent.
-                && self.hero.hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
+                && self.hero.is_at(m.believed_hero_position.x, m.believed_hero_position.y)
                 && self.monsters.monster_next_to_hero(&self.hero, monster)
                 // Don't bother if it can't work (this doesn't prevent cursed
                 // weapons from being targeted).
@@ -1808,7 +1808,7 @@ impl Game {
             for yy in y - 1..=y + 1 {
                 let spot = Coord { x: xx, y: yy };
                 if is_on_map(xx, yy)
-                    && !self.hero.hero_at(xx, yy)
+                    && !self.hero.is_at(xx, yy)
                     && (diagonals || xx == x || yy == y)
                     && ((xx, yy) == (x, y) || self.level.monster_at_position(xx, yy).is_none())
                     && let Some(trap) = self.level.trap_at(spot)
@@ -2686,7 +2686,7 @@ impl Game {
                 .monsters
                 .monster_type_of(&self.catalog, monster)
                 .has_attack_type(AT_ENGL);
-        if snuffs && self.hero.is_engulfing_hero(monster) && !self.hero.blind() {
+        if snuffs && self.hero.is_engulfed_by(monster) && !self.hero.blind() {
             let name = self.the_object_with_verb(object, Some("go"));
             self.print_message(&format!("{name} out."));
         }

@@ -63,7 +63,7 @@ impl Game {
     /// C: dbridge.c:m_to_e()
     /// C: dbridge.c:e_at()
     fn occupant_at(&self, at: Coord) -> Option<Occupant> {
-        if self.hero.hero_at(at.x, at.y) {
+        if self.hero.is_at(at.x, at.y) {
             return Some(Occupant {
                 who: Creature::Hero,
                 species: self.creature_type(Creature::Hero),
@@ -126,8 +126,8 @@ impl Game {
         if self.is_pool(x, y) {
             let hero_lives = hero
                 && (self.hero.water_walking(&self.topology)
-                    || self.hero.hero_amphibious(&self.catalog)
-                    || self.hero.hero_breathless(&self.catalog)
+                    || self.hero.amphibious(&self.catalog)
+                    || self.hero.breathless(&self.catalog)
                     || self.swimming()
                     || self.flying()
                     || self.hero.levitation());
@@ -546,7 +546,7 @@ impl Game {
         {
             let hero = self.hero.position;
             let coming = ((hero.x == x || hero.y == y) && !self.underwater())
-                || self.hero.distance_to_hero(x2, y2) < self.hero.distance_to_hero(x, y);
+                || self.hero.distance_to(x2, y2) < self.hero.distance_to(x, y);
             let how = if coming { "coming" } else { "going" };
             self.you_see(&format!("a drawbridge {how} up!"));
         } else {
@@ -586,7 +586,7 @@ impl Game {
         if self.display.vision.can_see_location(x, y)
             || self.display.vision.can_see_location(x2, y2)
         {
-            let going = self.hero.distance_to_hero(x2, y2) < self.hero.distance_to_hero(x, y);
+            let going = self.hero.distance_to(x2, y2) < self.hero.distance_to(x, y);
             let how = if going { "going" } else { "coming" };
             self.you_see(&format!("a drawbridge {how} down!"));
         } else {
@@ -628,7 +628,7 @@ impl Game {
                 (span, "drawbridge collapses")
             };
             if self.display.vision.can_see_location(near.x, near.y)
-                || self.hero.hero_at(near.x, near.y)
+                || self.hero.is_at(near.x, near.y)
             {
                 let liquid = if lava {
                     self.hero
@@ -653,7 +653,7 @@ impl Game {
             }
         } else {
             // No moat beneath.
-            if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
+            if self.display.vision.can_see_location(x, y) || self.hero.is_at(x, y) {
                 self.print_message_the("drawbridge disintegrates!");
             } else {
                 self.you_hear("a loud *CRASH*!");
@@ -781,7 +781,7 @@ impl Game {
 impl Hero {
     fn occupant_passes_walls(&self, occupant: &Occupant) -> bool {
         if occupant.who.is_hero() {
-            self.hero_passes_walls()
+            self.passes_walls()
         } else {
             occupant.species.passes_walls()
         }

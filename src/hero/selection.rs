@@ -325,7 +325,7 @@ impl Game {
             let choices = if aspect == ASPECT_ROLE {
                 Vec::new()
             } else {
-                self.hero_extras.hero_aspect_choices(&self.flags, aspect)
+                self.hero_extras.aspect_choices(&self.flags, aspect)
             };
             if aspect != ASPECT_ROLE && choices.len() <= 1 {
                 choices.first().copied().unwrap_or(0)
@@ -381,7 +381,7 @@ impl Game {
         asks = is_open(self);
         let mut answer = b'n';
         if is_open(self) {
-            let prompt = self.hero_extras.hero_prompt(&self.flags);
+            let prompt = self.hero_extras.selection_prompt(&self.flags);
             answer = loop {
                 let key = self.ask_yes_no(&prompt, "", 0, false).to_ascii_lowercase();
                 match key {
@@ -685,7 +685,7 @@ impl HeroExtras {
 
     /// The choices that there are for `aspect`: those that go with the rest, or
     /// if there are none, those that go with what is chosen before it.
-    fn hero_aspect_choices(&self, flags: &Flags, aspect: usize) -> Vec<i32> {
+    fn aspect_choices(&self, flags: &Flags, aspect: usize) -> Vec<i32> {
         let [role, race, gender, alignment] = flags.hero_choices();
         let filter = &self.role_filter;
         let all = || 0..count_of(aspect);
@@ -715,7 +715,7 @@ impl HeroExtras {
     /// C: role.c:promptsep()
     /// C: role.c:race_alignmentcount()
     /// C: role.c:role_gendercount()
-    fn hero_prompt(&self, flags: &Flags) -> String {
+    fn selection_prompt(&self, flags: &Flags) -> String {
         let [role, race, gender, alignment] = flags.hero_choices();
         let filter = &self.role_filter;
         let is_role = valid_role(role);
@@ -876,7 +876,7 @@ mod tests {
         for (aspect, value) in ASPECTS.into_iter().zip(choices) {
             game.flags.set_hero_choice(aspect, value);
         }
-        game.hero_extras.hero_prompt(&game.flags)
+        game.hero_extras.selection_prompt(&game.flags)
     }
 
     #[test]

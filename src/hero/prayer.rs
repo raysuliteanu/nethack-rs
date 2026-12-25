@@ -159,7 +159,7 @@ impl Game {
     /// Whether the hero is walled in.
     /// C: pray.c:stuck_in_wall()
     pub(crate) fn hero_is_stuck_in_wall(&self) -> bool {
-        if self.hero.hero_passes_walls() {
+        if self.hero.passes_walls() {
             return false;
         }
         let hero = self.hero.position;
@@ -277,7 +277,7 @@ impl Game {
         if self.region_danger() {
             return Some(Trouble::Region);
         }
-        if (!self.hero.hero_polymorphed() || self.hero.unchanging())
+        if (!self.hero.is_polymorphed() || self.hero.unchanging())
             && self.hero.hit_points_are_critical(false)
         {
             return Some(Trouble::LowHitPoints);
@@ -303,7 +303,7 @@ impl Game {
             // For bag/box access [cf use_container()]... make sure hero has
             // polymorphed into a handless form, or has a welded weapon.
             if w.weapon.is_some_and(|weapon| self.welded(weapon))
-                || (self.hero.hero_polymorphed()
+                || (self.hero.is_polymorphed()
                     && t.has_no_hands()
                     && (!self.hero.unchanging()
                         || self.objects.is_cursed_kind(w.amulet, AMULET_OF_UNCHANGING)))
@@ -635,7 +635,7 @@ impl Game {
         // "fix all troubles" will keep trying if hero has 5 or less hit points,
         // so make sure they're always boosted to be more than that.
         self.you_feel("much better.");
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let most = self.hero.polymorph_max_hit_points + self.rng.roll(5);
             self.hero.set_max_hit_points(&mut self.display, most.max(6));
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
@@ -661,7 +661,7 @@ impl Game {
             self.fix_curse(Some(weapon), None);
             return;
         }
-        if self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).has_no_hands() {
+        if self.hero.is_polymorphed() && self.creature_type(Creature::Hero).has_no_hands() {
             if !self.hero.unchanging() {
                 self.your("shape becomes uncertain.");
                 self.return_to_own_form(); // "You return to {normal} form."
@@ -740,7 +740,7 @@ impl Game {
     /// The god of `alignment` punishes the hero.
     /// C: pray.c:angrygods()
     fn god_punishes(&mut self, alignment: i8) {
-        let god = if self.hero.hero_in_gehennom(&self.topology) {
+        let god = if self.hero.is_in_gehennom(&self.topology) {
             A_NONE
         } else {
             alignment
@@ -774,7 +774,7 @@ impl Game {
             }
             2 | 3 => {
                 self.god_speaks(god, None);
-                let thou = if self.hero.hero_god_is_angry() && own {
+                let thou = if self.hero.god_is_angry() && own {
                     "hast strayed from the path"
                 } else {
                     "art arrogant"
@@ -803,7 +803,7 @@ impl Game {
             7 | 8 => {
                 self.god_speaks(god, None);
                 let hero = self.hero.position;
-                let scorns = self.hero.hero_is_at_altar(&self.level)
+                let scorns = self.hero.is_at_altar(&self.level)
                     && self.level.altar_alignment_at(hero) != god;
                 let how = if scorns { "scorn" } else { "call upon" };
                 self.verbalize(&format!("Thou durst {how} me?"));
@@ -1030,7 +1030,7 @@ impl Game {
             ChronicleEvents, LOG_ARTIFACT, LOG_DIVINE_GIFT, LOG_SPOILER,
         };
         const ARTIFACT_GIFT: ChronicleEvents = LOG_DIVINE_GIFT.union(LOG_ARTIFACT);
-        let god = self.hero.hero_god_name(&self.hero_extras);
+        let god = self.hero.god_name(&self.hero_extras);
         match alignment {
             A_LAWFUL => {
                 self.hero.events.hand_of_elbereth = 1;
@@ -1251,7 +1251,7 @@ impl Game {
         };
         let how = if hallucinating { tripping } else { sober };
         self.you_feel(&format!("that {name} is {how}."));
-        let at_altar = self.hero.hero_is_at_altar(&self.level);
+        let at_altar = self.hero.is_at_altar(&self.level);
         let major = |trouble: Option<Trouble>| trouble.filter(|trouble| trouble.is_major());
         // Not your deity.
         if at_altar && self.context.loop_state.prayer.alignment != self.hero.alignment.kind {
@@ -1275,7 +1275,7 @@ impl Game {
         } else {
             let luck = self.luck().max(-1);
             let bonus = if at_altar {
-                3 + i32::from(self.hero.hero_is_at_shrine(&self.level))
+                3 + i32::from(self.hero.is_at_shrine(&self.level))
             } else {
                 2
             };
@@ -1370,7 +1370,7 @@ impl Game {
             4 => {
                 // Up to 9 troubles fixed.
                 if self.hero.blind() {
-                    let god = self.hero.hero_god_name(&self.hero_extras);
+                    let god = self.hero.god_name(&self.hero_extras);
                     self.you_feel(&format!("the power of {god}."));
                 } else {
                     let color = an(self
@@ -1428,7 +1428,7 @@ impl Game {
         let blind = self.hero.blind();
         if cursed || !blessed {
             if blind {
-                let god = self.hero.hero_god_name(&self.hero_extras);
+                let god = self.hero.god_name(&self.hero_extras);
                 let name = self.your_object_name(weapon);
                 let what = if cursed { "power" } else { "blessing" };
                 self.you_feel(&format!("the {what} of {god} over {name}."));
@@ -1478,7 +1478,7 @@ impl Game {
         }
         // If any levels have been lost (and not yet regained), treat this
         // effect like blessed full healing.
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         if self.hero.experience_level < self.hero.max_experience_level {
             self.hero.max_experience_level -= 1;
             self.gain_experience_level(false);
@@ -1626,7 +1626,7 @@ impl Game {
     /// C: pray.c:can_pray()
     pub(crate) fn hero_can_pray(&mut self, praying: bool) -> bool {
         let hero = self.hero.position;
-        let at_altar = self.hero.hero_is_at_altar(&self.level);
+        let at_altar = self.hero.is_at_altar(&self.level);
         let own = self.hero.alignment.kind;
         let god = if at_altar {
             self.level.altar_alignment_at(hero)
@@ -1663,7 +1663,7 @@ impl Game {
             Some(_) => 100,                             // Minor difficulties.
             None => 0,                                  // Not in trouble.
         };
-        let hell = self.hero.hero_in_gehennom(&self.topology);
+        let hell = self.hero.is_in_gehennom(&self.topology);
         let mut kind = if god == A_NONE {
             PrayerKind::ToMoloch
         } else if self.hero.prayer_timeout > patience {
@@ -1723,7 +1723,7 @@ impl Game {
         self.context.loop_state.can_move_message = Some("You finish your prayer.".to_owned());
         self.context.loop_state.after_move = Some(crate::game_loop::AfterMove::FinishPrayer);
         if self.context.loop_state.prayer.kind == PrayerKind::Good
-            && !self.hero.hero_in_gehennom(&self.topology)
+            && !self.hero.is_in_gehennom(&self.topology)
         {
             // If you've been true to your god you can't die while you pray.
             if !self.hero.blind() {
@@ -1740,7 +1740,7 @@ impl Game {
         let Prayer {
             alignment, kind, ..
         } = self.context.loop_state.prayer;
-        let hell = self.hero.hero_in_gehennom(&self.topology);
+        let hell = self.hero.is_in_gehennom(&self.topology);
         self.hero.invulnerable = false;
         if kind == PrayerKind::ToMoloch {
             // Praying at an unaligned altar, not necessarily in Gehennom.
@@ -1787,7 +1787,7 @@ impl Game {
             }
             return;
         }
-        let foreign = self.hero.hero_is_at_altar(&self.level) && own != alignment;
+        let foreign = self.hero.is_at_altar(&self.level) && own != alignment;
         match kind {
             PrayerKind::TooSoon => {
                 if foreign {
@@ -1811,7 +1811,7 @@ impl Game {
             }
             _ => {
                 // Coaligned.
-                if self.hero.hero_is_at_altar(&self.level) {
+                if self.hero.is_at_altar(&self.level) {
                     self.god_revives_pet();
                     self.pray_over_water(true);
                 }
@@ -1881,7 +1881,7 @@ impl Game {
 impl Hero {
     /// The hero's god.
     /// C: pray.c:u_gname()
-    fn hero_god_name(&self, hero_extras: &HeroExtras) -> &'static str {
+    fn god_name(&self, hero_extras: &HeroExtras) -> &'static str {
         hero_extras.alignment_god_name(self.alignment.kind)
     }
 }
@@ -1897,14 +1897,14 @@ impl Level {
 impl Hero {
     /// Whether the hero is at an altar.
     /// C macro: pray.c:on_altar()
-    fn hero_is_at_altar(&self, level: &Level) -> bool {
+    fn is_at_altar(&self, level: &Level) -> bool {
         let hero = self.position;
         level.terrain_at(hero.x, hero.y) == Terrain::Altar
     }
 
     /// Whether the altar where the hero is belongs to a temple.
     /// C macro: pray.c:on_shrine()
-    fn hero_is_at_shrine(&self, level: &Level) -> bool {
+    fn is_at_shrine(&self, level: &Level) -> bool {
         level.altar_flags(self) & AM_SHRINE != 0
     }
 }
@@ -1922,7 +1922,7 @@ impl ObjectStore {
 impl Hero {
     /// Whether the hero's god is angry.
     /// C macro: pray.c:ugod_is_angry()
-    fn hero_god_is_angry(&self) -> bool {
+    fn god_is_angry(&self) -> bool {
         self.alignment.record < 0
     }
 
@@ -2058,7 +2058,7 @@ impl Game {
     /// altar of `alignment`.
     /// C: pray.c:offer_too_soon()
     fn offer_too_soon(&mut self, alignment: i8) {
-        if alignment == A_NONE && self.hero.hero_in_gehennom(&self.topology) {
+        if alignment == A_NONE && self.hero.is_in_gehennom(&self.topology) {
             // Hero has left Moloch's Sanctum so is in the process of getting
             // away with the Amulet (outside of Gehennom, fall through to the
             // "ashamed" feedback).
@@ -2124,7 +2124,7 @@ impl Game {
         self.use_up_offering(amulet); // Well, it's gone now.
         let altar_god = self.altar_god_name();
         self.you(&format!("offer the Amulet of Yendor to {altar_god}..."));
-        let god = self.hero.hero_god_name(&self.hero_extras);
+        let god = self.hero.god_name(&self.hero_extras);
         if alignment == A_NONE {
             // Moloch's high altar at the bottom of Gehennom.
             self.hero.alignment.record = self.hero.alignment.record.min(-99);
@@ -2168,7 +2168,7 @@ impl Game {
     /// The `#offer` command.
     /// C: pray.c:dosacrifice()
     pub(crate) fn offer_command(&mut self) -> i32 {
-        if !self.hero.hero_is_at_altar(&self.level) || self.hero.swallowed {
+        if !self.hero.is_at_altar(&self.level) || self.hero.swallowed {
             let place = if self.hero.levitation() || self.flying() {
                 "over"
             } else {
@@ -2330,7 +2330,7 @@ impl Game {
         // OK, you get brownie points.
         let hallucinating = self.hero.hallucination();
         let chaotic = own == A_CHAOTIC;
-        let god = self.hero.hero_god_name(&self.hero_extras);
+        let god = self.hero.god_name(&self.hero_extras);
         if self.hero.god_anger != 0 {
             let before = self.hero.god_anger;
             let less = value * if chaotic { 2 } else { 3 } / MOST_VALUE;
@@ -2361,7 +2361,7 @@ impl Game {
                 self.print_message(&format!("{god} seems {how}."));
                 self.hero.luck = self.hero.luck.max(0);
             }
-        } else if self.hero.hero_god_is_angry() {
+        } else if self.hero.god_is_angry() {
             let gain = value.min(MOST_VALUE).min(-self.hero.alignment.record);
             self.adjust_alignment(gain);
             self.you_feel("partially absolved.");
@@ -2506,12 +2506,12 @@ impl Game {
     fn offer_at_foreign_altar(&mut self, offering: ObjectId, altar: i8) {
         const ALIGNLIM_BASE: i64 = 10;
         let own = self.hero.alignment.kind;
-        let hell = self.hero.hero_in_gehennom(&self.topology);
-        let god = self.hero.hero_god_name(&self.hero_extras);
+        let hell = self.hero.is_in_gehennom(&self.topology);
+        let god = self.hero.god_name(&self.hero_extras);
         let altar_god = self.altar_god_name();
         // Is this a conversion? An unaligned altar in Gehennom will always
         // elicit rejection.
-        if self.hero.hero_god_is_angry() || (altar == A_NONE && hell) {
+        if self.hero.god_is_angry() || (altar == A_NONE && hell) {
             let [current, original] = self.hero.base_alignments;
             if current == original && altar != A_NONE {
                 self.you(&format!("have a strong feeling that {god} is angry..."));
@@ -2666,7 +2666,7 @@ impl Game {
             self.adjust_alignment(-5);
             self.hero.god_anger += 3;
             self.adjust_attribute(A_WIS, -1, 1);
-            if !self.hero.hero_in_gehennom(&self.topology) {
+            if !self.hero.is_in_gehennom(&self.topology) {
                 self.god_punishes(own);
             }
             self.hero.change_luck(-5);
@@ -2715,7 +2715,7 @@ impl Game {
         let t = self.creature_type(Creature::Hero);
         // "Die, mortal!"
         if (own != A_CHAOTIC
-            && (t.is_demon() || t.is_undead() || self.hero.hero_is_shifted_vampire(&self.catalog)))
+            && (t.is_demon() || t.is_undead() || self.hero.is_shifted_vampire(&self.catalog)))
             || self.hero.god_anger > 6
         {
             self.print_message(&format!("For some reason, {god} seems to ignore you."));
@@ -2723,7 +2723,7 @@ impl Game {
             self.exercise(A_WIS, false);
             return ECMD_TIME;
         }
-        if self.hero.hero_in_gehennom(&self.topology) {
+        if self.hero.is_in_gehennom(&self.topology) {
             let how = if god == "Moloch" { "won't" } else { "can't" };
             self.print_message(&format!("Since you are in Gehennom, {god} {how} help you."));
             self.aggravate();
@@ -2755,7 +2755,7 @@ impl Game {
         // operating through walls, not to require that the hero be able to see
         // the target location.
         if !self.display.vision.could_see(m.position.x, m.position.y)
-            || self.hero.distance_to_hero(m.position.x, m.position.y) > range
+            || self.hero.distance_to(m.position.x, m.position.y) > range
         {
             return;
         }
@@ -2830,7 +2830,7 @@ impl Hero {
     /// C: pray.c:critically_low_hp()
     pub(crate) fn hit_points_are_critical(&self, only_if_injured: bool) -> bool {
         let current = self.current_hit_points();
-        let most = if self.hero_polymorphed() {
+        let most = if self.is_polymorphed() {
             self.polymorph_max_hit_points
         } else {
             self.max_hit_points

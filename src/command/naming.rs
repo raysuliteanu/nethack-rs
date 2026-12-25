@@ -96,7 +96,7 @@ impl Game {
         {
             return;
         }
-        let here = self.hero.hero_at(spot.x, spot.y);
+        let here = self.hero.is_at(spot.x, spot.y);
         let steed = self
             .hero
             .steed
@@ -548,7 +548,7 @@ impl Game {
         if self.get_position(&mut spot, false, Some(&goal)) < 0 || spot.x <= 0 {
             return;
         }
-        let here = self.hero.hero_at(spot.x, spot.y);
+        let here = self.hero.is_at(spot.x, spot.y);
         let glyph = self.glyph_at(spot.x, spot.y);
         let mut made_up = None;
         let object = if here {
@@ -578,7 +578,7 @@ impl Game {
         let buf = self.simple_object_names(object);
         let plural = self.objects.get(object).quantity > 1;
         if self.hero.hallucination() {
-            let female = self.hero.hero_own_form_is_female(&self.flags);
+            let female = self.hero.own_form_is_female(&self.flags);
             let role = match self.hero_extras.role.name.female {
                 Some(name) if female => name,
                 _ => self.hero_extras.role.name.male.unwrap_or_default(),

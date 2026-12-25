@@ -552,12 +552,12 @@ impl Game {
 
     /// C macro: display.h:hero_glyph
     pub(crate) fn hero_glyph(&self) -> i32 {
-        let species = if self.hero.hero_polymorphed() || !self.flags.showrace {
+        let species = if self.hero.is_polymorphed() || !self.flags.showrace {
             self.hero.current_species
         } else {
             self.hero_extras.race.species
         };
-        monster_glyph(species, self.hero.hero_own_form_is_female(&self.flags))
+        monster_glyph(species, self.hero.own_form_is_female(&self.flags))
     }
 
     /// Records the terrain the hero last saw at `at`.
@@ -659,7 +659,7 @@ impl Game {
             && !is_plain
             && !(self.options.accessibility.monster_notices && glyph_is_monster(glyph))
             && !glyph_is_monster(old.glyph)
-            && !self.hero.hero_at(x, y)
+            && !self.hero.is_at(x, y)
     }
 
     /// The hero's steed, or the hero as themselves, or what they mimic.
@@ -691,7 +691,7 @@ impl Game {
             APPEARANCE_OBJECT => appearance as i32 + GLYPH_OBJ_OFF,
             _ => monster_glyph(
                 Species(appearance as i16),
-                self.hero.hero_own_form_is_female(&self.flags),
+                self.hero.own_form_is_female(&self.flags),
             ),
         };
         self.show_glyph(x, y, glyph);
@@ -715,7 +715,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let p = self.hero.properties[TELEPAT];
         let mindless = self.catalog.monster_types[m.species.index()].mindless();
-        let d = self.hero.distance_to_hero(m.position.x, m.position.y);
+        let d = self.hero.distance_to(m.position.x, m.position.y);
         !mindless
             && ((self.hero.blind() && (p.intrinsic != 0 || !p.extrinsic.is_empty()))
                 || (!p.extrinsic.is_empty() && d <= self.hero.unblind_telepathy_range))
@@ -756,7 +756,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (!self.hero.swallowed || self.hero.stuck_to == Some(monster))
             && (!self.underwater()
-                || (self.hero.distance_to_hero(m.position.x, m.position.y) <= 2
+                || (self.hero.distance_to(m.position.x, m.position.y) <= 2
                     && self.is_pool(m.position.x, m.position.y)))
             && (self.hero.detect_monsters()
                 || self.telepathy_senses_monster(monster)
@@ -785,8 +785,7 @@ impl Game {
                 && (self.hero.see_invisible() || self.hero.detect_monsters()))
                 || (!self.hero.blind()
                     && (p.intrinsic & !INTRINSIC) != 0
-                    && self.hero.distance_to_hero(m.position.x, m.position.y)
-                        <= BOLT_LIM * BOLT_LIM))
+                    && self.hero.distance_to(m.position.x, m.position.y) <= BOLT_LIM * BOLT_LIM))
     }
 
     /// Whether moving into peaceful monster `monster` should not attack it.
@@ -810,7 +809,7 @@ impl Game {
         let m = self.monsters.get(monster);
         (p.intrinsic != 0 || !p.extrinsic.is_empty())
             && !m.peaceful
-            && self.hero.distance_to_hero(m.position.x, m.position.y) < 100
+            && self.hero.distance_to(m.position.x, m.position.y) < 100
             && i32::from(m.level) / 4 >= self.context.action.warning_level
     }
 }
@@ -1342,7 +1341,7 @@ impl Hero {
 
     /// The squared distance from the hero.
     /// C macro: hack.h:distu()
-    pub(crate) fn distance_to_hero(&self, x: i16, y: i16) -> i32 {
+    pub(crate) fn distance_to(&self, x: i16, y: i16) -> i32 {
         let dx = i32::from(self.position.x - x);
         let dy = i32::from(self.position.y - y);
         dx * dx + dy * dy
@@ -1355,7 +1354,7 @@ impl Hero {
 
     /// The glyph of the hero's form; something random while hallucinating.
     /// C macro: display.h:mon_to_glyph(), for the hero
-    pub(crate) fn hero_as_monster_glyph(&self, rng: &mut GameRng) -> i32 {
+    pub(crate) fn as_monster_glyph(&self, rng: &mut GameRng) -> i32 {
         let species = self.what_monster(rng, self.current_species);
         monster_glyph(species, false) // C does not keep gy.youmonst.female.
     }

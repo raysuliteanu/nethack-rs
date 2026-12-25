@@ -138,7 +138,7 @@ fn display_positions(
     let at = game.hero.position;
     for x in at.x - reach..=at.x + reach {
         for y in at.y - reach..=at.y + reach {
-            if valid(game, x, y) && (own || !game.hero.hero_at(x, y)) {
+            if valid(game, x, y) && (own || !game.hero.is_at(x, y)) {
                 game.temporary_glyph_at(x, y);
             }
         }
@@ -555,7 +555,7 @@ impl Game {
                 self.make_monster(None, hero, NO_MM_FLAGS);
                 continue;
             }
-            let at_hero = self.hero.hero_at(x, y);
+            let at_hero = self.hero.is_at(x, y);
             if !at_hero && let Some(monster) = self.level.monster_at_position(x, y) {
                 self.zap_hits_monster(monster, wand);
             }

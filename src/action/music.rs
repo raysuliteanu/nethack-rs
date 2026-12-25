@@ -169,7 +169,7 @@ impl Game {
         let seen = self.display.vision.can_see_location(x, y);
         if let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
             if seen {
-                let below = if self.hero.hero_at(x, y) {
+                let below = if self.hero.is_at(x, y) {
                     " below you"
                 } else {
                     ""
@@ -197,7 +197,7 @@ impl Game {
         }
         if let Some(monster) = monster {
             self.monster_falls_into_chasm(monster, seen);
-        } else if self.hero.hero_at(x, y) {
+        } else if self.hero.is_at(x, y) {
             self.hero_stands_over_chasm(hero_in_pit);
         } else {
             self.update_location(x, y);
@@ -295,7 +295,7 @@ impl Game {
         if keeps_footing {
             self.exercise(A_DEX, true);
         } else {
-            let shaken = self.hero.hero_polymorphed() && (t.slithy() || t.has_no_limbs());
+            let shaken = self.hero.is_polymorphed() && (t.slithy() || t.has_no_limbs());
             self.self_touch_as(if shaken {
                 "Shaken, you"
             } else {

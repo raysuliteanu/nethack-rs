@@ -55,7 +55,7 @@ impl Game {
             );
             return false;
         }
-        if self.hero.hero_is_unresponsive(&self.context) {
+        if self.hero.is_unresponsive(&self.context) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(
                 Some(monster),
@@ -495,7 +495,7 @@ impl Game {
             _ => {
                 self.you_feel("restored to health!");
                 self.hero.hit_points = self.hero.max_hit_points;
-                if self.hero.hero_polymorphed() {
+                if self.hero.is_polymorphed() {
                     self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
                 }
                 self.exercise(A_STR, true);
@@ -622,7 +622,7 @@ impl MonsterStore {
     /// The hero is somewhere else than `monster` now, or will be.
     fn seduction_interrupted(&self, hero: &Hero, monster: MonsterId) -> bool {
         let m = self.get(monster);
-        hero.level_change_flags != 0 || hero.distance_to_hero(m.position.x, m.position.y) > 2
+        hero.level_change_flags != 0 || hero.distance_to(m.position.x, m.position.y) > 2
     }
 }
 

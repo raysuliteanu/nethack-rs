@@ -908,7 +908,7 @@ impl Game {
             .filter(|&o| self.objects.get(o).kind == CORPSE)
             .collect();
         let one = quantity == 1 && corpses.len() == 1;
-        let here = self.hero.hero_at(target_x, target_y);
+        let here = self.hero.is_at(target_x, target_y);
         let monster_type = &self.catalog.monster_types[corpse_species as usize];
         let healer = self.hero_extras.role.species == PM_HEALER;
         if self.hero.hallucination() {
@@ -1010,7 +1010,7 @@ impl Game {
             } else if self.hero.current_species == PM_FLOATING_EYE {
                 self.gaze_at_own_reflection(&mirror);
             } else if self.catalog.monster_types[self.hero.current_species.index()].is_vampire()
-                || self.hero.hero_is_shifted_vampire(&self.catalog)
+                || self.hero.is_shifted_vampire(&self.catalog)
             {
                 self.you("don't have a reflection.");
             } else if self.hero.current_species == PM_UMBER_HULK {
@@ -1025,7 +1025,7 @@ impl Game {
                 self.you("look peaked.");
             } else if self.hero.hunger_state >= WEAK {
                 self.you("look undernourished.");
-            } else if self.hero.hero_polymorphed() {
+            } else if self.hero.is_polymorphed() {
                 let form = an(self.hero_form_name());
                 self.you(&format!("look like {form}."));
             } else {
@@ -1511,7 +1511,7 @@ impl Game {
         };
         let your = self.shopkeeper_your(item);
         let info = self.context.loop_state.trap_setting;
-        if info.object == Some(item) && self.hero.hero_at(info.position.x, info.position.y) {
+        if info.object == Some(item) && self.hero.is_at(info.position.x, info.position.y) {
             let name = self.trap_name(trap_type as u8, false);
             self.you(&format!("resume setting {your}{name}."));
         } else {
@@ -1590,7 +1590,7 @@ impl Game {
     pub(crate) fn set_trap(&mut self) -> i32 {
         let info = self.context.loop_state.trap_setting;
         let object = info.object.filter(|&o| {
-            self.objects.carried(o) && self.hero.hero_at(info.position.x, info.position.y)
+            self.objects.carried(o) && self.hero.is_at(info.position.x, info.position.y)
         });
         let Some(object) = object else {
             self.context.loop_state.trap_setting.object = None;

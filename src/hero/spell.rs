@@ -943,7 +943,7 @@ impl Game {
         let hero = self.hero.position;
         for x in hero.x - 10..=hero.x + 10 {
             for y in hero.y - 10..=hero.y + 10 {
-                if !self.hero.hero_at(x, y) && self.can_center_spell(x, y) {
+                if !self.hero.is_at(x, y) && self.can_center_spell(x, y) {
                     self.temporary_glyph_at(x, y);
                 }
             }

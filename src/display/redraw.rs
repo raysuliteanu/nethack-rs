@@ -153,7 +153,7 @@ impl Game {
                     continue;
                 }
                 if !self.display.vision.can_see_location(near_x, near_y)
-                    || self.hero.distance_to_hero(near_x, near_y) > near_distance
+                    || self.hero.distance_to(near_x, near_y) > near_distance
                 {
                     continue;
                 }

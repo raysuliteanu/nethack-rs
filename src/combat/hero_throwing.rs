@@ -831,7 +831,7 @@ impl Game {
     /// C: dothrow.c:throwit()
     fn drop_for_lack_of_stamina(&mut self, object: ObjectId) {
         let weight = self.objects.get(object).weight as i32;
-        let (hit_points, max) = if self.hero.hero_polymorphed() {
+        let (hit_points, max) = if self.hero.is_polymorphed() {
             (
                 self.hero.polymorph_hit_points,
                 self.hero.polymorph_max_hit_points,
@@ -839,7 +839,7 @@ impl Game {
         } else {
             (self.hero.hit_points, self.hero.max_hit_points)
         };
-        let few = if self.hero.hero_polymorphed() { 5 } else { 10 };
+        let few = if self.hero.is_polymorphed() { 5 } else { 10 };
         if (self.hero.dx != 0 || self.hero.dy != 0 || self.hero.dz < 1)
             && self.calculate_capacity(weight) > 1
             && hit_points < few
@@ -1730,7 +1730,7 @@ impl Game {
                 self.context.projectile_position = previous;
                 break;
             }
-            if self.hero.hero_at(x, y) {
+            if self.hero.is_at(x, y) {
                 // On the last step.
                 if self.hero.fumbling()
                     || self.rng.below(20) >= i32::from(self.current_attribute(A_DEX))
@@ -1975,7 +1975,7 @@ impl Game {
 
         if let Some(helmet) = helmet {
             // Note: 'harmless' and 'petrifies' are mutually exclusive.
-            let hit_points = if self.hero.hero_polymorphed() {
+            let hit_points = if self.hero.is_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -2141,7 +2141,7 @@ impl Game {
     /// damage ignore it; distance and monster size affect chance to hit.
     /// C: dothrow.c:thitmonst()
     fn missile_to_hit(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
-        let level = if self.hero.hero_polymorphed() {
+        let level = if self.hero.is_polymorphed() {
             i32::from(self.creature_type(Creature::Hero).level)
         } else {
             self.hero.experience_level
@@ -2221,7 +2221,7 @@ impl Game {
                     // their own.
                     let elf = self.hero_extras.race.species == PM_ELF;
                     let samurai = self.hero_extras.role.species == PM_SAMURAI;
-                    let own_form = !self.hero.hero_polymorphed()
+                    let own_form = !self.hero.is_polymorphed()
                         || self
                             .creature_type(Creature::Hero)
                             .your_race(self.hero_extras.race.self_mask);

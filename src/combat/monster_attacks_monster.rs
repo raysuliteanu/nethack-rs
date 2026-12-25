@@ -248,7 +248,7 @@ impl Game {
         if self.hero.stuck_to == Some(monster) && self.is_stuck_to_hero(monster) {
             return false;
         }
-        let has_swallowed = self.hero.is_engulfing_hero(monster);
+        let has_swallowed = self.hero.is_engulfed_by(monster);
         let mut next = self.level.monsters;
         while let Some(other) = next {
             next = self.monsters.get(other).next;
@@ -269,7 +269,7 @@ impl Game {
                 if self.rng.below(4) != 0 {
                     break;
                 }
-                self.hero.set_hero_stuck_to(&mut self.display, None);
+                self.hero.set_stuck_to(&mut self.display, None);
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} releases you!"));
             }
@@ -885,7 +885,7 @@ impl Game {
                     return None;
                 }
                 // Engulfing attacks are directed at the hero if possible.
-                if self.hero.is_engulfing_hero(aggressor) {
+                if self.hero.is_engulfed_by(aggressor) {
                     return made(ATTACK_MISSED, false, true, None);
                 }
                 if *to_hit <= self.rng.roll(20 + index as i32) {

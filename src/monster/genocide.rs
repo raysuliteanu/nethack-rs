@@ -180,15 +180,15 @@ impl Game {
                 self.kill_genocided_monsters();
                 self.update_inventory(); // Eggs & tins.
                 self.print_message(&format!("Wiped out all {names}."));
-                if self.hero.hero_polymorphed()
-                    && self.hero.hero_is_shifted_vampire(&self.catalog)
+                if self.hero.is_polymorphed()
+                    && self.hero.is_shifted_vampire(&self.catalog)
                     // Current shifted form or base vampire form.
                     && (species == self.hero.current_species
                         || species == self.hero.shapeshifter_species)
                 {
                     self.polymorph_hero(REVERT); // Shifted vampire to vampire.
                 }
-                if self.hero.hero_polymorphed() && species == self.hero.current_species {
+                if self.hero.is_polymorphed() && species == self.hero.current_species {
                     self.hero.polymorph_hit_points = -1;
                     if self.hero.unchanging() {
                         if !std::mem::replace(&mut told_of_death, true) {
@@ -205,7 +205,7 @@ impl Game {
                 if self.hero_extras.is_own_kind(species) {
                     self.hero.hit_points = -1;
                     let first = !std::mem::replace(&mut told_of_death, true);
-                    if self.hero.hero_polymorphed() {
+                    if self.hero.is_polymorphed() {
                         if first {
                             let how = self.dead_inside();
                             self.you_feel(&format!("{how} inside."));
@@ -310,8 +310,8 @@ impl Game {
                 continue;
             }
             // First revert if current shifted form or base vampire form.
-            if self.hero.hero_polymorphed()
-                && self.hero.hero_is_shifted_vampire(&self.catalog)
+            if self.hero.is_polymorphed()
+                && self.hero.is_shifted_vampire(&self.catalog)
                 && (species == self.hero.current_species
                     || species == self.hero.shapeshifter_species)
             {
@@ -366,7 +366,7 @@ impl Game {
                 which = if t.type_is_proper_name() { "" } else { "the " };
             }
             name.to_owned()
-        } else if self.hero.hero_polymorphed() {
+        } else if self.hero.is_polymorphed() {
             // Hallucinate hero's type.
             let t = self.creature_type(Creature::Hero);
             crate::monster::names::species_name(&t, self.flags.female).to_owned()
@@ -403,7 +403,7 @@ impl Game {
             };
             // Polymorphed characters will die as soon as they're rehumanized.
             // Unchanging prevents rehumanization.
-            if self.hero.hero_polymorphed() && species != self.hero.current_species {
+            if self.hero.is_polymorphed() && species != self.hero.current_species {
                 self.context.delayed_killer(POLYMORPH, killer);
                 let how = self.dead_inside();
                 self.you_feel(&format!("{how} inside."));

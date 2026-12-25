@@ -71,7 +71,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..hero_x + 2 {
             for y in hero_y - 1..hero_y + 2 {
-                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.is_at(x, y) {
                     continue;
                 }
                 if !automatic && (self.hero.blind() || self.level.visible_region_at(x, y).is_some())
@@ -232,7 +232,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.is_at(x, y) {
                     continue;
                 }
                 if let Some(monster) = self.level.monster_at_position(x, y)

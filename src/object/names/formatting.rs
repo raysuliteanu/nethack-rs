@@ -957,7 +957,7 @@ impl Game {
                 } else {
                     format!(
                         "{} {hand}",
-                        if self.hero.hero_right_handed() {
+                        if self.hero.is_right_handed() {
                             "right"
                         } else {
                             "left"
@@ -1005,7 +1005,7 @@ impl Game {
             if self.hero.two_weapon {
                 base.push_str(&format!(
                     " (wielded in {} {})",
-                    if self.hero.hero_right_handed() {
+                    if self.hero.is_right_handed() {
                         "left"
                     } else {
                         "right"
@@ -1277,7 +1277,7 @@ impl Game {
             .is_some_and(|(object_x, object_y)| {
                 self.display.vision.can_see_location(object_x, object_y)
                     && (self.objects.get(object).artifact != 0
-                        || self.hero.distance_to_hero(object_x, object_y) <= near_distance)
+                        || self.hero.distance_to(object_x, object_y) <= near_distance)
             });
         let s = if near {
             function(self, object)

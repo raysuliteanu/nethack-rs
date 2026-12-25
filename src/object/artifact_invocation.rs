@@ -247,7 +247,7 @@ impl Game {
 
     /// C: artifact.c:invoke_healing()
     fn invoke_healing(&mut self, object: ObjectId) {
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let heals = if polymorphed {
             (self.hero.polymorph_max_hit_points + 1 - self.hero.polymorph_hit_points) / 2
         } else {
@@ -448,7 +448,7 @@ impl Game {
             m.peaceful = false;
             if chance > 1 && self.rng.below(chance) != 0 {
                 stayed += 1;
-            } else if self.hero.hero_in_gehennom(&self.topology) {
+            } else if self.hero.is_in_gehennom(&self.topology) {
                 self.hero_teleports_monster(monster, false);
             } else {
                 vanished += 1;

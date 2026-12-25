@@ -976,7 +976,7 @@ impl Game {
                 };
                 if self.topology.is_named(self.hero.level, "x-strt") {
                     let odd = self.flags.female
-                        || self.hero.hero_polymorphed()
+                        || self.hero.is_polymorphed()
                             && self.creature_type(Creature::Hero).is_neuter();
                     let oddly = if odd { "oddly " } else { "" };
                     self.you_feel(&format!("{oddly}like the prodigal son."));
@@ -1678,7 +1678,7 @@ impl Game {
             self.shield_effect(hero.x, hero.y);
             self.monsters_notice_resistance(M_SEEN_FIRE);
             damage = self.rng.below(2);
-        } else if self.hero.hero_polymorphed() {
+        } else if self.hero.is_polymorphed() {
             let most = self.hero.polymorph_max_hit_points;
             let golem = match self.hero.current_species {
                 PM_PAPER_GOLEM => most,

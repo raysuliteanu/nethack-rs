@@ -488,7 +488,7 @@ impl Game {
         let killer = self.context.delayed_killer_of(SLIMED);
         self.context.free_killer(SLIMED);
         // Redundant: becoming a green slime cures sliming.
-        if self.hero.hero_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
+        if self.hero.is_polymorphed() && self.hero.current_species == PM_GREEN_SLIME {
             return;
         }
         let named = killer.as_ref().filter(|killer| !killer.name.is_empty());
@@ -578,7 +578,7 @@ impl Game {
         let turns = self.hero.properties[MAGICAL_BREATHING].intrinsic & TIMEOUT;
         // The hero might have moved out of the gas cloud, or not breathe.
         self.hero.properties[MAGICAL_BREATHING].intrinsic &= !TIMEOUT;
-        let in_danger = !self.hero.hero_breathless(&self.catalog) && self.region_danger();
+        let in_danger = !self.hero.breathless(&self.catalog) && self.region_danger();
         self.hero.properties[MAGICAL_BREATHING].intrinsic |= turns;
         match turns {
             5 if in_danger => self.print_message("You seem to have some trouble breathing."),
@@ -817,7 +817,7 @@ impl Game {
                     if self.hero_is_stuck_in_wall() {
                         self.you_feel("hemmed in again.");
                     } else {
-                        let usual = if self.hero.hero_polymorphed() {
+                        let usual = if self.hero.is_polymorphed() {
                             "unusual"
                         } else {
                             "normal"
@@ -826,9 +826,7 @@ impl Game {
                     }
                 }
             }
-            MAGICAL_BREATHING
-                if !self.hero.hero_breathless(&self.catalog) && self.region_danger() =>
-            {
+            MAGICAL_BREATHING if !self.hero.breathless(&self.catalog) && self.region_danger() => {
                 let how = if self.hero.has_property(POISON_RES) {
                     "."
                 } else {
@@ -1108,7 +1106,7 @@ impl Game {
         use nethack_data::tables::ids::*;
         let i = self.hero.intrinsic_timeout_of(STRANGLED);
         if (1..=5).contains(&i) {
-            if self.hero.hero_breathless(&self.catalog) || self.rng.below(50) == 0 {
+            if self.hero.breathless(&self.catalog) || self.rng.below(50) == 0 {
                 let neck = self
                     .hero
                     .body_part(&self.catalog, crate::monster::body_parts::NECK);
@@ -1330,7 +1328,7 @@ impl Game {
             if seen {
                 self.update_location(x, y);
                 let name = match name.strip_prefix("The ") {
-                    Some(rest) if !self.hero.hero_at(x, y) => format!("A {rest}"),
+                    Some(rest) if !self.hero.is_at(x, y) => format!("A {rest}"),
                     _ => name,
                 };
                 self.print_message(&format!("{name} fades away."));
@@ -1595,7 +1593,7 @@ impl Game {
                 self.monsters.get_mut(monster).undetected = false;
             }
             let you = &self.catalog.monster_types[self.hero.current_species.index()];
-            if self.hero.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+            if self.hero.is_at(x, y) && self.hero.undetected && you.hides_under() {
                 self.hero_hide_under();
             }
             self.update_location(x, y);

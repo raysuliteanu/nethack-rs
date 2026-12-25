@@ -275,7 +275,7 @@ impl Game {
             self.hero.hunger_state = new_hunger_state;
             self.display.state.update_status = true;
             self.update_status_lines();
-            let hit_points = if self.hero.hero_polymorphed() {
+            let hit_points = if self.hero.is_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -454,9 +454,7 @@ impl Game {
         self.exercise(A_CON, false);
         let hunger = self.hero.hunger();
         let strangled = self.hero.properties[STRANGLED].intrinsic != 0;
-        if self.hero.hero_breathless(&self.catalog)
-            || hunger
-            || (!strangled && self.rng.below(20) == 0)
+        if self.hero.breathless(&self.catalog) || hunger || (!strangled && self.rng.below(20) == 0)
         {
             if strangler {
                 self.you("choke, but recover your composure.");
@@ -1273,7 +1271,7 @@ impl Game {
         let over_liquid = self.is_pool_or_lava(x, y)
             && (self.hero.water_walking(&self.topology)
                 || t.is_clinger()
-                || (self.flying() && !self.hero.hero_breathless(&self.catalog)));
+                || (self.flying() && !self.hero.breathless(&self.catalog)));
         if !self.options.instance_flags.menu_requested
             && self.can_reach_floor(true)
             && !(feeding && self.hero.steed.is_some())

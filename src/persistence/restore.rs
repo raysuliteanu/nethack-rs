@@ -1054,7 +1054,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         self.bring_into_view(x, y);
         if self.hero.hit_points <= 0
-            && (!self.hero.hero_polymorphed() || self.hero.polymorph_hit_points <= 0)
+            && (!self.hero.is_polymorphed() || self.hero.polymorph_hit_points <= 0)
         {
             self.hero.position = NOWHERE; // Affects messages.
             self.you("were not healthy enough to survive restoration.");
@@ -1152,7 +1152,7 @@ impl Game {
         self.hero_extras.role_name = reader.text(32)?;
         // A game that C 5.0.0 restored was saved again without it (UB-081).
         if self.hero_extras.role_name.is_empty() {
-            let female = if self.hero.hero_polymorphed() {
+            let female = if self.hero.is_polymorphed() {
                 self.hero.own_female
             } else {
                 self.flags.female

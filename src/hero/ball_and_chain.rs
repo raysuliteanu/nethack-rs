@@ -741,7 +741,7 @@ impl Game {
                 self.level.remembered_glyph(Coord { x, y })
             };
         }
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             return;
         }
         if self.hero.trap_turns != 0 && !matches!(self.hero.trap_type, TT_INFLOOR | TT_BURIEDBALL) {
@@ -791,7 +791,7 @@ impl Game {
         }
         let (old_x, old_y) = (self.hero.previous_position.x, self.hero.previous_position.y);
         self.update_location(old_x, old_y); // Clean up old position.
-        if !self.hero.hero_at(old_x, old_y) {
+        if !self.hero.is_at(old_x, old_y) {
             self.spot_effects(true);
         }
     }

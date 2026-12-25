@@ -537,7 +537,7 @@ impl Game {
         let is_lycanthrope = lycanthropy >= LOW_PM;
         let align = self.hero.alignment.kind;
         let you = self.catalog.monster_types[self.hero.current_species.index()];
-        if align < 0 || you.hates_blessings() || self.hero.hero_is_shifted_vampire(&self.catalog) {
+        if align < 0 || you.hates_blessings() || self.hero.is_shifted_vampire(&self.catalog) {
             if blessed {
                 let acid = self
                     .hero
@@ -562,7 +562,7 @@ impl Game {
                 self.you_feel("quite proud of yourself.");
                 let n = self.rng.dice(2, 6);
                 self.heal_up(n, 0, false, false);
-                if is_lycanthrope && !self.hero.hero_polymorphed() {
+                if is_lycanthrope && !self.hero.is_polymorphed() {
                     self.hero_turns_beast();
                 }
                 self.exercise(A_CON, true);
@@ -587,7 +587,7 @@ impl Game {
             } else {
                 self.you_feel("full of dread.");
             }
-            if is_lycanthrope && !self.hero.hero_polymorphed() {
+            if is_lycanthrope && !self.hero.is_polymorphed() {
                 self.hero_turns_beast();
             }
             self.exercise(A_CON, false);
@@ -1060,7 +1060,7 @@ impl Game {
         cure_blindness: bool,
     ) {
         if hit_points != 0 {
-            let polymorphed = self.hero.hero_polymorphed();
+            let polymorphed = self.hero.is_polymorphed();
             let h = &mut self.hero;
             if polymorphed {
                 h.polymorph_hit_points += hit_points;
@@ -1206,7 +1206,7 @@ impl Game {
             }
             POT_SICKNESS => {
                 if self.hero_extras.role.species != PM_HEALER {
-                    let hit_points = if self.hero.hero_polymorphed() {
+                    let hit_points = if self.hero.is_polymorphed() {
                         &mut self.hero.polymorph_hit_points
                     } else {
                         &mut self.hero.hit_points
@@ -1298,7 +1298,7 @@ impl Game {
                     // won't cure lycanthropy.
                     if blessed && self.hero.current_species == lycanthropy {
                         self.hero_turns_back(false);
-                    } else if cursed && !self.hero.hero_polymorphed() {
+                    } else if cursed && !self.hero.is_polymorphed() {
                         self.hero_turns_beast();
                     }
                 }

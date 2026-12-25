@@ -215,7 +215,7 @@ impl Game {
         let above = self.hero.water_walking(&self.topology)
             || t.is_floater()
             || t.is_clinger()
-            || (self.flying() && !self.hero.hero_breathless(&self.catalog));
+            || (self.flying() && !self.hero.breathless(&self.catalog));
         if self.is_pool(hero_x, hero_y) {
             if above {
                 let water = self
@@ -275,7 +275,7 @@ impl Game {
         });
         let trap_type = trap.map(|t| i32::from(self.level.traps[t].kind));
         if !self.can_reach_floor(trap_type.is_some_and(crate::dungeon::trap::is_pit)) {
-            if trap.is_some_and(|t| self.hero.hero_teeters_at_pit(&self.level, t)) {
+            if trap.is_some_and(|t| self.hero.teeters_at_pit(&self.level, t)) {
                 self.you("cannot reach the bottom of the pit.");
             } else if self.hero.rides_unskilled() {
                 self.rider_cant_reach();
@@ -430,8 +430,8 @@ impl Game {
             if (self.context.multi_turn != 0 && self.context.action.run_mode == 0)
                 || (autopickup && !self.flags.autopickup)
                 || t.is_some_and(|t| {
-                    self.hero.hero_teeters_at_pit(&self.level, t)
-                        || self.hero.hero_escaped_shaft(&self.level, t)
+                    self.hero.teeters_at_pit(&self.level, t)
+                        || self.hero.escaped_shaft(&self.level, t)
                 })
             {
                 self.read_engraving_at(hero_x, hero_y);
@@ -1313,7 +1313,7 @@ impl Game {
             self.hero.shops[0] = room;
             self.add_to_bill(object, true, false, false);
             self.hero.shops = shops;
-            robs_shop = self.objects.get(object).unpaid && !self.hero.hero_shops().contains(&room);
+            robs_shop = self.objects.get(object).unpaid && !self.hero.shop_rooms().contains(&room);
         }
         let object = self.add_to_inventory(object);
         // If you're taking a shop item from outside the shop, make shk notice.

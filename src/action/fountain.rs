@@ -262,7 +262,7 @@ impl Game {
     fn water_gushes_to(&mut self, x: i16, y: i16, pools: &mut i32) {
         let hero = self.hero.position;
         if (x + y) % 2 != 0
-            || self.hero.hero_at(x, y)
+            || self.hero.is_at(x, y)
             || self
                 .rng
                 .below(1 + nethack_data::support::util::chebyshev_distance(hero, Coord { x, y }))
@@ -705,7 +705,7 @@ impl Game {
     /// C: fountain.c:breaksink()
     pub(super) fn break_sink(&mut self, at: Coord) {
         let Coord { x, y } = at;
-        if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
+        if self.display.vision.can_see_location(x, y) || self.hero.is_at(x, y) {
             self.print_message_the("pipes break!  Water spurts out!");
         }
         self.set_terrain_if_allowed(x, y, Terrain::Fountain as i8);
@@ -1042,8 +1042,7 @@ impl Game {
             if self.level.terrain_at(x, y) != Terrain::Room
                 || self.level.trap_at(at).is_some()
                 || self.level.engraving_at(x, y).is_some()
-                || (self.display.vision.can_see_location(x, y)
-                    && self.hero.distance_to_hero(x, y) <= 9)
+                || (self.display.vision.can_see_location(x, y) && self.hero.distance_to(x, y) <= 9)
             {
                 continue;
             }

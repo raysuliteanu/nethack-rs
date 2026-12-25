@@ -306,7 +306,7 @@ impl Game {
                 _ => {}
             }
         }
-        if self.level.monster_at_position(x, y).is_some() || self.hero.hero_at(x, y) {
+        if self.level.monster_at_position(x, y).is_some() || self.hero.is_at(x, y) {
             return SpecialMove::Stayed;
         }
         self.level.take_monster_off_map(old_x, old_y);
@@ -339,7 +339,7 @@ impl Game {
                     y: hero_y,
                 },
             ) {
-                if self.hero.hero_displaced() {
+                if self.hero.displaced() {
                     let name = self.monster_name(priest);
                     self.your(&format!("displaced image doesn't fool {name}!"));
                 }
@@ -722,7 +722,7 @@ impl Game {
             (room.low_x, room.high_x, room.low_y, room.high_y)
         };
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        if self.hero.hero_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
+        if self.hero.is_at(x, y) || self.line_to(hero_x, hero_y, x, y, 1).is_none() {
             if self.level.terrain_at(hero_x, hero_y) == Terrain::Door {
                 if hero_x == low_x - 1 {
                     (x, y) = (high_x, hero_y);

@@ -218,7 +218,7 @@ impl Game {
             .map(|y| {
                 let row: String = (start..stop)
                     .map(|x| match self.level.seen_angles_at(Coord { x, y }) {
-                        _ if self.hero.hero_at(x, y) => "@@".to_owned(),
+                        _ if self.hero.is_at(x, y) => "@@".to_owned(),
                         0 => "  ".to_owned(),
                         angles => format!("{angles:02x}"),
                     })
@@ -243,7 +243,7 @@ impl Game {
         for y in 0..ROWNO as i16 {
             let row: String = (1..COLNO as i16)
                 .map(|x| match self.display.vision.could_see_bits_at(x, y) {
-                    _ if self.hero.hero_at(x, y) => '@',
+                    _ if self.hero.is_at(x, y) => '@',
                     0 => ' ',
                     seen => char::from(b'0' + seen),
                 })
@@ -262,7 +262,7 @@ impl Game {
                 (1..COLNO as i16)
                     .map(|x| {
                         let cell = self.level.cell(Coord { x, y }).expect("on the map");
-                        if self.hero.hero_at(x, y) {
+                        if self.hero.is_at(x, y) {
                             '@'
                         } else if cell.terrain.is_wall() || cell.terrain == Terrain::SecretDoor {
                             char::from(b'0' + (cell.door_flags & crate::display::WM_MASK))

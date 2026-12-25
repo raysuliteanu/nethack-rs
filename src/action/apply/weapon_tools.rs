@@ -37,7 +37,7 @@ fn is_valid_polearm_position(game: &Game, x: i16, y: i16) -> bool {
         return false;
     }
     let (min, max) = game.context.loop_state.polearm_range;
-    (min..=max).contains(&game.hero.distance_to_hero(x, y))
+    (min..=max).contains(&game.hero.distance_to(x, y))
         && (game.display.vision.can_see_location(x, y)
             || (game.display.vision.could_see(x, y)
                 && glyph_is_polearm_target(game.glyph_at(x, y))))
@@ -52,7 +52,7 @@ fn display_polearm_positions(game: &mut Game, on_off: bool) {
 fn can_grapple_location(game: &Game, x: i16, y: i16) -> bool {
     crate::dungeon::level::is_on_map(x, y)
         && game.display.vision.can_see_location(x, y)
-        && game.hero.distance_to_hero(x, y) <= game.grapple_range()
+        && game.hero.distance_to(x, y) <= game.grapple_range()
 }
 
 /// C: apply.c:display_grapple_positions()
@@ -447,7 +447,7 @@ impl Game {
             return ECMD_CANCEL;
         }
         let skill = self.wielded_weapon_skill_type();
-        if self.hero.distance_to_hero(spot.x, spot.y) > self.grapple_range() {
+        if self.hero.distance_to(spot.x, spot.y) > self.grapple_range() {
             self.print_message("Too far!");
             return ECMD_OK;
         } else if !self.display.vision.can_see_location(spot.x, spot.y) {
@@ -584,7 +584,7 @@ impl Game {
                 && {
                     let m = self.monsters.get(m);
                     (min_range..=max_range)
-                        .contains(&self.hero.distance_to_hero(m.position.x, m.position.y))
+                        .contains(&self.hero.distance_to(m.position.x, m.position.y))
                 }
         })
     }
@@ -666,11 +666,11 @@ impl Game {
         }
         let Coord { x, y } = spot;
         let glyph = self.glyph_at(x, y);
-        if self.hero.distance_to_hero(x, y) > max_range {
+        if self.hero.distance_to(x, y) > max_range {
             self.print_message("Too far!");
             return ECMD_FAIL;
-        } else if self.hero.distance_to_hero(x, y) < min_range {
-            self.print_message(if at_once && self.hero.hero_at(x, y) {
+        } else if self.hero.distance_to(x, y) < min_range {
+            self.print_message(if at_once && self.hero.is_at(x, y) {
                 "Don't know what to hit."
             } else {
                 "Too close!"

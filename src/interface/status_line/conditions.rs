@@ -185,7 +185,7 @@ impl Game {
             let form = &self.catalog.monster_types[self.hero.current_species.index()];
             if self.hero.swallowed {
                 applies[HELD] = true;
-            } else if self.hero.hero_polymorphed() && form.sticks() {
+            } else if self.hero.is_polymorphed() && form.sticks() {
                 applies[HOLDING] = true;
             } else {
                 let holder = self.monsters.get(stuck).species;

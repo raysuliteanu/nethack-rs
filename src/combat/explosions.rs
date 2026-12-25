@@ -222,7 +222,7 @@ impl Game {
         // Held but not engulfed implies holder is reaching into second spot so
         // might get hit by double damage.
         let held = self.hero.stuck_to.filter(|_| !self.hero.swallowed);
-        let grabbing = self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks();
+        let grabbing = self.hero.is_polymorphed() && self.creature_type(Creature::Hero).sticks();
         let grabbed = held.is_some() && !grabbing;
         // Where what the hero holds is.
         let grabbed_at = held.filter(|_| grabbing).map(|m| {
@@ -283,7 +283,7 @@ impl Game {
                 if !is_on_map(at.x, at.y) {
                     continue;
                 }
-                let here = self.hero.hero_at(at.x, at.y);
+                let here = self.hero.is_at(at.x, at.y);
                 let hero_immune = here && self.immune_to_blast(Creature::Hero, damage_type, source);
                 let monster = self
                     .level
@@ -335,7 +335,7 @@ impl Game {
         if damage != 0 {
             for square in &squares {
                 let at = square.at;
-                if self.hero.hero_at(at.x, at.y) {
+                if self.hero.is_at(at.x, at.y) {
                     caught = Some(!square.hero_immune);
                     // If the player is attacking via polyself into something
                     // with an explosion attack, leave them (and their gear)
@@ -415,7 +415,7 @@ impl Game {
                 }) {
                     hero_damage *= 2;
                 }
-                if self.hero.hero_polymorphed() {
+                if self.hero.is_polymorphed() {
                     self.hero.polymorph_hit_points -= hero_damage;
                 } else {
                     self.hero.hit_points -= hero_damage;
@@ -438,7 +438,7 @@ impl Game {
             } else {
                 self.monsters_notice_resistance(seen);
             }
-            if self.hero.hero_polymorphed() {
+            if self.hero.is_polymorphed() {
                 if self.hero.polymorph_hit_points <= 0 || self.hero.hit_points <= 0 {
                     self.return_to_own_form();
                 }
@@ -559,7 +559,7 @@ impl Game {
         let Coord { x, y } = square.at;
         let creature = Creature::Monster(monster);
         let seen = self.display.vision.can_see_location(x, y);
-        if self.hero.is_engulfing_hero(monster) {
+        if self.hero.is_engulfed_by(monster) {
             self.report_explosion_inside(monster, damage_type, source);
         } else if seen {
             if self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING {
@@ -896,7 +896,7 @@ impl Game {
             self.update_location(x, y);
         }
         self.update_location(from_x, from_y);
-        if self.hero.hero_at(from_x, from_y) && self.hero.undetected {
+        if self.hero.is_at(from_x, from_y) && self.hero.undetected {
             self.hero_hide_under();
         }
         if let Some(monster) = self.level.monster_at_position(from_x, from_y) {
@@ -991,7 +991,7 @@ impl Game {
                 fragment.object = None;
                 fragment.stopped = true;
             }
-        } else if self.hero.hero_at(to.x, to.y) {
+        } else if self.hero.is_at(to.x, to.y) {
             if self.context.multi_turn != 0 {
                 self.set_multi_turn(0);
             }
@@ -1044,6 +1044,6 @@ impl Level {
     /// both the hero and a monster if the hero is swallowed or riding.
     fn monster_in_blast(&self, hero: &Hero, at: Coord) -> Option<MonsterId> {
         self.monster_at_position(at.x, at.y)
-            .or(hero.steed.filter(|_| hero.hero_at(at.x, at.y)))
+            .or(hero.steed.filter(|_| hero.is_at(at.x, at.y)))
     }
 }

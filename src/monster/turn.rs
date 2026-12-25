@@ -458,7 +458,7 @@ impl Game {
                     self.you(&format!("drown {name}."));
                 }
             }
-            if self.hero.is_engulfing_hero(monster) {
+            if self.hero.is_engulfed_by(monster) {
                 // This can happen after a purple worm plucks the hero off a
                 // flying steed while over water.
                 let (name, water) = self.in_call_order(
@@ -579,7 +579,7 @@ impl Game {
                 let m = self.monsters.get(id);
                 (Creature::Monster(id), m.undetected, m.trapped)
             }
-            None if self.hero.hero_at(x, y) => (
+            None if self.hero.is_at(x, y) => (
                 Creature::Hero,
                 self.hero.undetected,
                 self.hero.trap_turns != 0,
@@ -684,7 +684,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         for x in hero_x - 1..=hero_x + 1 {
             for y in hero_y - 1..=hero_y + 1 {
-                if !is_on_map(x, y) || self.hero.hero_at(x, y) {
+                if !is_on_map(x, y) || self.hero.is_at(x, y) {
                     continue;
                 }
                 let Some(monster) = self.level.monster_at_position(x, y) else {

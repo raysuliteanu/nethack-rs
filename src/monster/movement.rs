@@ -286,7 +286,7 @@ impl Game {
                 // And the monster was not already in view and close.
                 && (!already_seen
                     || !self.display.vision.could_see(x, y)
-                    || self.hero.distance_to_hero(x, y) > NOTICE_LIMIT)
+                    || self.hero.distance_to(x, y) > NOTICE_LIMIT)
                 && self.can_spot_monster(monster)
                 && self.display.vision.could_see(from_x, from_y)
                 && can_move
@@ -963,7 +963,7 @@ impl Game {
                             || self.find_offensive_item(monster).is_some());
                     if !ranged {
                         // An engulfer/grabber checks.
-                        if self.hero.is_engulfing_hero(monster) {
+                        if self.hero.is_engulfed_by(monster) {
                             return self.monster_attacks_hero(monster);
                         }
                         return false;
@@ -979,7 +979,7 @@ impl Game {
             && (!self.monsters.get(monster).peaceful
                 || (self.hero.conflict() && !self.resists_conflict(monster)))
         {
-            let hit_points = if self.hero.hero_polymorphed() {
+            let hit_points = if self.hero.is_polymorphed() {
                 self.hero.polymorph_hit_points
             } else {
                 self.hero.hit_points
@@ -1041,7 +1041,7 @@ impl Game {
     fn demon_blackmails(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (believed_x, believed_y) = (m.believed_hero_position.x, m.believed_hero_position.y);
-        if self.hero.hero_at(believed_x, believed_y) {
+        if self.hero.is_at(believed_x, believed_y) {
             return self.demon_talks(monster);
         }
         let who = if self.display.vision.can_see_location(believed_x, believed_y) {
@@ -1378,7 +1378,7 @@ impl Game {
             && !self.hero.conflict()
             && is_on_map(kicked.x, kicked.y)
             && (x, y) == (kicked.x, kicked.y)
-            && self.hero.distance_to_hero(x, y) <= 2
+            && self.hero.distance_to(x, y) <= 2
     }
 
     /// Whether peaceful monster `monster` keeps from behind a boulder the hero
@@ -1392,7 +1392,7 @@ impl Game {
             && !m.confused
             && !m.stunned
             && !self.hero.conflict()
-            && self.hero.distance_to_hero(x, y) == 4
+            && self.hero.distance_to(x, y) == 4
             && self.level.object_kind_at(
                 &self.objects,
                 BOULDER,
@@ -1621,7 +1621,7 @@ impl Game {
             // Set also in domove(), hack.c.
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            if self.hero.is_engulfing_hero(monster) && (x, y) != (old_x, old_y) {
+            if self.hero.is_engulfed_by(monster) && (x, y) != (old_x, old_y) {
                 // If the monster moved, then update the hero's position.
                 self.hero.previous_position.x = self.hero.position.x;
                 self.hero.previous_position.y = self.hero.position.y;
@@ -1855,7 +1855,7 @@ impl Game {
             APPROACH_TOWARDS
         };
         let (mut range_min, mut range_max) = (0, 0);
-        if m.confused || self.hero.is_engulfing_hero(monster) {
+        if m.confused || self.hero.is_engulfed_by(monster) {
             approach = APPROACH_ANYWHERE;
         } else {
             let lit = |x: i16, y: i16| self.level.cell(Coord { x, y }).is_ok_and(|c| c.lit);
@@ -1888,9 +1888,7 @@ impl Game {
             (approach, range_min, range_max) = self.balks_at_approaching(approach, monster);
             if !should_see
                 && self.hero_extras.can_track(&self.objects, &t)
-                && let Some(spot) = self
-                    .hero_extras
-                    .hero_trail_near(Coord { x: old_x, y: old_y })
+                && let Some(spot) = self.hero_extras.trail_near(Coord { x: old_x, y: old_y })
             {
                 goal = spot;
             }
@@ -1974,7 +1972,7 @@ impl Game {
             );
         };
         let (mut x, mut y) = (chosen.at.x, chosen.at.y);
-        if !self.hero.hero_at(x, y) && self.is_stuck_to_hero(monster) {
+        if !self.hero.is_at(x, y) && self.is_stuck_to_hero(monster) {
             return MonsterMove::Done;
         }
         if self.wields_digging_tool(monster, Coord { x, y }) {
@@ -1986,7 +1984,7 @@ impl Game {
             let m = self.monsters.get(monster);
             (x, y) = (m.believed_hero_position.x, m.believed_hero_position.y);
         }
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             let m = self.monsters.get_mut(monster);
             m.believed_hero_position = Coord { x, y };
             return MonsterMove::Nothing;
@@ -2282,7 +2280,7 @@ impl Game {
         };
         cell.door_flags = 0;
         self.update_location(x, y);
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             self.switch_terrain();
         }
     }
@@ -2333,7 +2331,7 @@ impl Game {
         !self.catalog.monster_vitals[PM_FOG_CLOUD.index()]
             .flags
             .intersects(G_GENOD)
-            && self.hero.hero_is_shifted_vampire(&self.catalog)
+            && self.hero.is_shifted_vampire(&self.catalog)
             && !self.hero.protected_from_shape_changers()
             && !self.belongings_prevent_passage(Creature::Hero)
     }
@@ -2483,7 +2481,7 @@ impl Game {
         // C vobj_at(): any object here.
         let objects_here = self.level.objects_at[x as usize * ROWNO + y as usize].is_some();
         elbereth
-            && (self.hero.hero_at(x, y) || (engraving.guards_objects && objects_here))
+            && (self.hero.is_at(x, y) || (engraving.guards_objects && objects_here))
             && !(monster.is_shopkeeper
                 || monster.is_guard
                 || !monster.can_see
@@ -2515,7 +2513,7 @@ impl Game {
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         let unseen = !m.can_see || (self.hero.hero_invisible() && !t.perceives());
-        let displaced = self.hero.hero_displaced()
+        let displaced = self.hero.displaced()
             && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
         let spread: i32 = if self.underwater() {
             1

@@ -155,7 +155,7 @@ impl Game {
             return;
         };
         let m = self.monsters.get(monster);
-        let near = self.hero.distance_to_hero(m.position.x, m.position.y) <= 2;
+        let near = self.hero.distance_to(m.position.x, m.position.y) <= 2;
         // Maybe the thief polymorphed into something without a steal attack,
         // or perhaps while stealing hero's suit the thief took away amulet of
         // life saving.
@@ -454,7 +454,7 @@ impl Game {
                 if old_delay > 0 && old_delay < delay {
                     delay = old_delay;
                 }
-                if monkey || self.hero.hero_is_unresponsive(&self.context) {
+                if monkey || self.hero.is_unresponsive(&self.context) {
                     // Animals usually don't have enough patience to take off
                     // items which require extra time; unconscious or paralyzed
                     // hero can't be charmed into taking off his own armor.
@@ -745,7 +745,7 @@ impl Game {
 impl Hero {
     /// Whether the hero is out, so that one can take what they wear.
     /// C: steal.c:unresponsive()
-    pub(super) fn hero_is_unresponsive(&self, context: &Context) -> bool {
+    pub(super) fn is_unresponsive(&self, context: &Context) -> bool {
         if context.multi_turn >= 0 {
             return false;
         }

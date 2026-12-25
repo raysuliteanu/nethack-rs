@@ -376,7 +376,7 @@ impl Game {
                 let has_eyes = self.creature_type(Creature::Hero).has_eyes();
                 let left =
                     self.hero.properties[BLINDED].intrinsic & crate::hero::attributes::TIMEOUT;
-                if creamed < left || self.hero_extras.hero_blindfolded(&self.objects) || !has_eyes {
+                if creamed < left || self.hero_extras.is_blindfolded(&self.objects) || !has_eyes {
                     info.push_str(", cover");
                 }
                 info.push_str("ed by sticky goop");
@@ -459,7 +459,7 @@ impl Game {
         };
         let alignment = crate::hero::role::alignment_text(self.hero.alignment.kind);
         let h = &self.hero;
-        let (level, now, most) = if self.hero.hero_polymorphed() {
+        let (level, now, most) = if self.hero.is_polymorphed() {
             (
                 i32::from(self.catalog.monster_types[h.current_species.index()].level),
                 h.polymorph_hit_points,
@@ -486,7 +486,7 @@ impl Game {
             let gender = GENDERS[usize::from(self.flags.female)].adjective;
             what = format!("{} ", gender.unwrap_or_default());
         }
-        let shifted = self.hero.hero_is_shifted_vampire(&self.catalog) && !form.is_vampire();
+        let shifted = self.hero.is_shifted_vampire(&self.catalog) && !form.is_vampire();
         if shifted {
             let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
             let name = crate::monster::names::species_name(vampire, self.flags.female);
@@ -507,7 +507,7 @@ impl Game {
     fn role_name(&self) -> &'static str {
         let name = &self.hero_extras.role.name;
         name.female
-            .filter(|_| self.hero.hero_own_form_is_female(&self.flags))
+            .filter(|_| self.hero.own_form_is_female(&self.flags))
             .or(name.male)
             .unwrap_or_default()
     }
@@ -516,8 +516,8 @@ impl Game {
     /// C: insight.c:background_enlightenment()
     fn report_background(&mut self, report: &Report) {
         let over = report.when.is_over();
-        let polymorphed = self.hero.hero_polymorphed();
-        let female = self.hero.hero_own_form_is_female(&self.flags);
+        let polymorphed = self.hero.is_polymorphed();
+        let female = self.hero.own_form_is_female(&self.flags);
         let gender = |female: bool| GENDERS[usize::from(female)].adjective.unwrap_or_default();
         self.report_line(report, "");
         self.report_line(report, "Background:");
@@ -735,7 +735,7 @@ impl Game {
         let over = report.when.is_over();
         self.report_line(report, "");
         self.report_line(report, "Basics:");
-        let most = if self.hero.hero_polymorphed() {
+        let most = if self.hero.is_polymorphed() {
             self.hero.polymorph_max_hit_points
         } else {
             self.hero.max_hit_points
@@ -758,7 +758,7 @@ impl Game {
             _ => format!("{now} out of {most} {POWER}"),
         };
         self.you_had(report, &text);
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let level = self.creature_type(Creature::Hero).level;
             let text = match level {
                 // The status line shows "HD:0".
@@ -856,7 +856,7 @@ impl Game {
         // Being polymorphed or wearing certain cursed items prevents hero from
         // reliably tracking changes to characteristics.
         let worn = self.hero_extras.worn;
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let mut hidden = polymorphed
             || (!self.hero.properties[FIXED_ABIL].extrinsic.is_empty()
                 && self.what_holds_either_ring(RIN_SUSTAIN_ABILITY).is_some());
@@ -928,9 +928,9 @@ impl Game {
             self.monster_name_with(steed, article, None, flags, false)
         });
         let mut you_too = "You ".to_owned();
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             let mut text = "transformed".to_owned();
-            if self.hero_extras.hero_is_genocided(&self.catalog) {
+            if self.hero_extras.is_genocided(&self.catalog) {
                 let feel = if over { "felt" } else { "feel" };
                 let inside = self.dead_inside();
                 text.push_str(&format!(" and {feel} {inside} inside"));
@@ -971,7 +971,7 @@ impl Game {
             };
             self.you_were_by(report, &format!("walking on {on}"), WWALKING);
         }
-        if self.hero.hero_polymorphed()
+        if self.hero.is_polymorphed()
             && (self.hero.undetected
                 || self.hero.appearance_type != crate::monster::creation::APPEARANCE_NOTHING)
         {
@@ -1132,13 +1132,12 @@ impl Game {
                 let m = self.monsters.get(monster);
                 let (dx, dy) = (m.position.x - hero.x, m.position.y - hero.y);
                 let where_ = crate::interface::pick_position::distance_description(dx, dy, true);
-                let how = if self.hero.hero_polymorphed()
-                    && self.creature_type(Creature::Hero).sticks()
-                {
-                    "holding"
-                } else {
-                    "held by"
-                };
+                let how =
+                    if self.hero.is_polymorphed() && self.creature_type(Creature::Hero).sticks() {
+                        "holding"
+                    } else {
+                        "held by"
+                    };
                 self.you_were(report, &format!("{how} {name} ({where_})"));
             }
         }
@@ -1239,7 +1238,7 @@ impl Game {
         // Unlike ring of increase accuracy's effect, the monk's suit penalty
         // is too blatant to be restricted to magical enlightenment.
         if self.options.instance_flags.tux_penalty
-            && !self.hero.hero_polymorphed()
+            && !self.hero.is_polymorphed()
             && let Some(suit) = self.hero_extras.worn.body_armor
         {
             let exact = over || self.options.wizard_mode;
@@ -1817,7 +1816,7 @@ impl Game {
             let why = self.blocker_of_property(INVIS);
             self.you_were(report, &format!("visible{why}"));
         }
-        if self.hero.hero_displaced() {
+        if self.hero.displaced() {
             self.you_were_by(report, "displaced", DISPLACED);
         }
         if self.hero.stealth() {
@@ -1921,9 +1920,9 @@ impl Game {
         if self.swimming() && (self.underwater() || !self.hero.underwater) {
             self.you_could_by(report, "swim", SWIMMING);
         }
-        if self.hero.hero_breathless(&self.catalog) {
+        if self.hero.breathless(&self.catalog) {
             self.you_could_by(report, "survive without air", MAGICAL_BREATHING);
-        } else if self.hero.hero_amphibious(&self.catalog) {
+        } else if self.hero.amphibious(&self.catalog) {
             self.you_could_by(report, "breathe water", MAGICAL_BREATHING);
         }
         if has(self, PASSES_WALLS) {
@@ -1944,7 +1943,7 @@ impl Game {
         let to_hit = i32::from(self.hero.to_hit_bonus);
         if to_hit != 0 {
             let mut text = combat_bonus("to hit", to_hit, exact);
-            if self.options.instance_flags.tux_penalty && !self.hero.hero_polymorphed() {
+            if self.options.instance_flags.tux_penalty && !self.hero.is_polymorphed() {
                 let penalty = self.hero_extras.role.spell_armor;
                 let how = if to_hit < 0 {
                     "increasing"
@@ -2034,7 +2033,7 @@ impl Game {
             );
         }
         if self.hero.unchanging() {
-            if !self.hero.hero_polymorphed() {
+            if !self.hero.is_polymorphed() {
                 self.you_could_by(report, "not change from your current form", UNCHANGING);
             }
             // Blocked shape changes.
@@ -2067,14 +2066,14 @@ impl Game {
         }
         let form = self.hero.current_species;
         let lycanthropy = self.hero.lycanthropy;
-        if self.hero.hero_polymorphed()
+        if self.hero.is_polymorphed()
             && form != lycanthropy
             // Dying of turning into slime is not worth mentioning again.
             && !(report.when == LookedAt::Dead && form == PM_GREEN_SLIME && !self.hero.unchanging())
         {
             let name = self.hero_form_name_by_current_sex();
             let is_vampire = self.creature_type(Creature::Hero).is_vampire();
-            let text = if self.hero.hero_is_shifted_vampire(&self.catalog) && !is_vampire {
+            let text = if self.hero.is_shifted_vampire(&self.catalog) && !is_vampire {
                 let vampire = &self.catalog.monster_types[self.hero.shapeshifter_species.index()];
                 let vampire = crate::monster::names::species_name(vampire, self.flags.female);
                 format!("polymorphed into {} in {name} form", an(vampire))
@@ -2105,7 +2104,7 @@ impl Game {
             };
             self.you_were(report, &format!("{name}{beast}"));
         }
-        if self.hero.unchanging() && self.hero.hero_polymorphed() {
+        if self.hero.unchanging() && self.hero.is_polymorphed() {
             self.you_could_by(report, "not change from your current form", UNCHANGING);
         }
         if self.hero_hates_silver() {
@@ -2860,8 +2859,8 @@ impl Hero {
     /// Whether the hero is female when in their own form, which is what names
     /// and pictures their other forms go by.
     /// C macro: you.h:Ugender
-    pub(crate) fn hero_own_form_is_female(&self, flags: &Flags) -> bool {
-        if self.hero_polymorphed() {
+    pub(crate) fn own_form_is_female(&self, flags: &Flags) -> bool {
+        if self.is_polymorphed() {
             self.own_female
         } else {
             flags.female

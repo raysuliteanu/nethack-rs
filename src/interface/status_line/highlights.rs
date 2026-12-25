@@ -499,7 +499,7 @@ impl Game {
                     } else {
                         !exact_text
                             && field == BL_TITLE
-                            && self.hero.hero_polymorphed()
+                            && self.hero.is_polymorphed()
                             && is_for_other_titles(text)
                     }
                 }

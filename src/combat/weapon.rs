@@ -267,7 +267,7 @@ impl Game {
     /// The hero's strength's bonus to damage.
     /// C: weapon.c:dbon()
     pub(crate) fn strength_damage_bonus(&self) -> i32 {
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             return 0;
         }
         // C STR18(x) is 18 + x.

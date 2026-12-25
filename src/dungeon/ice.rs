@@ -76,7 +76,7 @@ impl Game {
             self.recalculate_vision(1);
         }
         self.update_location(x, y);
-        if self.display.vision.can_see_location(x, y) || self.hero.hero_at(x, y) {
+        if self.display.vision.can_see_location(x, y) || self.hero.is_at(x, y) {
             self.message_no_repeat(message.unwrap_or("The ice crackles and melts."));
         }
         if let Some(first) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) {
@@ -101,7 +101,7 @@ impl Game {
             }
             self.update_location(x, y);
         }
-        if self.hero.hero_at(x, y) {
+        if self.hero.is_at(x, y) {
             self.spot_effects(true); // Possibly drown, notice objects.
         } else if self.is_pool(x, y)
             && let Some(monster) = self.level.monster_at_position(x, y)
@@ -160,7 +160,7 @@ impl Game {
             self.stack_object(object);
         }
         self.update_location(x, y);
-        if self.hero.trap_turns != 0 && self.hero.hero_at(x, y) {
+        if self.hero.trap_turns != 0 && self.hero.is_at(x, y) {
             self.free_hero_from_trap(true);
         }
         if let Some(monster) = self.level.monster_at_position(x, y) {

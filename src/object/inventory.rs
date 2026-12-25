@@ -1985,7 +1985,7 @@ impl Game {
             in_inventory_order: true,
             include_hero: self
                 .hero
-                .is_engulfing_hero(monster)
+                .is_engulfed_by(monster)
                 .then_some(self.hero.current_species),
             ..Default::default()
         };
@@ -2841,7 +2841,7 @@ impl Game {
         }
         self.destroy_object(object);
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero.hero_at(x, y) && self.hero.undetected && you.hides_under() {
+        if self.hero.is_at(x, y) && self.hero.undetected && you.hides_under() {
             self.hero_hide_under();
         }
     }
@@ -2864,7 +2864,7 @@ impl Game {
             let o = self.objects.get(object);
             let (kind, proof) = (o.kind, o.erosion_proof);
             let (x, y) = (self.hero.position.x, self.hero.position.y);
-            let was_polymorphed = self.hero.hero_polymorphed();
+            let was_polymorphed = self.hero.is_polymorphed();
             self.place_object(object, x, y);
             let touch = self.hero_touches_artifact(object);
             if touch == crate::object::artifact::ArtifactTouch::Evaded {
@@ -2872,7 +2872,7 @@ impl Game {
                 self.drop_free(object, false);
                 return Some(object);
             }
-            if was_polymorphed && !self.hero.hero_polymorphed() {
+            if was_polymorphed && !self.hero.is_polymorphed() {
                 // The hero loses their grip in changing back.
                 if let Some(msg) = drop_msg {
                     self.print_message(msg);

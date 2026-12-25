@@ -259,7 +259,7 @@ impl Game {
             || (creature.is_hero() && self.hero.lycanthropy >= LOW_PM)
             || monster_type.index == i32::from(PM_DEATH.0)
             || creature.monster().map_or_else(
-                || self.hero.hero_is_shifted_vampire(&self.catalog),
+                || self.hero.is_shifted_vampire(&self.catalog),
                 |m| self.monsters.get(m).is_vampire_shapeshifter(),
             )
             || self.is_defended(creature, AD_DRLI)
@@ -397,7 +397,7 @@ impl Game {
             .and_then(Creature::monster)
             .is_some_and(|m| self.monsters.get(m).cancelled);
         let hero_engulfed_attack = attacker == Some(Creature::Hero) && self.hero.swallowed;
-        let blindfolded = self.hero_extras.hero_blindfolded(&self.objects);
+        let blindfolded = self.hero_extras.is_blindfolded(&self.objects);
         let mut check_visor = false;
         match attack_type {
             AT_EXPL | AT_BOOM | AT_GAZE | AT_MAGC | AT_BREA => {
@@ -507,7 +507,7 @@ impl Game {
             return false;
         }
         let breathless = match creature {
-            Creature::Hero => self.hero.hero_breathless(&self.catalog),
+            Creature::Hero => self.hero.breathless(&self.catalog),
             Creature::Monster(id) => {
                 t.breathless()
                     || self
@@ -774,7 +774,7 @@ impl MonsterStore {
     /// C macro: hack.h:mdistu()
     pub(crate) fn monster_distance_to_hero(&self, hero: &Hero, monster: MonsterId) -> i32 {
         let m = self.get(monster);
-        hero.distance_to_hero(m.position.x, m.position.y)
+        hero.distance_to(m.position.x, m.position.y)
     }
 
     /// Gives monster `monster` the hero's intrinsic resistances.
@@ -818,7 +818,7 @@ impl MonsterStore {
 impl HeroExtras {
     /// The hero wears something that covers the eyes.
     /// C macro: youprop.h:Blindfolded
-    pub(crate) fn hero_blindfolded(&self, objects: &ObjectStore) -> bool {
+    pub(crate) fn is_blindfolded(&self, objects: &ObjectStore) -> bool {
         self.worn
             .blindfold
             .is_some_and(|b| objects.get(b).kind != LENSES)
@@ -869,7 +869,7 @@ impl ObjectStore {
 
 impl Hero {
     /// C macro: youprop.h:Displaced
-    pub(crate) fn hero_displaced(&self) -> bool {
+    pub(crate) fn displaced(&self) -> bool {
         self.has_property(DISPLACED)
     }
 
@@ -939,7 +939,7 @@ impl Hero {
 
     /// Whether the hero is inside monster `monster`.
     /// C macro: monst.h:engulfing_u()
-    pub(crate) fn is_engulfing_hero(&self, monster: MonsterId) -> bool {
+    pub(crate) fn is_engulfed_by(&self, monster: MonsterId) -> bool {
         self.swallowed && self.stuck_to == Some(monster)
     }
 }

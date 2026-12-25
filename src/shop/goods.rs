@@ -482,7 +482,7 @@ impl Game {
     pub(crate) fn unpaid_price(&mut self, object: ObjectId, price: UnpaidPrice) -> i64 {
         let mut amount = 0;
         let mut found = false;
-        for room in self.hero.hero_shops() {
+        for room in self.hero.shop_rooms() {
             let Some(shopkeeper) = self.shopkeeper_of(room) else {
                 continue;
             };

@@ -38,7 +38,7 @@ impl Game {
                     .monsters
                     .monster_type_of(&self.catalog, monster)
                     .olfaction()
-                && self.hero.distance_to_hero(m.position.x, m.position.y) < 7
+                && self.hero.distance_to(m.position.x, m.position.y) < 7
             {
                 self.monster_flees(monster, 0, false, false);
             }
@@ -213,7 +213,7 @@ impl Game {
                 }
                 self.gain_strength(Some(object), 1, true);
                 let n = self.rng.roll(20);
-                if self.hero.hero_polymorphed() {
+                if self.hero.is_polymorphed() {
                     self.royal_jelly_heals_form(if cursed { -n } else { n });
                     if !cursed {
                         self.heal_legs(0);
@@ -352,7 +352,7 @@ impl Game {
         let mut count = count;
         let min = self.hero_extras.attribute_minimum(A_STR);
         let least_hit_points = self.hero.least_max_hit_points(1);
-        let was_polymorphed = self.hero.hero_polymorphed();
+        let was_polymorphed = self.hero.is_polymorphed();
         let mut str = i32::from(self.hero.attributes.values[A_STR]) - count;
         let mut damage = 0;
         while str < min {
@@ -362,7 +362,7 @@ impl Game {
         }
         if damage != 0 {
             self.lose_hit_points(damage, killer);
-            if self.hero.hero_polymorphed() {
+            if self.hero.is_polymorphed() {
                 // When still polymorphed, reduce the form's maximum; never
                 // below 1.
                 self.hero.set_max_hit_points(
@@ -379,7 +379,7 @@ impl Game {
             }
             self.display.state.update_status = true;
         }
-        if count > 0 && (self.hero.hero_polymorphed() || !was_polymorphed) {
+        if count > 0 && (self.hero.is_polymorphed() || !was_polymorphed) {
             self.adjust_attribute(A_STR, -count, 1);
         }
     }
@@ -432,7 +432,7 @@ impl Hero {
 impl Hero {
     /// The hit points of the hero's present form.
     pub(crate) fn current_hit_points(&self) -> i32 {
-        if self.hero_polymorphed() {
+        if self.is_polymorphed() {
             self.polymorph_hit_points
         } else {
             self.hit_points

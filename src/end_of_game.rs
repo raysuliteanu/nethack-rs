@@ -429,7 +429,7 @@ impl Game {
         self.update_status_lines();
         self.hero.deaths += 1;
         if self.hero.hit_points != 0
-            || (self.hero.hero_polymorphed() && self.hero.polymorph_hit_points != 0)
+            || (self.hero.is_polymorphed() && self.hero.polymorph_hit_points != 0)
         {
             self.hero.hit_points = 0;
             self.hero.polymorph_hit_points = 0;
@@ -551,7 +551,7 @@ impl Game {
             self.hero.set_own_max_hit_points(&mut self.display, least);
         }
         self.hero.hit_points = self.hero.max_hit_points.min(healed);
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             // Unchanging, or death which bypasses losing hit points.
             self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points.min(healed);
         }
@@ -589,7 +589,7 @@ impl Game {
                 // Might drop hero onto a trap that kills them all over again.
                 self.expel_hero(monster, true);
             } else {
-                if self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks() {
+                if self.hero.is_polymorphed() && self.creature_type(Creature::Hero).sticks() {
                     let name = self.monster_name(monster);
                     self.you(&format!("release {name}."));
                 } else {
@@ -742,10 +742,7 @@ impl Game {
         if (LOW_PM.0..NUMMONS).contains(&rises_as) && !self.program.state.output_stopped {
             // Give this feedback even if bones aren't going to be created.
             let t = self.catalog.monster_types[rises_as as usize];
-            let what = an(species_name(
-                &t,
-                self.hero.hero_own_form_is_female(&self.flags),
-            ));
+            let what = an(species_name(&t, self.hero.own_form_is_female(&self.flags)));
             let how = if rises_as == PM_GREEN_SLIME.0 {
                 "revenant persists"
             } else {

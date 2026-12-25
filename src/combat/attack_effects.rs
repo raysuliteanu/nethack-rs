@@ -1202,8 +1202,7 @@ impl Game {
         }
         self.report_hit(aggressor, attack);
         if !negated && self.hero.stuck_to.is_none() && !self.creature_type(defender).sticks() {
-            self.hero
-                .set_hero_stuck_to(&mut self.display, Some(aggressor));
+            self.hero.set_stuck_to(&mut self.display, Some(aggressor));
             if self.monsters.get(aggressor).species == PM_BARBED_DEVIL {
                 self.print_message("The barbs stick to you!");
             }
@@ -1244,16 +1243,15 @@ impl Game {
             if self.hero_slips_free(aggressor, attack) {
                 result.damage = 0;
             } else {
-                self.hero
-                    .set_hero_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl update.
+                self.hero.set_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl update.
                 let name = self.monster_name_or_someone_upper(aggressor);
                 let verb = if coils { "coils" } else { "swings" };
                 self.urgent_message(&format!("{name} {verb} itself around you!"));
             }
         } else if holds {
             let breathes = self.hero.has_property(SWIMMING)
-                || self.hero.hero_amphibious(&self.catalog)
-                || self.hero.hero_breathless(&self.catalog);
+                || self.hero.amphibious(&self.catalog)
+                || self.hero.breathless(&self.catalog);
             if self.is_pool(x, y) && !breathes {
                 let name = self.monster_name_upper(aggressor);
                 self.urgent_message(&format!("{name} drowns you..."));
@@ -1783,8 +1781,7 @@ impl Game {
                 if self.hero_slips_free(aggressor, attack) {
                     result.damage = 0;
                 } else {
-                    self.hero
-                        .set_hero_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl.
+                    self.hero.set_stuck_to(&mut self.display, Some(aggressor)); // Before message, for botl.
                     self.report_monster(aggressor, "grabs you!");
                     result.flags |= ATTACK_HIT;
                 }
@@ -2074,7 +2071,7 @@ impl Game {
         // A cancelled nurse is just an ordinary monster, nurses don't heal
         // those that cause petrification.
         let petrifies =
-            self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).touch_petrifies();
+            self.hero.is_polymorphed() && self.creature_type(Creature::Hero).touch_petrifies();
         if self.monsters.get(aggressor).cancelled || petrifies {
             self.report_hit(aggressor, attack);
             return;
@@ -2119,7 +2116,7 @@ impl Game {
         );
         let healing = self.rng.roll(7);
         let mut leaves = false;
-        if self.hero.hero_polymorphed() {
+        if self.hero.is_polymorphed() {
             self.hero.polymorph_hit_points += healing;
             if self.rng.below(7) == 0 {
                 // No upper limit necessary; effect is temporary.
@@ -2641,7 +2638,7 @@ impl Game {
                 result.damage = 1;
                 // This might increase current HP beyond maximum HP but it will
                 // be immediately reduced by caller.
-                if left == 1 && self.hero.hero_polymorphed() {
+                if left == 1 && self.hero.is_polymorphed() {
                     self.hero.polymorph_hit_points += 1;
                 } else if left == 1 {
                     self.hero.hit_points += 1;

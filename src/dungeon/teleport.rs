@@ -84,7 +84,7 @@ impl Game {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
         let is_engulfer = monster.is_some_and(|m| engulfer == Some(m.id()));
         let is_steed = monster.is_some_and(|m| self.hero.steed == Some(m.id()));
-        if !allow_u && self.hero.hero_at(x, y) && !is_engulfer && !is_steed {
+        if !allow_u && self.hero.is_at(x, y) && !is_engulfer && !is_steed {
             return false;
         }
         if self.level.monster_at_position(x, y).is_some() && avoid_monsters {
@@ -427,8 +427,7 @@ impl Game {
         let name = self.monster_name_never_it(monster);
         self.print_message(&format!("Teleport {name} @ <{x},{y}> where?"));
         let goal = format!("where to teleport {name}");
-        if self.get_position(&mut spot, false, Some(&goal)) >= 0
-            && !self.hero.hero_at(spot.x, spot.y)
+        if self.get_position(&mut spot, false, Some(&goal)) >= 0 && !self.hero.is_at(spot.x, spot.y)
         {
             let is_good = match position_flags {
                 None => self.relocate_position_ok(spot.x, spot.y, monster),
@@ -780,7 +779,7 @@ impl Game {
     /// C: teleport.c:noteleport_level()
     pub(crate) fn no_teleport_level_for(&self, monster_type: &MonsterType) -> bool {
         // The demon court in Gehennom keeps others from teleporting.
-        if self.hero.hero_in_gehennom(&self.topology)
+        if self.hero.is_in_gehennom(&self.topology)
             && !(monster_type.is_demon_lord() || monster_type.is_demon_prince())
         {
             let blocked = self

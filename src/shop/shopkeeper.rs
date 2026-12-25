@@ -198,10 +198,10 @@ impl Game {
                 }
             }
         }
-        if self.hero.hero_shops().contains(&room) {
+        if self.hero.shop_rooms().contains(&room) {
             self.settle_bill(Some(shopkeeper));
             self.monsters.shop_of_mut(shopkeeper).bill_state = BillState::None;
-            self.hero.remove_hero_shop(room);
+            self.hero.remove_shop(room);
         }
     }
 
@@ -531,14 +531,14 @@ impl Game {
             self.repair_shop(shopkeeper);
         }
         let hero = self.hero.position;
-        let hero_distance = self.hero.distance_to_hero(x, y);
+        let hero_distance = self.hero.distance_to(x, y);
         let in_reach =
             self.monsters.get(shopkeeper).species != PM_GRID_BUG || x == hero.x || y == hero.y;
         if hero_distance < 3 && in_reach {
             if self.monsters.is_angry(shopkeeper)
                 || (self.hero.conflict() && !self.resists_conflict(shopkeeper))
             {
-                if self.hero.hero_displaced() {
+                if self.hero.displaced() {
                     let name = self.shopkeeper_name(shopkeeper);
                     self.your(&format!("displaced image doesn't fool {name}!"));
                 }
@@ -579,7 +579,7 @@ impl Game {
                 }
                 avoid = !bad_goods;
             } else {
-                avoid = self.hero.shops[0] != 0 && self.hero.distance_to_hero(goal.x, goal.y) > 8;
+                avoid = self.hero.shops[0] != 0 && self.hero.distance_to(goal.x, goal.y) > 8;
             }
             let near_post = nethack_data::support::util::distance_squared(Coord { x, y }, goal) < 3;
             if ((robbed == 0 && bill_count == 0 && debit == 0) || avoid) && near_post {
@@ -715,7 +715,7 @@ impl Game {
             return;
         }
         let m = self.monsters.get(shopkeeper);
-        let far = !self.hero.is_within_hero_distance(m.position, 5);
+        let far = !self.hero.is_within_distance(m.position, 5);
         let shop = self.monsters.shop_of(shopkeeper);
         if far || helpless || (shop.bill_count == 0 && shop.debit == 0) {
             return;
@@ -897,7 +897,7 @@ impl Game {
         let (mut seen, mut present) = (0, 0);
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
-                if self.hero.hero_at(x, y) {
+                if self.hero.is_at(x, y) {
                     continue;
                 }
                 let Some(monster) = self.level.monster_at_position(x, y) else {
@@ -935,7 +935,7 @@ impl Game {
         let known_empty = room_letters(&self.context.loop_state.empty_shops).contains(&room);
         let nobody = |g: &mut Game| {
             g.context.loop_state.empty_shops = g.hero.shops;
-            g.hero.remove_hero_shop(room);
+            g.hero.remove_shop(room);
         };
         let Some(shopkeeper) = self.shopkeeper_of(room) else {
             // Upstream bug UB-024 (docs/upstream-bugs.md): bug-compatible
@@ -1293,7 +1293,7 @@ impl Game {
             return false;
         }
         let monster = self.level.monster_at_position(x, y);
-        let here = self.hero.hero_at(x, y);
+        let here = self.hero.is_at(x, y);
         if damage.terrain < Terrain::Room as i8 {
             // The spot mustn't be occupied.
             let m = self.monsters.get(shopkeeper);
@@ -1602,7 +1602,7 @@ impl Game {
                 self.pet_yelps(shopkeeper);
             }
         } else {
-            let known = pursues || in_shop || self.hero.is_within_hero_distance(at, 1);
+            let known = pursues || in_shop || self.hero.is_within_distance(at, 1);
             if self.hero.deaf() {
                 // See UB-022 for the order of the draws.
                 let (name, mood, his) = if nethack_data::rng::C_ARGS_RIGHT_TO_LEFT {
@@ -1654,7 +1654,7 @@ impl Game {
                 if let Some((chosen, place)) = &mut found
                     && *chosen == shopkeeper
                 {
-                    let distance = self.hero.distance_to_hero(x, y);
+                    let distance = self.hero.distance_to(x, y);
                     if distance < nearest_damage {
                         nearest_damage = distance;
                         *place = damage.place;
@@ -1680,7 +1680,7 @@ impl Game {
                 }
                 found = Some((shopkeeper, damage.place));
                 nearest_keeper = distance;
-                nearest_damage = self.hero.distance_to_hero(x, y);
+                nearest_damage = self.hero.distance_to(x, y);
             }
         }
         let Some((shopkeeper, at)) = found.filter(|_| cost != 0) else {
@@ -1707,13 +1707,13 @@ impl Game {
             return;
         }
         if in_shop {
-            if !self.hero.is_within_hero_distance(
+            if !self.hero.is_within_distance(
                 Coord {
                     x: keeper_x,
                     y: keeper_y,
                 },
                 1,
-            ) && self.hero.is_within_hero_distance(
+            ) && self.hero.is_within_distance(
                 Coord {
                     x: keeper_x,
                     y: keeper_y,
@@ -1725,7 +1725,7 @@ impl Game {
                 self.move_monster_next_to_with(shopkeeper, RLOC_NOMSG);
             }
             let m = self.monsters.get(shopkeeper);
-            if !self.hero.is_within_hero_distance(m.position, 1) {
+            if !self.hero.is_within_distance(m.position, 1) {
                 self.shopkeeper_scolds(shopkeeper, how, at, in_shop, true);
                 return;
             }
@@ -1747,7 +1747,7 @@ impl Game {
         }
         let funds =
             self.hero_extras.money_count(&self.objects) + self.monsters.shop_of(shopkeeper).credit;
-        if (!self.hero.is_within_hero_distance(at, 1) && !in_shop)
+        if (!self.hero.is_within_distance(at, 1) && !in_shop)
             || cannot_mollify
             || funds < cost
             || self.rng.below(50) == 0
@@ -2074,13 +2074,13 @@ impl Level {
 
 impl Hero {
     /// The rooms of the shops the hero is in.
-    pub(crate) fn hero_shops(&self) -> Vec<u8> {
+    pub(crate) fn shop_rooms(&self) -> Vec<u8> {
         room_letters(&self.shops)
     }
 
     /// Whether `at` is at most `n` steps from the hero.
     /// C: apply.c:um_dist(), negated
-    fn is_within_hero_distance(&self, at: Coord, n: i16) -> bool {
+    fn is_within_distance(&self, at: Coord, n: i16) -> bool {
         let Coord { x, y } = at;
         let hero = self.position;
         (hero.x - x).abs() <= n && (hero.y - y).abs() <= n
@@ -2088,7 +2088,7 @@ impl Hero {
 
     /// Takes shop room `room` off the shops the hero is in.
     /// C: shk.c:remove_ushop()
-    fn remove_hero_shop(&mut self, room: u8) {
+    fn remove_shop(&mut self, room: u8) {
         let shops = &mut self.shops;
         let length = room_letters(shops).len();
         if let Some(at) = shops[..length].iter().position(|&c| c == room) {
@@ -2107,10 +2107,10 @@ mod tests {
     fn removing_a_shop_shifts_the_rest_down_to_the_terminator() {
         let mut game = Game::new(1, 1);
         game.hero.shops = [3, 5, 4, 0, 9];
-        game.hero.remove_hero_shop(5);
+        game.hero.remove_shop(5);
         // As C's string shift: the byte after the terminator stays.
         assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
-        game.hero.remove_hero_shop(7);
+        game.hero.remove_shop(7);
         assert_eq!(game.hero.shops, [3, 4, 0, 0, 9]);
     }
 }

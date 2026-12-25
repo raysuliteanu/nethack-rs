@@ -395,7 +395,7 @@ impl HeroExtras {
     /// Names the hero after the user, unless they have a name. True if that
     /// name has a hyphen, which then does not start a role.
     /// C: unixmain.c:whoami()
-    pub(super) fn name_hero_after_user(&mut self) -> bool {
+    pub(super) fn name_after_user(&mut self) -> bool {
         if !self.player_name.is_empty() {
             return false;
         }

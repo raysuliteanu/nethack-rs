@@ -680,7 +680,7 @@ impl Game {
                         .traps
                         .iter()
                         .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
-                        .is_some_and(|t| g.hero.distance_to_hero(t.position.x, t.position.y) <= 2)
+                        .is_some_and(|t| g.hero.distance_to(t.position.x, t.position.y) <= 2)
                 };
                 if self.level.stairway_at(hero_x, hero_y).is_some()
                     || carries_treat(self)
@@ -698,9 +698,7 @@ impl Game {
 
         // The hero is out of its sight: follow the trail, or look for a way.
         if (goal.x, goal.y) == (hero_x, hero_y) && !in_sight {
-            let trail = self
-                .hero_extras
-                .hero_trail_near(Coord { x: old_x, y: old_y });
+            let trail = self.hero_extras.trail_near(Coord { x: old_x, y: old_y });
             let previous = memory.map(|p| p.previous_goal).filter(|p| p.x != 0);
             let mut new_previous = None;
             if let Some(spot) = trail {
@@ -715,7 +713,7 @@ impl Game {
                 let mut far = i32::from(FAR_AWAY) * i32::from(FAR_AWAY);
                 let mut best = (FAR_AWAY, FAR_AWAY);
                 self.do_clear_area(old_x, old_y, 9, false, |g, x, y| {
-                    let distance = g.hero.distance_to_hero(x, y);
+                    let distance = g.hero.distance_to(x, y);
                     if far > distance {
                         best = (x, y);
                         far = distance;
@@ -1110,7 +1108,7 @@ impl Game {
         if has_memory && self.pet_gets_hungry(monster) {
             return MonsterMove::Died; // Starved.
         }
-        let mut hero_distance = self.hero.distance_to_hero(old_x, old_y);
+        let mut hero_distance = self.hero.distance_to(old_x, old_y);
         // Let steeds eat and maybe throw rider during Conflict.
         if self.hero.steed == Some(monster) {
             if self.hero.conflict() && !self.resists_conflict(monster) {
@@ -1191,12 +1189,12 @@ impl Game {
             let (x, y) = (p.at.x, p.at.y);
             let leashed = self.monsters.get(monster).leashed;
             // If leashed, we drag him along.
-            if leashed && self.hero.distance_to_hero(x, y) > 4 {
+            if leashed && self.hero.distance_to(x, y) > 4 {
                 continue;
             }
             // If a guardian, try to stay close by choice.
             if !has_memory {
-                let distance = self.hero.distance_to_hero(x, y);
+                let distance = self.hero.distance_to(x, y);
                 if distance > 16 && distance >= hero_distance {
                     continue;
                 }
@@ -1376,7 +1374,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (old_x, old_y, leashed) = (m.position.x, m.position.y, m.leashed);
         let Some((p, cursed)) = chosen else {
-            if leashed && self.hero.distance_to_hero(old_x, old_y) > 4 {
+            if leashed && self.hero.distance_to(old_x, old_y) > 4 {
                 // An incredible kluge, but the only way to keep pooch near
                 // after he spends time eating or in a trap, etc.
                 return self.drag_leashed_pet(monster);

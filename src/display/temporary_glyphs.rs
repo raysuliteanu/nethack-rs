@@ -307,7 +307,7 @@ impl Game {
                 if crate::dungeon::level::is_on_map(x, y)
                     && (self.is_pool(x, y) || self.level.is_lava(x, y) || self.level.is_ice(x, y))
                 {
-                    if self.hero.blind() && !self.hero.hero_at(x, y) {
+                    if self.hero.blind() && !self.hero.is_at(x, y) {
                         self.show_glyph(x, y, GLYPH_UNEXPLORED);
                     } else {
                         self.update_location(x, y);

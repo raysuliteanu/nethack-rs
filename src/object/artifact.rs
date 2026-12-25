@@ -684,7 +684,7 @@ impl Game {
             t.flags1.bits() & artifact.target != 0
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
-                || (!self.hero.hero_polymorphed()
+                || (!self.hero.is_polymorphed()
                     && nethack_data::tables::monster_type::race_mask(
                         self.hero_extras.race.self_mask,
                     ) & artifact.target

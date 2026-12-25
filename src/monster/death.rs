@@ -779,7 +779,7 @@ impl Game {
         }
         // We don't currently trap the hero in the statue in this case but we
         // could.
-        let was_inside = self.hero.is_engulfing_hero(monster);
+        let was_inside = self.hero.is_engulfed_by(monster);
         // Stoned monster's data are still needed below.
         self.kill_monster(monster);
         if was_inside && t.digests() {
@@ -938,7 +938,7 @@ impl Game {
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         let was_swallowed = self.hero.swallowed;
-        self.hero.set_hero_stuck_to(&mut self.display, None);
+        self.hero.set_stuck_to(&mut self.display, None);
         if was_swallowed {
             self.context.death_state.swallower = None;
             let m = self.monsters.get(monster);
@@ -978,7 +978,7 @@ impl Game {
     pub(crate) fn hero_kills_monster(&mut self, monster: MonsterId, flags: u32) {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let was_inside = self.hero.is_engulfing_hero(monster);
+        let was_inside = self.hero.is_engulfed_by(monster);
         let mut bury_corpse = false;
         let no_message = flags & XKILL_NOMSG != 0;
         let mut no_corpse = flags & XKILL_NOCORPSE != 0;
@@ -1113,7 +1113,7 @@ impl Game {
         if self.rng.below(6) == 0
             && !self.catalog.monster_vitals[m.species.index()].flags.intersects(STATUS_NO_CORPSE)
             // No extra item from swallower or steed.
-            && !self.hero.hero_at(x, y)
+            && !self.hero.is_at(x, y)
             // No extra item from kops -- too easy to abuse.
             && t.symbol != S_KOP
             // No items from cloned monsters.
@@ -1309,7 +1309,7 @@ impl Game {
             };
         }
         // For each "special" damage type give extra experience.
-        let amphibious = self.hero.hero_amphibious(&self.catalog);
+        let amphibious = self.hero.amphibious(&self.catalog);
         for attack in &t.attacks {
             let kind = attack.damage_type;
             experience += if kind > AD_PHYS && kind < AD_BLND {
@@ -1413,7 +1413,7 @@ impl Game {
             let message = format!("The lapidifying {name} {how} {floor}");
             self.monsters.restore_monster_hit_points(monster, 10);
             // This can happen if previously a fog cloud.
-            if self.hero.is_engulfing_hero(monster) {
+            if self.hero.is_engulfed_by(monster) {
                 self.expel_hero(monster, false);
             }
             if t.amorphous()
@@ -1556,7 +1556,7 @@ impl Game {
 impl Hero {
     /// The hero is stuck to `monster`, or to nothing.
     /// C: mon.c:set_ustuck()
-    pub(crate) fn set_hero_stuck_to(&mut self, display: &mut Display, monster: Option<MonsterId>) {
+    pub(crate) fn set_stuck_to(&mut self, display: &mut Display, monster: Option<MonsterId>) {
         display.state.update_status = true;
         self.stuck_to = monster;
         self.saved_stuck_to = None;

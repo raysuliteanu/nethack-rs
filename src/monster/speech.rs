@@ -793,7 +793,7 @@ impl Game {
         let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
         let night = nethack_data::support::calendar::night(&now);
         let form = self.hero.current_species;
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let kindred = polymorphed && matches!(form, PM_VAMPIRE | PM_VAMPIRE_LEADER);
         let night_child =
             polymorphed && matches!(form, PM_WOLF | PM_WINTER_WOLF | PM_WINTER_WOLF_CUB);

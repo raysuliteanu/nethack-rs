@@ -41,7 +41,7 @@ impl Game {
         match creature {
             Creature::Hero => {
                 self.creature_type(creature).hates_blessings()
-                    || self.hero.hero_is_shifted_vampire(&self.catalog)
+                    || self.hero.is_shifted_vampire(&self.catalog)
             }
             Creature::Monster(m) => self.monsters.get(m).hates_blessings(),
         }
@@ -53,7 +53,7 @@ impl Game {
         match creature {
             Creature::Hero => {
                 self.creature_type(creature).hates_silver()
-                    || self.hero.hero_is_shifted_vampire(&self.catalog)
+                    || self.hero.is_shifted_vampire(&self.catalog)
             }
             Creature::Monster(m) => self.monsters.get(m).hates_silver(),
         }
@@ -84,7 +84,7 @@ impl Game {
         } else if effects.contains(SPFX_DFLAG2) {
             t.flags2.bits() & artifact.target != 0
                 || (hero
-                    && ((!self.hero.hero_polymorphed()
+                    && ((!self.hero.is_polymorphed()
                         && u64::from(self.hero_extras.race.self_mask as u32) & artifact.target
                             != 0)
                         || (artifact.target & M2_WERE.bits() != 0

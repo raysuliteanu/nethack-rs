@@ -227,8 +227,8 @@ impl Game {
         }
         self.destroy_object(statue);
         // Avoid hiding under nothing.
-        if self.hero.hero_at(x, y)
-            && self.hero.hero_polymorphed()
+        if self.hero.is_at(x, y)
+            && self.hero.is_polymorphed()
             && self.catalog.monster_types[self.hero.current_species.index()].hides_under()
             && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
         {
@@ -263,7 +263,7 @@ impl Game {
         } else {
             "comes to life"
         };
-        if self.hero.hero_at(x, y) || cause == AnimationCause::Spell {
+        if self.hero.is_at(x, y) || cause == AnimationCause::Spell {
             let m = self.monsters.get(monster);
             let room = self.level.shop_room_at(m.position.x, m.position.y);
             let shopkeeper = self.shopkeeper_of(room);

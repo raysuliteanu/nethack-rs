@@ -328,7 +328,7 @@ impl Game {
                         }
                         RayMeets::Absorbed => break,
                     }
-                } else if self.hero.hero_at(x, y) && range >= 0 {
+                } else if self.hero.is_at(x, y) && range >= 0 {
                     self.set_multi_turn(0);
                     // A ray may hit the steed instead.
                     let steed = self
@@ -739,7 +739,7 @@ impl Game {
                     damage = 0; // Can still blind the monster.
                 }
                 if !self.resists_blinding(victim)
-                    && !(ray.kind > 0 && self.hero.is_engulfing_hero(monster))
+                    && !(ray.kind > 0 && self.hero.is_engulfed_by(monster))
                     && dice_count > 2
                 {
                     // Sufficiently powerful lightning blinds monsters.
@@ -1393,7 +1393,7 @@ impl Game {
                 break;
             }
             self.context.projectile_position = Coord { x, y };
-            if self.hero.hero_at(x, y) {
+            if self.hero.is_at(x, y) {
                 self.monster_beam_hits(monster, None, wand);
                 range -= 3;
             } else if let Some(target) = self.level.monster_at_position(x, y) {
@@ -1642,7 +1642,7 @@ impl Game {
                 } else {
                     !cursed
                 };
-                if hit && !self.hero.hero_at(x, y) && self.level.boulder_can_fall(x, y) {
+                if hit && !self.hero.is_at(x, y) && self.level.boulder_can_fall(x, y) {
                     self.drop_boulder_on_monster(x, y, confused, false);
                 }
             }

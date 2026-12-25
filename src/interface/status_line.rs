@@ -360,7 +360,7 @@ impl Game {
                 "status 'reassess' before init"
             );
         }
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         for info in &STATUS_FIELDS {
             let format = if info.field == BL_TITLE && self.options.instance_flags.wc2_hitpointbar {
                 "%-30.30s"
@@ -395,7 +395,7 @@ impl Game {
     /// The hero's rank, or what they have turned into.
     /// C: botl.c:do_statusline1()
     fn status_title(&self) -> String {
-        if !self.hero.hero_polymorphed() {
+        if !self.hero.is_polymorphed() {
             return self
                 .hero_extras
                 .rank_of(self.hero.experience_level, self.flags.female)
@@ -404,7 +404,7 @@ impl Game {
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         // Capitalize the monster's name.
         let mut start = true;
-        crate::monster::names::species_name(&form, self.hero.hero_own_form_is_female(&self.flags))
+        crate::monster::names::species_name(&form, self.hero.own_form_is_female(&self.flags))
             .chars()
             .map(|c| {
                 let first = std::mem::replace(&mut start, c == ' ');
@@ -451,7 +451,7 @@ impl Game {
     /// C: botl.c:do_statusline2()
     pub(super) fn second_status_line(&mut self) -> String {
         use crate::action::eat::{SICK_NONVOMITABLE, SICK_VOMITABLE};
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let place = format!(
             "{}$:{:<2}",
             self.hero.describe_level(&self.topology),
@@ -529,7 +529,7 @@ impl Game {
         // The port lays the fields out by options, such as hitpointbar,
         // that may have changed since it last heard.
         self.tell_port_settings();
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         let index = 1 - self.interface.status_lines.current_index;
         self.interface.status_lines.current_index = index;
@@ -808,7 +808,7 @@ impl Game {
     /// C: botl.c:evaluate_and_notify_windowport()
     fn evaluate_and_notify_status(&mut self, index: usize) {
         let mut updated = 0;
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         for info in &STATUS_FIELDS {
             if self.flags.shows_status_field(info.field, polymorphed)
                 && self.evaluate_status_field(info.field, info.kind, index)

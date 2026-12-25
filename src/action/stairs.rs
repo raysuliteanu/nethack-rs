@@ -75,7 +75,7 @@ impl Game {
         };
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         if !self.hero.swallowed && you.sticks() {
-            self.hero.set_hero_stuck_to(&mut self.display, None);
+            self.hero.set_stuck_to(&mut self.display, None);
             let name = self.monster_name(holder);
             self.you(&format!("release {name}."));
             return false;
@@ -161,7 +161,7 @@ impl Game {
             return ECMD_OK;
         }
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+        if self.hero.is_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             self.hero.undetected = false;
             if self.flying() {
                 self.you("fly out of hiding."); // Lurker above.
@@ -191,8 +191,7 @@ impl Game {
                 y: hero_y,
             });
             if let Some(trap) = trap.filter(|&t| {
-                self.hero.hero_teeters_at_pit(&self.level, t)
-                    || self.hero.hero_escaped_shaft(&self.level, t)
+                self.hero.teeters_at_pit(&self.level, t) || self.hero.escaped_shaft(&self.level, t)
             }) {
                 self.trigger_trap(trap, crate::monster::trap_effects::TOOKPLUNGE);
                 return ECMD_TIME;
@@ -504,7 +503,7 @@ impl Game {
         self.free_hero_from_trap(false);
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
-        self.hero.set_hero_stuck_to(&mut self.display, None);
+        self.hero.set_stuck_to(&mut self.display, None);
         self.hero.underwater = false;
         self.hero.undetected = false;
         if !self.options.instance_flags.no_followers {

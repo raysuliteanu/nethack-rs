@@ -36,8 +36,8 @@ const LAVA_KILLER: Killer = Killer::By("molten lava");
 impl Game {
     /// The hero need not breathe, or swims.
     fn survives_in_water(&self) -> bool {
-        self.hero.hero_amphibious(&self.catalog)
-            || self.hero.hero_breathless(&self.catalog)
+        self.hero.amphibious(&self.catalog)
+            || self.hero.breathless(&self.catalog)
             || self.swimming()
     }
 
@@ -86,7 +86,7 @@ impl Game {
         }
         // If hiding on ceiling then don't automatically enter pool.
         let you = self.catalog.monster_types[self.hero.current_species.index()];
-        if self.hero.hero_polymorphed() && you.ceiling_hider() && self.hero.undetected {
+        if self.hero.is_polymorphed() && you.ceiling_hider() && self.hero.undetected {
             return false;
         }
         // Drown or burn? The hero might be a swimmer.
@@ -354,7 +354,7 @@ impl Game {
     /// The hero, who breathes water or swims, goes under.
     /// C: trap.c:drown()
     fn hero_sinks_safely(&mut self) {
-        if self.hero.hero_amphibious(&self.catalog) || self.hero.hero_breathless(&self.catalog) {
+        if self.hero.amphibious(&self.catalog) || self.hero.breathless(&self.catalog) {
             if self.flags.verbose {
                 self.print_message("But you aren't drowning.");
             }

@@ -630,7 +630,7 @@ impl Game {
             }
             if Some(monster) == self.hero.saved_stuck_to {
                 let stuck_to = self.hero.saved_stuck_to.take();
-                self.hero.set_hero_stuck_to(&mut self.display, stuck_to);
+                self.hero.set_stuck_to(&mut self.display, stuck_to);
             }
             let m = self.monsters.get(monster);
             let (x, y, undetected) = (m.position.x, m.position.y, m.undetected);

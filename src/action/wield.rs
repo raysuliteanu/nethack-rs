@@ -135,7 +135,7 @@ impl Game {
             let hand = self.hero.hands(&self.catalog, both);
             let which = if both {
                 ""
-            } else if self.hero.hero_right_handed() {
+            } else if self.hero.is_right_handed() {
                 "dominant right "
             } else {
                 "dominant left "
@@ -597,7 +597,7 @@ impl Game {
     /// C: wield.c:can_twoweapon()
     pub(crate) fn can_two_weapon(&mut self) -> bool {
         if !self.catalog.monster_types[self.hero.current_species.index()].could_two_weapon() {
-            if self.hero.hero_polymorphed() {
+            if self.hero.is_polymorphed() {
                 self.you_cant("use two weapons in your current form.");
                 return false;
             }

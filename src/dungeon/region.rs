@@ -254,7 +254,7 @@ impl Game {
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         self.level.is_hero_inside_gas_cloud()
             && !you.nonliving()
-            && !self.hero.hero_breathless(&self.catalog)
+            && !self.hero.breathless(&self.catalog)
             && !self.hero.has_property(MAGICAL_BREATHING)
             && !self.hero.has_property(POISON_RES)
     }
@@ -294,7 +294,7 @@ impl Game {
     pub(crate) fn create_gas_cloud(&mut self, x: i16, y: i16, cloud_size: i32, damage: i32) {
         const MAX_CLOUD_SIZE: i32 = 150;
         let mut inside_cloud = self.level.is_hero_inside_gas_cloud();
-        if !self.context.action.monster_moving && self.hero.hero_at(x, y) && cloud_size == 1 {
+        if !self.context.action.monster_moving && self.hero.is_at(x, y) && cloud_size == 1 {
             let unharmed = self.poison_gas_effect(crate::monster::traits::Creature::Hero)
                 == crate::monster::positions::PoisonGasEffect::None;
             inside_cloud |= damage == 0 || unharmed;
@@ -540,7 +540,7 @@ impl Game {
         }
         if !self.hero.blind() && !self.hero.swallowed {
             for &(x, y) in &spots {
-                if self.hero.hero_at(x, y) {
+                if self.hero.is_at(x, y) {
                     *within = true;
                 } else if self.display.vision.can_see_location(x, y) {
                     *seen += 1;
@@ -603,7 +603,7 @@ impl Game {
             return false;
         }
         if !t.is_silent() {
-            if self.display.vision.can_see_location(x, y) || self.hero.distance_to_hero(x, y) < 8 {
+            if self.display.vision.can_see_location(x, y) || self.hero.distance_to(x, y) < 8 {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} coughs!"));
             }

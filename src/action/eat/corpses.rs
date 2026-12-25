@@ -89,7 +89,7 @@ impl Game {
         // shouldn't eat current species when polymorphed.
         let eaten = self.catalog.monster_types[species.index()];
         let own = eaten.your_race(self.hero_extras.race.self_mask);
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let you = &self.catalog.monster_types[self.hero.current_species.index()];
         let lycanthropy = self.hero.lycanthropy;
         let kin = own
@@ -310,7 +310,7 @@ impl Game {
         }
         self.set_multi_turn(-turns);
         self.context.loop_state.multi_reason = Some("pretending to be a pile of gold".to_owned());
-        let own = crate::object::names::grammar::an(if self.hero.hero_polymorphed() {
+        let own = crate::object::names::grammar::an(if self.hero.is_polymorphed() {
             self.hero_form_name()
         } else {
             self.hero_extras.race.noun.expect("a race noun")
@@ -343,7 +343,7 @@ impl Game {
                 catches_lycanthropy = crate::monster::lycanthropy::other_were_form(species);
             }
             PM_NURSE => {
-                if self.hero.hero_polymorphed() {
+                if self.hero.is_polymorphed() {
                     self.hero.polymorph_hit_points = self.hero.polymorph_max_hit_points;
                 } else {
                     self.hero.hit_points = self.hero.max_hit_points;

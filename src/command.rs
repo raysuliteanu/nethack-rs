@@ -441,7 +441,7 @@ impl Game {
             // <0,0>, set when travel reaches its destination.
             self.print_message("No travel destination set.");
             return ECMD_OK;
-        } else if self.hero.hero_at(destination.x, destination.y) {
+        } else if self.hero.is_at(destination.x, destination.y) {
             self.you("are already here.");
             self.options.instance_flags.travel_destination =
                 nethack_data::support::coord::Coord { x: 0, y: 0 };

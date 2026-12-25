@@ -493,7 +493,7 @@ impl Game {
             self.print_message("Try again...");
             return ECMD_OK;
         }
-        if self.hero.hero_at(at.x, at.y) {
+        if self.hero.is_at(at.x, at.y) {
             self.you("are generous to yourself.");
             return ECMD_OK;
         }
@@ -1183,7 +1183,7 @@ impl Game {
             let shop = self.monsters.shop_of(shopkeeper);
             let here = shop.shop_level == self.hero.level;
             let owed = shop.bill_count != 0 || shop.debit != 0 || shop.robbed != 0;
-            if here && self.hero.hero_shops().contains(&(shop.shop_room as u8)) {
+            if here && self.hero.shop_rooms().contains(&(shop.shop_room as u8)) {
                 // Inside this shk's shop [there might be multiple resident
                 // shks if hero is in a shared wall].
                 if resident.is_none() || owed {
@@ -1225,7 +1225,7 @@ impl Game {
         let shop = self.monsters.shop_of(shopkeeper);
         let room = shop.shop_room as u8;
         let (bill_count, debit, robbed) = (shop.bill_count, shop.debit, shop.robbed);
-        let in_shop = self.hero.hero_shops().contains(&room);
+        let in_shop = self.hero.shop_rooms().contains(&room);
         let m = self.monsters.get_mut(shopkeeper);
         m.invisible = false;
         m.permanently_invisible = false;
@@ -1377,7 +1377,7 @@ impl Game {
         let mut at = self.hero.position;
         // If hero is not in this shk's shop room, or is in doorway or on
         // shk's post, put it inside.
-        if !self.hero.hero_shops().contains(&room)
+        if !self.hero.shop_rooms().contains(&room)
             || self.is_costly_adjacent(shopkeeper, at.x, at.y)
         {
             at = Coord {

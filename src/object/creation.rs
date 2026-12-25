@@ -337,7 +337,7 @@ impl Game {
             let hero_level = self.hero.level;
             let probs: &[ClassProbability] = if self.topology.is_named(hero_level, "rogue") {
                 &ROGUE_PROBS
-            } else if self.hero.hero_in_gehennom(&self.topology) {
+            } else if self.hero.is_in_gehennom(&self.topology) {
                 &HELL_PROBS
             } else {
                 &MKOBJ_PROBS
@@ -507,7 +507,7 @@ impl Game {
         }
         let excluded_flags = G_UNIQ
             | G_NOGEN
-            | if self.hero.hero_in_gehennom(&self.topology) {
+            | if self.hero.is_in_gehennom(&self.topology) {
                 G_NOHELL
             } else {
                 G_HELL

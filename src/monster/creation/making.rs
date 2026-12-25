@@ -238,7 +238,7 @@ impl Game {
                 (false, false) => S_vcdoor,
             };
         } else if self.level.is_maze
-            && !(self.topology.in_mines(self.hero.level) && self.hero.hero_in_town(&self.level))
+            && !(self.topology.in_mines(self.hero.level) && self.hero.is_in_town(&self.level))
             && !self.topology.in_sokoban(self.hero.level)
             && self.rng.below(2) != 0
         {
@@ -373,7 +373,7 @@ impl Game {
             self.flags.made_fruit = true;
         } else if appearance_type == APPEARANCE_FURNITURE && appear == S_altar {
             let alignment = self.rng.below(3) - 1;
-            let mask = if self.hero.hero_in_gehennom(&self.topology) && self.rng.below(3) != 0 {
+            let mask = if self.hero.is_in_gehennom(&self.topology) && self.rng.below(3) != 0 {
                 0
             } else {
                 match alignment {
@@ -557,7 +557,7 @@ impl Game {
     ) -> Option<MonsterId> {
         let Coord { x, y } = at;
         let any_monster = monster_type.is_none();
-        let at_hero = self.hero.hero_at(x, y);
+        let at_hero = self.hero.is_at(x, y);
         let mut allow_inventory = !creation_flags.contains(NO_MINVENT);
         let count_birth = !creation_flags.contains(MM_NOCOUNTBIRTH);
         let flags = (creation_flags & MM_IGNOREWATER) | GP_CHECKSCARY | GP_AVOID_MONPOS;
@@ -796,7 +796,7 @@ impl Game {
                     self.monster_mut(monster).peaceful = true;
                 }
             }
-            S_BAT if self.hero.hero_in_gehennom(&self.topology) && chosen_species.is_bat() => {
+            S_BAT if self.hero.is_in_gehennom(&self.topology) && chosen_species.is_bat() => {
                 self.monster_adjust_speed(monster, 2);
             }
             _ => {}
@@ -1036,7 +1036,7 @@ impl Game {
         let hero = self.hero.position;
         let place = if (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1 {
             " next to you"
-        } else if self.hero.distance_to_hero(x, y) <= BOLT_LIM * BOLT_LIM {
+        } else if self.hero.distance_to(x, y) <= BOLT_LIM * BOLT_LIM {
             " close by"
         } else {
             ""
@@ -1114,7 +1114,7 @@ impl Game {
 impl Hero {
     /// Whether the hero is in a town.
     /// C: hack.c:in_town()
-    fn hero_in_town(&self, level: &Level) -> bool {
+    fn is_in_town(&self, level: &Level) -> bool {
         level.in_town(self.position)
     }
 }

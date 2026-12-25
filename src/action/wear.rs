@@ -798,7 +798,7 @@ impl Game {
                 if self.hero.properties[STRANGLED].intrinsic != 0 {
                     self.hero.properties[STRANGLED].intrinsic = 0;
                     self.display.state.update_status = true;
-                    if self.hero.hero_breathless(&self.catalog) {
+                    if self.hero.breathless(&self.catalog) {
                         let neck = self
                             .hero
                             .body_part(&self.catalog, crate::monster::body_parts::NECK);
@@ -993,7 +993,7 @@ impl Game {
                     })
             })
         };
-        let righty = self.hero.hero_right_handed();
+        let righty = self.hero.is_right_handed();
         let left = slips(self, self.hero_extras.worn.left_ring, !righty);
         let right = slips(self, self.hero_extras.worn.right_ring, righty);
         let mut also = "";
@@ -1020,12 +1020,12 @@ impl Game {
             }
         }
         let hand = self.hero.body_part(&self.catalog, HAND);
-        let off_hand = if self.hero.hero_right_handed() {
+        let off_hand = if self.hero.is_right_handed() {
             "left "
         } else {
             "right "
         };
-        let main_hand = if self.hero.hero_right_handed() {
+        let main_hand = if self.hero.is_right_handed() {
             "right "
         } else {
             "left "
@@ -1571,7 +1571,7 @@ impl Game {
 
     /// [`Game::can_wear_object_noisy`] without the messages.
     fn can_wear_object(&self, object: ObjectId) -> Result<WornSlots, WearProblem> {
-        let polymorphed = self.hero.hero_polymorphed();
+        let polymorphed = self.hero.is_polymorphed();
         let form = self.catalog.monster_types[self.hero.current_species.index()];
         let o = self.objects.get(object);
         let object_class = &self.catalog.object_types.types[o.kind.index()];
@@ -1882,7 +1882,7 @@ impl Game {
         }
         if let Some(weapon) = w.weapon {
             let learned = !self.objects.get(weapon).buc_known;
-            let main = if self.hero.hero_right_handed() {
+            let main = if self.hero.is_right_handed() {
                 W_RINGR
             } else {
                 W_RINGL
@@ -1973,7 +1973,7 @@ impl Game {
                 self.print_message_the("ring is stuck.");
                 return;
             }
-            let main = if self.hero.hero_right_handed() {
+            let main = if self.hero.is_right_handed() {
                 w.right_ring
             } else {
                 w.left_ring

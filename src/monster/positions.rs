@@ -92,7 +92,7 @@ impl Game {
     pub(crate) fn poison_gas_effect(&self, creature: Creature) -> PoisonGasEffect {
         let t = self.creature_type(creature);
         let vampire = match creature {
-            Creature::Hero => self.hero.hero_is_shifted_vampire(&self.catalog),
+            Creature::Hero => self.hero.is_shifted_vampire(&self.catalog),
             Creature::Monster(m) => self.monsters.get(m).is_vampire_shapeshifter(),
         };
         if t.nonliving() || vampire || t.breathless() || t.immune_poison_gas() {
@@ -109,9 +109,7 @@ impl Game {
             return PoisonGasEffect::None;
         }
         if creature.is_hero()
-            && (self.hero.invulnerable
-                || self.hero.hero_breathless(&self.catalog)
-                || self.underwater())
+            && (self.hero.invulnerable || self.hero.breathless(&self.catalog) || self.underwater())
         {
             return PoisonGasEffect::None;
         }
@@ -267,8 +265,8 @@ impl Game {
                 through_door = true;
             }
         }
-        let flows_under_doors = (t.amorphous() || self.can_turn_to_fog(monster))
-            && !self.hero.is_engulfing_hero(monster);
+        let flows_under_doors =
+            (t.amorphous() || self.can_turn_to_fog(monster)) && !self.hero.is_engulfed_by(monster);
         let sees_hero = m.can_see && (!self.hero.hero_invisible() || t.perceives());
         let mut positions = Vec::new();
         loop {
@@ -352,7 +350,7 @@ impl Game {
                                 && self.level.monster_at_position(next_x, y).is_some()
                                 && self.level.worm_crosses(&self.monsters, x, y, next_x, next_y)
                                 && self.level.monster_at_position(next_x, next_y).is_none()
-                                && !self.hero.hero_at(next_x, next_y)))
+                                && !self.hero.is_at(next_x, next_y)))
                     {
                         continue;
                     }
@@ -409,7 +407,7 @@ impl Game {
                 x: next_x,
                 y: next_y,
             });
-        let (scary_x, scary_y) = if self.hero.hero_displaced() && sees_hero && believed_here {
+        let (scary_x, scary_y) = if self.hero.displaced() && sees_hero && believed_here {
             (hero_x, hero_y)
         } else {
             (next_x, next_y)
@@ -420,8 +418,8 @@ impl Game {
             }
             info |= ALLOW_SSM;
         }
-        if self.hero.hero_at(next_x, next_y) || believed_here {
-            if self.hero.hero_at(next_x, next_y) {
+        if self.hero.is_at(next_x, next_y) || believed_here {
+            if self.hero.is_at(next_x, next_y) {
                 // If it's right next to the hero, it has noticed.
                 let m = self.monsters.get_mut(monster);
                 m.believed_hero_position = Coord {
@@ -520,7 +518,7 @@ impl Game {
             y: next_y,
         }) {
             if self.level.is_fixed_teleport_trap(trap)
-                && self.hero_extras.hero_passed(Coord {
+                && self.hero_extras.trail_crosses(Coord {
                     x: next_x,
                     y: next_y,
                 })
@@ -674,14 +672,14 @@ impl Level {
 impl HeroExtras {
     /// Whether the hero's trail crosses `at`.
     /// C: track.c:hastrack()
-    fn hero_passed(&self, at: Coord) -> bool {
+    fn trail_crosses(&self, at: Coord) -> bool {
         self.track[..self.track_count as usize].contains(&at)
     }
 
     /// The spot on the hero's trail, newest first, next to `at`, unless
     /// the trail's newest spot near there is `at` itself.
     /// C: track.c:gettrack()
-    pub(super) fn hero_trail_near(&self, at: Coord) -> Option<Coord> {
+    pub(super) fn trail_near(&self, at: Coord) -> Option<Coord> {
         use crate::game_loop::UTSZ;
         let mut index = self.track_index as usize;
         for _ in 0..self.track_count {

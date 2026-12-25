@@ -180,7 +180,7 @@ impl Game {
                 .find(|t| i32::from(t.kind) == MAGIC_PORTAL)
                 .map(|t| t.position)
         {
-            let how = match self.hero.distance_to_hero(portal.x, portal.y) {
+            let how = match self.hero.distance_to(portal.x, portal.y) {
                 ..=9 => Some("hot!"),
                 10..=64 => Some("very warm."),
                 65..=144 => Some("warm."),
@@ -201,7 +201,7 @@ impl Game {
                 let m = self.monsters.get_mut(monster);
                 m.sleeping = false;
                 let (x, y) = (m.position.x, m.position.y);
-                if self.hero.distance_to_hero(x, y) > 2 {
+                if self.hero.distance_to(x, y) > 2 {
                     self.you(
                         "get the creepy feeling that somebody noticed your taking the Amulet.",
                     );
@@ -229,7 +229,7 @@ impl Game {
             .monsters
             .monster_has_prize(&self.objects, monster, prize)
         {
-            if self.hero.hero_has_prize(prize) {
+            if self.hero.has_prize(prize) {
                 found = Some((self.hero.position, Strategy::Hero(prize)));
             } else if let Some(object) = self.level.prize_on_floor(&self.objects, prize) {
                 let o = self.objects.get(object);
@@ -338,7 +338,7 @@ impl Game {
                 {
                     return;
                 }
-                if self.hero.hero_at(goal.x, goal.y) || matches!(strategy, Strategy::Hero(_)) {
+                if self.hero.is_at(goal.x, goal.y) || matches!(strategy, Strategy::Hero(_)) {
                     // The player is standing on it (or has it).
                     self.go_near_or_stay(monster, goal);
                 } else if matches!(strategy, Strategy::Floor(_)) {
@@ -393,8 +393,7 @@ impl Game {
             (m.position.x, m.position.y)
         };
         // If the hero is not around, cast healing spells.
-        if self.hero.distance_to_hero(x, y) > BOLT_LIM * BOLT_LIM
-            && m.hit_points <= m.max_hit_points - 8
+        if self.hero.distance_to(x, y) > BOLT_LIM * BOLT_LIM && m.hit_points <= m.max_hit_points - 8
         {
             let amount = self.rng.roll(8);
             self.monsters.heal_monster(monster, amount, 0);
@@ -701,7 +700,7 @@ impl ObjectStore {
 
 impl Hero {
     /// C: wizard.c:you_have()
-    fn hero_has_prize(&self, prize: Prize) -> bool {
+    fn has_prize(&self, prize: Prize) -> bool {
         let has = &self.special_items;
         match prize {
             Prize::Amulet => has.amulet,

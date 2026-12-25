@@ -289,8 +289,7 @@ impl Game {
         if self.hero.stuck_to == Some(monster) {
             if self.hero.swallowed {
                 self.expel_hero(monster, true);
-            } else if !(self.hero.hero_polymorphed() && self.creature_type(Creature::Hero).sticks())
-            {
+            } else if !(self.hero.is_polymorphed() && self.creature_type(Creature::Hero).sticks()) {
                 self.unstick_monster(monster);
             }
         }

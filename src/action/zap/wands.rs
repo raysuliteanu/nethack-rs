@@ -227,7 +227,7 @@ impl Game {
             let monster = g.level.monster_at_position(x, y);
             let mut lists = vec![g.level.buried_objects, g.level.floor_objects];
             lists.extend(monster.map(|m| g.monsters.get(m).inventory));
-            if g.hero.hero_at(x, y) {
+            if g.hero.is_at(x, y) {
                 lists.push(g.hero_extras.inventory);
             }
             for list in lists {
@@ -646,7 +646,7 @@ impl Game {
                     } else if !self.hero.deaf() {
                         let how = if !trapped {
                             "crashing sound"
-                        } else if self.hero.distance_to_hero(x, y) > 7 * 7 {
+                        } else if self.hero.distance_to(x, y) > 7 * 7 {
                             "distant explosion"
                         } else {
                             "nearby explosion"
@@ -795,7 +795,7 @@ impl Game {
                 }
                 self.display.state.update_status = true;
                 self.find_armor_class();
-                if self.hero.hero_polymorphed() {
+                if self.hero.is_polymorphed() {
                     self.cancel_hero_form();
                 }
                 learn_it = false;
@@ -870,7 +870,7 @@ impl Game {
                 let (x, y) = (self.hero.previous_position.x, self.hero.previous_position.y);
                 learn_it = (self.hero.has_property(TELEPORT_CONTROL) && !self.hero.stunned())
                     || !self.display.vision.could_see(x, y)
-                    || self.hero.distance_to_hero(x, y) >= 16;
+                    || self.hero.distance_to(x, y) >= 16;
             }
             WAN_DEATH | SPE_FINGER_OF_DEATH => {
                 let t = self.creature_type(Creature::Hero);

@@ -92,7 +92,7 @@ impl Game {
             }
             Creature::Monster(monster) => {
                 hits_saddle = self.potion_hits_saddle(monster, potion);
-                distance = self.hero.distance_to_hero(x, y);
+                distance = self.hero.distance_to(x, y);
                 self.report_potion_breaking(monster, bottle, hits_saddle.is_some(), x, y);
                 if self.rng.below(5) != 0
                     && self.monsters.get(monster).hit_points > 1

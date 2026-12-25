@@ -80,7 +80,7 @@ impl Game {
                     cloud.player_flags |= crate::dungeon::region::REG_NOT_HEROS;
                 }
                 sound = true;
-                loud |= self.hero.distance_to_hero(x, y) < 15;
+                loud |= self.hero.distance_to(x, y) < 15;
             }
         }
         if sound && !self.hero.deaf() {
@@ -127,7 +127,7 @@ impl Game {
                 m.position = Coord { x: 0, y: 0 };
                 m.state |= MOVES_WITH_BUBBLE;
             }
-            if !self.hero.swallowed && self.hero.hero_at(x, y) {
+            if !self.hero.swallowed && self.hero.is_at(x, y) {
                 cargo.push((at, Carried::Hero));
                 self.context.loop_state.hero_bubble = Some(index);
             }

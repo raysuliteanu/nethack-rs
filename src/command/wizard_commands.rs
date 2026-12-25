@@ -481,7 +481,7 @@ impl Game {
             }
             let monster = self.level.monster_at_position(at.x, at.y);
             let seen = monster.is_some_and(|m| self.can_spot_monster(m));
-            if seen || self.hero.hero_at(at.x, at.y) {
+            if seen || self.hero.is_at(at.x, at.y) {
                 if !self.get_direction(Some("which direction?")) {
                     return ECMD_CANCEL;
                 }
@@ -520,7 +520,7 @@ impl Game {
             if self.get_position(&mut at, true, Some("a monster")) < 0 || at.x < 0 {
                 return ECMD_CANCEL;
             }
-            let here = self.hero.hero_at(at.x, at.y);
+            let here = self.hero.is_at(at.x, at.y);
             let monster = if here {
                 self.hero.steed
             } else {
@@ -576,7 +576,7 @@ impl Game {
             if answer < 0 || at.x < 1 {
                 break;
             }
-            let monster = if self.hero.hero_at(at.x, at.y) {
+            let monster = if self.hero.is_at(at.x, at.y) {
                 match self.pick_steed_or_suicide() {
                     Some(steed) => Some(steed),
                     None => break,
@@ -1226,7 +1226,7 @@ impl Game {
         self.check_special_room(true);
         self.level_extras.up_destination = Default::default();
         self.level_extras.down_destination = Default::default();
-        self.hero.set_hero_stuck_to(&mut self.display, None);
+        self.hero.set_stuck_to(&mut self.display, None);
         self.hero.underwater = false;
         self.hero.undetected = false;
         self.free_dead_monsters();
@@ -1323,7 +1323,7 @@ impl Game {
         if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
             self.hero_collides_with_monster(monster);
         }
-        self.hero_extras.init_hero_track();
+        self.hero_extras.init_track();
         if self.hero_extras.worn.ball.is_some() {
             self.lift_ball_and_chain();
             self.place_ball_and_chain();

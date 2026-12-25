@@ -377,7 +377,7 @@ each item's users).
   `flags` 129, `monster` 129, `object_names` 128.
 - **Hubs by accident**: `teleport`, `vision` and `hero_movement` are widely
   used because they hold general queries (`is_on_map()`,
-  `monster_at_position()`, `hero_at()`, `is_pool()`, `blind()`, `deaf()`,
+  `monster_at_position()`, `is_at()`, `is_pool()`, `blind()`, `deaf()`,
   `terrain_at()`), not for their subject. Phase 4's reviews move such
   functions to the module of their subject.
 - **Cohesion** of the proposed directories (share of a directory's
@@ -650,7 +650,7 @@ Where it came out smaller than planned:
 
 - **5.4**: 104 of 517 `x, y` pairs became a `Coord`, not the 200 to 250
   expected. A signature changed only where about half its callers already
-  hold the point as one value; `hero_at`, `terrain_at`, `is_pool` and their
+  hold the point as one value; `is_at`, `terrain_at`, `is_pool` and their
   like are called from loops with separate variables and stay as they are.
 - **5.5**: three conversions (`shapeshifter_of()`, `mix_type()`, the empty
   slots of the artifact discoveries), not some forty. The species fields

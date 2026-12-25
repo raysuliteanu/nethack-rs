@@ -367,7 +367,7 @@ impl Game {
         self.init_options();
         self.finish_options();
         self.options.instance_flags.init_options_no_terminate = false;
-        self.hero_extras.name_hero_after_user();
+        self.hero_extras.name_after_user();
         // With no game, the dungeons are loaded for their names, which the
         // list gives.
         if self.topology.dungeons.is_empty() {
@@ -887,7 +887,7 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     game.init_options();
     game.finish_options();
     game.options.start_linux_console();
-    if game.hero_extras.name_hero_after_user() {
+    if game.hero_extras.name_after_user() {
         game.hero_extras.user_name_length = game.hero_extras.player_name.len();
     }
     game.command_line_options(&arguments);

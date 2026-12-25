@@ -287,7 +287,7 @@ impl Game {
         self.monsters.get_mut(monster).peaceful = true;
         let same_side =
             i32::from(t.alignment).signum() == i32::from(self.hero.alignment.kind).signum();
-        if same_side && self.hero.distance_to_hero(x, y) < 4 {
+        if same_side && self.hero.distance_to(x, y) < 4 {
             let tameness = self.monsters.get(monster).tameness;
             if tameness == 0 {
                 self.tame_monster(monster, None, true);
