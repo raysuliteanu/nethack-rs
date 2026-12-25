@@ -617,6 +617,18 @@ impl Game {
             let wide = reader.i32()?;
             *bound = i16::try_from(wide).map_err(|_| SaveError::Invalid("water level"))?;
         }
+        // C draws bubbles on its map, moving them up to one step beyond the
+        // inner part of these bounds; a game's bounds are well inside it.
+        let [min_x, min_y, max_x, max_y] = self.level.bubble_area.map(i32::from);
+        if min_x < 1
+            || min_y < 0
+            || max_x > COLNO as i32 - 1
+            || max_y > ROWNO as i32 - 1
+            || min_x + 1 > max_x - 1
+            || min_y + 1 > max_y - 1
+        {
+            return Err(SaveError::Invalid("water level"));
+        }
         for index in 0..count {
             let bubble = reader.structure(crate::dungeon::level::Bubble {
                 top_left: Coord { x: 0, y: 0 },
@@ -624,15 +636,21 @@ impl Game {
                 dy: 0,
                 bitmap: [0; crate::dungeon::level::MAX_BMASK + 2],
             })?;
+            let [width, height] = [bubble.bitmap[0], bubble.bitmap[1]].map(i32::from);
             let (right, bottom) = (
-                bubble.top_left.x + i16::from(bubble.bitmap[0]),
-                bubble.top_left.y + i16::from(bubble.bitmap[1]),
+                i32::from(bubble.top_left.x) + width,
+                i32::from(bubble.top_left.y) + height,
             );
+            // Each row of the bitmap is a byte, and a bubble fits between
+            // the bounds, as C's clamping assumes.
             if bubble.top_left.x < 0
                 || bubble.top_left.y < 0
-                || right > COLNO as i16
-                || bottom > ROWNO as i16
+                || right > COLNO as i32
+                || bottom > ROWNO as i32
                 || usize::from(bubble.bitmap[1]) > crate::dungeon::level::MAX_BMASK
+                || width > 8
+                || width > max_x - min_x - 1
+                || height > max_y - min_y - 1
             {
                 return Err(SaveError::Invalid("bubble"));
             }
@@ -2699,6 +2717,47 @@ mod tests {
         };
         let deep = |g: &mut Game| g.hero.level.level = i16::MAX;
         assert_eq!(panic_from_bones(far, deep, |_| {}), None);
+    }
+
+    /// The save file of a new game whose first level is the Plane of Water,
+    /// with bubbles within `area` like `bubble`, which `damage` changes.
+    fn save_with_bubble(
+        area: [i16; 4],
+        damage: impl FnOnce(&mut crate::dungeon::level::Bubble),
+    ) -> Vec<u8> {
+        use crate::dungeon::level::{Bubble, MAX_BMASK};
+        use nethack_data::support::coord::Coord;
+        damaged_save(|g| {
+            let here = g.hero.level;
+            g.topology.named_levels.insert("water".to_owned(), here);
+            g.level.bubble_area = area;
+            let mut bitmap = [0; MAX_BMASK + 2];
+            bitmap[..4].copy_from_slice(&[2, 2, 0x3, 0x3]);
+            let mut bubble = Bubble {
+                top_left: Coord { x: 10, y: 5 },
+                dx: 1,
+                dy: 0,
+                bitmap,
+            };
+            damage(&mut bubble);
+            g.level.bubbles.push(bubble);
+        })
+    }
+
+    #[test]
+    fn impossible_bubbles_are_refused() {
+        let area = [3, 1, 78, 20];
+        let wide = |b: &mut crate::dungeon::level::Bubble| {
+            b.bitmap[0] = 9;
+            b.bitmap[2] = 0xff;
+        };
+        assert_refused(&save_with_bubble(area, wide), |_| {});
+        let far = |b: &mut crate::dungeon::level::Bubble| b.top_left.x = i16::MAX - 1;
+        assert_refused(&save_with_bubble(area, far), |_| {});
+        let edge = |b: &mut crate::dungeon::level::Bubble| b.top_left.x = 0;
+        assert_refused(&save_with_bubble([-50, 1, 78, 20], edge), |_| {});
+        assert_refused(&save_with_bubble([3, 1, 78, 300], |_| {}), |_| {});
+        assert_eq!(panic_from(&save_with_bubble(area, |_| {}), |_| {}), None);
     }
 
     #[test]
