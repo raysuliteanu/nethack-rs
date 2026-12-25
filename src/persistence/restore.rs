@@ -2202,6 +2202,27 @@ mod tests {
         assert_eq!(panic_from(&save, discovered), None);
     }
 
+    /// What the hero calls a type and the discoveries are restored apart;
+    /// C reports forgetting a called type missing from the discoveries.
+    #[test]
+    fn called_types_missing_from_discoveries_are_reported_as_c_does() {
+        use nethack_data::tables::ids::POT_GAIN_LEVEL;
+        let save = damaged_save(|g| {
+            g.catalog.object_types.called_names[POT_GAIN_LEVEL.index()] = Some("up".to_owned());
+        });
+        let forgotten = |g: &mut Game| {
+            g.catalog.object_types.called_names[POT_GAIN_LEVEL.index()] = None;
+            g.undiscover_object(POT_GAIN_LEVEL);
+            let reported = "named object not in disco";
+            assert!(
+                impossibilities(g).contains(reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, forgotten), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.

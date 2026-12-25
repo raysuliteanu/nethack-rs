@@ -447,8 +447,12 @@ impl crate::game::Game {
             }
             description_index += 1;
         }
-        assert!(found, "named object not in disco");
-        types.discoveries[description_index - 1] = ObjectTypeId(0);
+        if found {
+            types.discoveries[description_index - 1] = ObjectTypeId(0);
+        } else {
+            // Only a damaged file names a type left out of the discoveries.
+            self.impossible("named object not in disco");
+        }
         if class == ids::GEM_CLASS {
             self.reprice_gems(Some(object_type)); // It's actually been unlearned.
         }
