@@ -166,7 +166,7 @@ passes on the pushed commits:
 | Command result codes (`ECMD_*`) are a flag-set type | 4 constants, 853 uses in 60 files, all `i32` | no `i32` carries a command result |
 | Attack result codes (`ATTACK_*`) are a flag-set type | 5 constants, `i32` | no `i32` carries an attack result |
 | Out-parameters are return values | 59 functions | none, or each one left is listed with its reason |
-| Functions over 300 lines are split | 17 | none, or each one left is listed with its reason |
+| Functions over 300 lines are split | 20 (17 when the plan was written) | none, or each one left is listed with its reason |
 | Iterators replace hand-written walks of the id-linked lists | counted as the phase's first step | none, or each one left is listed with its reason |
 | NH-189 (free functions) and NH-183 (duplicate predicates) | open | closed |
 
