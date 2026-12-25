@@ -157,6 +157,8 @@ function that is about to change receiver is work done twice):
 - iterators over the id-linked lists, in C's order, replace hand-written
   walks.
 
+Done on 2026-12-25: see [Phase E as done](#phase-e-as-done).
+
 Exit criteria, agreed on 2026-12-25. Phase E is done when every row is
 met, `just verify` passes on all three lanes, and the `linux` workflow
 passes on the pushed commits:
@@ -559,6 +561,124 @@ with the tty crate's sources counted. On x86-64 Linux also the tty byte
 comparison (`compare-tty --bytes 1 2 3 4`) and the command-line comparison
 (`compare-arguments`), which are the two that run the moved code in the
 real program, each with exit status 0. `just check` on every commit.
+
+## Phase E as done
+
+Phase E ran on 2026-12-25, in 39 commits (NH-192 to NH-196, NH-189,
+NH-183), by seven agents in workspaces of their own. Against its exit
+criteria:
+
+| Item | At the start | At the end |
+|---|---|---|
+| Command result codes | 4 `i32` constants | `CommandResult`, a flag set over `i32`; 229 signatures in 62 files |
+| Attack result codes | 5 `i32` constants | `AttackOutcome`, a flag set over `i32`; 26 functions in 13 files |
+| Functions with integer or boolean `&mut` parameters | 57 | 12 return the value; 45 stay, and the splits added 3 |
+| Functions over 300 lines | 20 | none (121 are over 150; 133 before) |
+| Hand-written walks of the id-linked lists | 75 | 28 use the list helpers; 47 stay |
+| NH-189, NH-183 | open | closed |
+
+- **The two types.** Both hold every `i32`, as the stage 1 rules ask.
+  `AttackOutcome` is so named because `AttackResult` was taken (C's
+  `struct mhitm_data`), and is ordered, so that C's `> M_ATTK_MISS` tests
+  stay as C writes them. Four places keep the number where C mixes a
+  command result with another `int`: `do_task()` (C's `ggetobj` adds a
+  drop's result to a count), `multi_drop_command()` (C returns that count,
+  which can be -1, as the command's flags: UB-097), `loot()` (C stores
+  `menu_loot() > 0`) and `run_occupation()` (the search and wait commands
+  also run as occupations).
+- **The splits.** The 20 functions became 108 parts, each with the `C:`
+  marker of the function it came from, along the phases their comments
+  named. Seven small private types carry what the parts share
+  (`SymbolLookup`, `SymbolMatches`, `ObjectNaming`, `LevelFlip`,
+  `ObjectChoices`, `MonsterLoot`, and the alias `AddItemAction`).
+- **NH-189.** 16 functions of `impl Game` that used no game state are
+  free functions. `free_dead_objects` stays: it is C's `dobjsfree()`,
+  empty only because the port defers no deletions.
+- **NH-183.** Six pairs joined (`night`, `role_is`, `invisible`,
+  `wields_artifact`, `knows_martial_arts` in `skill_name`, and
+  `current_room` read directly). `script_current_room` and
+  `selection_current_room` stay two: C's differ in the same way (selvar.c
+  checks that the coder exists, sp_lev.c assumes it). `Options::special_key`
+  stays: inlining it made 19 call sites longer.
+
+### The `&mut` parameters that stay
+
+The plan counted these as out-parameters. Read one by one, 45 of the 57
+are in-out: the function reads the caller's value before it writes it, so
+there is nothing to return in its place.
+
+- Read, then changed: `broken_wand_digs` (`filled`), `water_gushes_to`
+  (`pools`), `command_safety_prevention` (`found_count`), the six artifact
+  hit functions and `monster_eats_monster_brain` (`damage`, multiplied
+  and added to), `hero_lands_blow` (`hit`), `one_attack_on_monster`
+  (`to_hit`, which early returns leave changed), `seducer_takes_rings`
+  and `seducer_gives_rings` (`tried_gloves`), `add_map_symbol_description`
+  (`hit_trap`), `count_one`, `hurtle_step` (`range`), `named_form`
+  (`tries`), `turn_monster` (`faltered`), `search_for_items` (`approach`),
+  `monster_opens_door` (`can_see_it`), `novel_title` (-1 is an input),
+  `lift_object` (`count`), `read_room` (`count`), `pay_billed_items`
+  (`paid`), `read_line` (`position`).
+- Coordinates and cursors moved in place: `truncate_to_map`,
+  `find_symbol_position`, `maze_move`, `check_room`, `get_location`, and
+  the three range flips that the split of `flip_level` made of its
+  closures.
+- The save codec, which reads or writes by direction: `bool`, `pointer`,
+  `pointer_value`, `bits`, `bit`, `small_bits`, `object_by_id`.
+- The `noticed` flag of the seven trap functions (`holding_trap_opens`,
+  `falling_trap_opens`, `holding_trap_closes`, `trap_springs` and the
+  three `..._hero` ones): each leaves the flag alone on some paths and
+  assigns it, possibly false, on others, and every caller tests the call
+  inside a short-circuit `||`. A return value would need the conditions
+  rewritten.
+
+### The walks that stay
+
+The helpers (`object_chain()`, `next_here_chain()`, `monster_chain()`)
+collect a list's ids before the loop runs, which is the same as the
+hand-written walk only if the body cannot change the list. So:
+
+- 31 are not iterations: 19 loops take the head off the list on every
+  pass, 10 look an object up again after the body removed the last one,
+  and 2 are C's bypass idiom (`next_unbypassed_object`).
+- 4 are the list operations themselves: `extract_from_chain`,
+  `extract_next_here`, the sort in `reorder_inventory`,
+  `free_dead_monsters`.
+- 12 have a body that can change the list walked: `breathe_garlic`,
+  `mind_blast`, `monster_distress` and `peacefuls_respond` (each can
+  expel the hero from an engulfer onto a trap, which can make or kill
+  monsters), `fight_any_monster` (attacks kill, polymorph and split
+  puddings), `scroll_effect_remove_curse` (confused, it can make a cursed
+  secondary weapon drop), `alter_price` (each step riles only the
+  shopkeeper it finds), `monster_eats_objects`, `unearth_objects`,
+  `beam_hit_pile`, `monster_beam` and `hero_burns_up` (they take objects
+  off the list they walk).
+
+The helpers allocate. Predicates that used to stop at the first match
+(`does_block`, `carrying`, `money_count`, `object_kind_id_at`) now build
+the list first. `just bench-compare` shows no cost of it: against C on
+the same work, the port was 3.70 times faster at turns on 2026-12-23 and
+3.75 times on this phase's last commit (on a machine that was busy both
+times).
+
+### Found on the way
+
+NH-197: `make_monster` lacks two rules of C's `makemon()` (a demon prince
+is not peaceful to a hero wielding Excalibur or Demonbane; a raven is
+peaceful to one wielding a bec de corbin). Not a refactoring matter; not
+fixed here.
+
+### Verified
+
+On the phase's last commit: `just verify` on macOS, on Linux arm64 (`just
+linux verify`) and on native x86-64 Linux (`just linux-remote verify`),
+each with exit status 0; `just port-coverage` unchanged at 4,881 of 5,453.
+Each agent ran `just check` on every commit of its own, the sweeps
+nearest its changes, and `just verify` on its last commit, in a copy of
+its workspace; `just check` ran again on the joined line after each
+agent's commits were added. On x86-64 Linux also the tty byte comparison
+(`compare-tty --bytes 1 2 3 4`) and the command-line comparison
+(`compare-arguments`), each with exit status 0. Not run: `just
+check-miri`.
 
 ## Carried over from stage 1
 
