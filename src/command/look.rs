@@ -640,7 +640,8 @@ impl Game {
                 text
             } else if self.hero.hallucination() {
                 // 'monster' must actually be a statue.
-                self.random_monster_name()
+                self.program
+                    .random_monster_name(&self.catalog, &mut self.rng)
             } else {
                 String::new()
             }
@@ -1175,7 +1176,7 @@ impl Game {
         }
         let is_trap = (S_arrow_trap..S_arrow_trap + TRAPNUM as u32 - 1).contains(&index);
         let with_article = |g: &mut Game, s: &str| match article {
-            2 => g.the(s),
+            2 => g.catalog.the(&mut g.program, s),
             1 => an(s),
             _ => s.to_owned(),
         };
@@ -1681,16 +1682,6 @@ fn names_to_look_up(name: &str) -> Option<LookedUp> {
 }
 
 impl Game {
-    /// Whether the game's encyclopedia has an entry for `name`.
-    /// C: pager.c:checkfile(), with chkfilIaCheck
-    pub(super) fn check_file_has(&mut self, name: &str) -> bool {
-        let Some((names, other)) = self.catalog.look_up_names(name) else {
-            return false;
-        };
-        self.program.encyclopedia_entry(&other).is_some()
-            || (other != names.name && self.program.encyclopedia_entry(&names.name).is_some())
-    }
-
     /// Looks up `name` in the encyclopedia and shows what it has, after asking
     /// unless the player `typed` it or `without_asking`. Sets `called` (if
     /// wanted) to what the thing is called.
@@ -1749,6 +1740,18 @@ impl Game {
             self.window.display_window(window, false);
             self.destroy_window(window);
         }
+    }
+}
+
+impl Program {
+    /// Whether the game's encyclopedia has an entry for `name`.
+    /// C: pager.c:checkfile(), with chkfilIaCheck
+    pub(super) fn check_file_has(&mut self, catalog: &Catalog, name: &str) -> bool {
+        let Some((names, other)) = catalog.look_up_names(name) else {
+            return false;
+        };
+        self.encyclopedia_entry(&other).is_some()
+            || (other != names.name && self.encyclopedia_entry(&names.name).is_some())
     }
 }
 

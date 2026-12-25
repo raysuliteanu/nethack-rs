@@ -25,6 +25,7 @@ use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
 use crate::monster::body_parts::HAND;
 use crate::object::ObjectStore;
+use crate::program::Program;
 use nethack_data::support::util::{compare_ignore_case_n, find_substring_ignore_case, lower_char};
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
@@ -1099,78 +1100,6 @@ impl Game {
         name
     }
 
-    /// `s` with "the" in front unless it is a proper name.
-    /// C: objnam.c:the()
-    pub fn the(&mut self, s: &str) -> String {
-        if s.is_empty() {
-            return "the []".to_owned();
-        }
-        let b = s.as_bytes();
-        if compare_ignore_case_n(b, b"the ", 4) == 0 {
-            let mut out = s.to_owned();
-            out.replace_range(0..1, &(lower_char(b[0]) as char).to_string());
-            return out;
-        }
-        let mut insert_the = false;
-        let fruit_like_artifact = || {
-            self.catalog.fruit_from_name(b, true).is_ok()
-                && crate::object::artifact::find_artifact_by_name(
-                    &self.catalog.artifacts.list,
-                    b,
-                    false,
-                )
-                .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
-        };
-        if !b[0].is_ascii_uppercase() || fruit_like_artifact() || self.capitalized_monster_name(s) {
-            insert_the = true;
-        } else {
-            // Probably a proper name.
-            let last_space = s.rfind(' ').or_else(|| s.rfind('-'));
-            if let Some(tmp) = last_space
-                && !b[tmp + 1].is_ascii_uppercase()
-            {
-                // Capitalized adjectives; "the" unless it looks like
-                // "Unique's corpse".
-                insert_the = !s.contains('\'');
-            } else if let Some(tmp) = last_space
-                && s.find(' ').is_some_and(|first| first < tmp)
-            {
-                let of = find_substring_ignore_case(b, b" of ");
-                let mut named = find_substring_ignore_case(b, b" named ");
-                let called = find_substring_ignore_case(b, b" called ");
-                if let Some(c) = called
-                    && named.is_none_or(|n| c < n)
-                {
-                    named = Some(c);
-                }
-                if let Some(o) = of
-                    && named.is_none_or(|n| o < n)
-                {
-                    insert_the = true;
-                } else if named.is_none()
-                    && s.len() >= 31
-                    && &s[s.len() - 31..] == "Platinum Yendorian Express Card"
-                {
-                    insert_the = true;
-                }
-            }
-        }
-        let mut buf = if insert_the {
-            "the ".to_owned()
-        } else {
-            String::new()
-        };
-        buf.push_str(s);
-        buf.truncate(crate::interface::message::BUFSZ - 1);
-        buf
-    }
-
-    /// [`Game::the`] capitalized.
-    /// C: objnam.c:The()
-    pub(crate) fn the_upper(&mut self, s: &str) -> String {
-        capitalized(self.the(s))
-    }
-
     /// [`Game::object_name`] with a corpse's monster type.
     /// C: objnam.c:cxname()
     pub fn object_name_with_corpse(&mut self, object: ObjectId) -> String {
@@ -1236,7 +1165,7 @@ impl Game {
         };
         if saved_object.quantity == 1 && !buf.contains("'s ") && !buf.contains("s' ") {
             buf = if self.object_is_proper_name(object) || self.the_unique_object(object) {
-                self.the(&buf)
+                self.catalog.the(&mut self.program, &buf)
             } else {
                 an(&buf)
             };
@@ -1270,7 +1199,7 @@ impl Game {
     /// C: objnam.c:Tobjnam()
     pub fn the_object_with_verb(&mut self, object: ObjectId, verb: Option<&str>) -> String {
         let x = self.object_name(object);
-        let mut base = self.the_upper(&x);
+        let mut base = self.catalog.the_upper(&mut self.program, &x);
         if let Some(verb) = verb {
             base.push(' ');
             base.push_str(&self.objects.object_tense(&self.catalog, object, verb));
@@ -1383,7 +1312,7 @@ impl Game {
         }
         let object_class = &self.catalog.object_types.types[object_type.index()];
         if object_class.unique && object_class.name.is_some_and(|n| n == s) {
-            self.the(&s)
+            self.catalog.the(&mut self.program, &s)
         } else if self.objects.get(object).quantity == 1 {
             an(&s)
         } else {
@@ -1395,7 +1324,7 @@ impl Game {
     /// C: objnam.c:thesimpleoname()
     pub fn the_simple_object_name(&mut self, object: ObjectId) -> String {
         let s = self.simple_object_names(object);
-        self.the(&s)
+        self.catalog.the(&mut self.program, &s)
     }
 
     /// The actual name of `object`'s type, discovered or not.
@@ -1660,20 +1589,92 @@ impl Game {
         self.catalog
             .posing_object_name(&self.hero_extras, m.appearance_kind(), m.appearance)
     }
+}
+
+impl Catalog {
+    /// `s` with "the" in front unless it is a proper name.
+    /// C: objnam.c:the()
+    pub fn the(&mut self, program: &mut Program, s: &str) -> String {
+        if s.is_empty() {
+            return "the []".to_owned();
+        }
+        let b = s.as_bytes();
+        if compare_ignore_case_n(b, b"the ", 4) == 0 {
+            let mut out = s.to_owned();
+            out.replace_range(0..1, &(lower_char(b[0]) as char).to_string());
+            return out;
+        }
+        let mut insert_the = false;
+        let fruit_like_artifact = || {
+            self.fruit_from_name(b, true).is_ok()
+                && crate::object::artifact::find_artifact_by_name(&self.artifacts.list, b, false)
+                    .is_none_or(|(a, _)| compare_ignore_case_n(a.as_bytes(), b"the ", 4) == 0)
+        };
+        if !b[0].is_ascii_uppercase()
+            || fruit_like_artifact()
+            || self.capitalized_monster_name(program, s)
+        {
+            insert_the = true;
+        } else {
+            // Probably a proper name.
+            let last_space = s.rfind(' ').or_else(|| s.rfind('-'));
+            if let Some(tmp) = last_space
+                && !b[tmp + 1].is_ascii_uppercase()
+            {
+                // Capitalized adjectives; "the" unless it looks like
+                // "Unique's corpse".
+                insert_the = !s.contains('\'');
+            } else if let Some(tmp) = last_space
+                && s.find(' ').is_some_and(|first| first < tmp)
+            {
+                let of = find_substring_ignore_case(b, b" of ");
+                let mut named = find_substring_ignore_case(b, b" named ");
+                let called = find_substring_ignore_case(b, b" called ");
+                if let Some(c) = called
+                    && named.is_none_or(|n| c < n)
+                {
+                    named = Some(c);
+                }
+                if let Some(o) = of
+                    && named.is_none_or(|n| o < n)
+                {
+                    insert_the = true;
+                } else if named.is_none()
+                    && s.len() >= 31
+                    && &s[s.len() - 31..] == "Platinum Yendorian Express Card"
+                {
+                    insert_the = true;
+                }
+            }
+        }
+        let mut buf = if insert_the {
+            "the ".to_owned()
+        } else {
+            String::new()
+        };
+        buf.push_str(s);
+        buf.truncate(crate::interface::message::BUFSZ - 1);
+        buf
+    }
+
+    /// [`Catalog::the`] capitalized.
+    /// C: objnam.c:The()
+    pub(crate) fn the_upper(&mut self, program: &mut Program, s: &str) -> String {
+        capitalized(self.the(program, s))
+    }
 
     /// Whether `word` starts with a capitalized monster name (real or
     /// hallucinatory) that takes "the".
     /// C: rumors.c:CapitalMon()
-    pub(crate) fn capitalized_monster_name(&mut self, word: &str) -> bool {
+    pub(crate) fn capitalized_monster_name(&mut self, program: &mut Program, word: &str) -> bool {
         let w = word.as_bytes();
         if w.is_empty() || w[0] == lower_char(w[0]) {
             return false;
         }
-        if self.catalog.capitalized_monsters.is_none() {
-            self.init_capitalized_monsters();
+        if self.capitalized_monsters.is_none() {
+            self.init_capitalized_monsters(program);
         }
-        self.catalog
-            .capitalized_monsters
+        self.capitalized_monsters
             .as_ref()
             .expect("initialized")
             .iter()
@@ -1690,15 +1691,9 @@ impl Game {
     /// C: rumors.c:init_CapMons()
     /// C: rumors.c:unpadline()
     /// C: do_name.c:bogon_is_pname()
-    fn init_capitalized_monsters(&mut self) {
+    fn init_capitalized_monsters(&mut self, program: &mut Program) {
         let mut names = Vec::new();
-        for (i, monster_type) in self
-            .catalog
-            .monster_types
-            .iter()
-            .enumerate()
-            .skip(LOW_PM.index())
-        {
+        for (i, monster_type) in self.monster_types.iter().enumerate().skip(LOW_PM.index()) {
             if i >= NUMMONS as usize {
                 break;
             }
@@ -1713,7 +1708,7 @@ impl Game {
                 }
             }
         }
-        let file = self.program.data_file("bogusmon");
+        let file = program.data_file("bogusmon");
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {
@@ -1733,11 +1728,9 @@ impl Game {
                 names.push(String::from_utf8_lossy(start).into_owned());
             }
         }
-        self.catalog.capitalized_monsters = Some(names);
+        self.capitalized_monsters = Some(names);
     }
-}
 
-impl Catalog {
     /// The name of object type `object_type` the hero would see, with its
     /// description, and what the player calls it.
     /// C: objnam.c:obj_typename()

@@ -996,7 +996,7 @@ impl Game {
             || self.level.closed_door(hero.x, hero.y);
         let name = |g: &mut Self| {
             let name = g.distant_name(object, Game::object_name);
-            g.the_upper(&name)
+            g.catalog.the_upper(&mut g.program, &name)
         };
         if stays {
             if self.hero.blind() {

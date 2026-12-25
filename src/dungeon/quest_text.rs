@@ -310,7 +310,7 @@ impl Game {
                     &self.catalog.artifacts.list,
                     i32::from(self.hero_extras.role.quest_artifact.0),
                 );
-                let name = self.the(name);
+                let name = self.catalog.the(&mut self.program, name);
                 match name.split_once(" of ") {
                     Some((short, _)) if c == b'O' => short.to_owned(),
                     _ => name,

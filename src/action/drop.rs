@@ -431,7 +431,11 @@ impl Game {
         };
         if self.can_spot_monster(demon) {
             let who = if self.hero.hallucination() {
-                let name = crate::object::names::grammar::an(&self.random_monster_name());
+                let name = crate::object::names::grammar::an(
+                    &self
+                        .program
+                        .random_monster_name(&self.catalog, &mut self.rng),
+                );
                 crate::object::names::grammar::capitalized(name)
             } else {
                 "The picture-painting demon".to_owned()
@@ -707,7 +711,7 @@ impl Game {
             let whose = if t.made_by_hero { "your" } else { "the" };
             if self.hero.blind() && !self.hero.deaf() {
                 let what = self.object_name(object);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 self.you_hear(&format!("{what} tumble downwards."));
             } else {
                 let tumbles = self.the_object_with_verb(object, Some("tumble"));
@@ -893,7 +897,7 @@ impl Game {
             self.update_location(x, y);
             if pushed {
                 let what = self.object_name(boulder);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 if let Some(steed) = self.hero.steed {
                     let name = self.monster_name_your_upper(steed);
                     self.print_message(&format!("{name} pushes {what} into the {place}."));
@@ -915,7 +919,7 @@ impl Game {
                 if seen {
                     // Only now, as naming the boulder is to have seen it.
                     let what = self.object_name(boulder);
-                    let what = self.the(&what);
+                    let what = self.catalog.the(&mut self.program, &what);
                     let how = if fills { "fills" } else { "falls into" };
                     self.print_message(&format!(
                         "There is a large splash as {what} {how} the {place}."

@@ -435,7 +435,11 @@ impl Game {
                 2 => Some("Your skin begins to peel away.".to_owned()),
                 _ => {
                     let what = if self.hero.hallucination() {
-                        crate::object::names::grammar::an(&self.random_monster_name())
+                        crate::object::names::grammar::an(
+                            &self
+                                .program
+                                .random_monster_name(&self.catalog, &mut self.rng),
+                        )
                     } else {
                         "a green slime".to_owned()
                     };
@@ -536,7 +540,7 @@ impl Game {
             if t.type_is_proper_name() {
                 proper = true;
             } else if t.generation_flags.intersects(G_UNIQ) {
-                cause = self.the(&cause);
+                cause = self.catalog.the(&mut self.program, &cause);
                 proper = true;
             }
         }

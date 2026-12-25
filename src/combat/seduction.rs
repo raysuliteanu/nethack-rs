@@ -237,7 +237,7 @@ impl Game {
                         ("left", W_RINGL)
                     };
                     let name = self.object_name(ring);
-                    let what = self.the(&name);
+                    let what = self.catalog.the(&mut self.program, &name);
                     self.print_message(&format!("{who} puts {what} on your {side} {hand}."));
                     slot
                 }

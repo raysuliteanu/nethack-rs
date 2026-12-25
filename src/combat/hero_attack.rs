@@ -1870,7 +1870,7 @@ impl Game {
         // Ordinary egg(s).
         let what = if is_species && known {
             let kind = self.catalog.monster_types[species.index()].names[2].unwrap_or_default();
-            self.the(kind)
+            self.catalog.the(&mut self.program, kind)
         } else if count > 1 {
             "some".to_owned()
         } else {
@@ -1941,7 +1941,7 @@ impl Game {
             } else {
                 let mut whom = self.monster_name(monster);
                 let name = self.object_name(object);
-                let mut what = self.the_upper(&name);
+                let mut what = self.catalog.the_upper(&mut self.program, &name);
                 if blow.kind == BlowKind::Melee && several {
                     let one = self.singular(object, Game::object_name);
                     what = crate::object::names::grammar::capitalized(an(&one));

@@ -144,7 +144,7 @@ impl Game {
         let name = self.object_name(object);
         if special < 7 {
             let are = verb_tense(Some(s), "are");
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             self.print_message(&format!("There {are} only {special} {s} in {name}."));
             if !blind {
                 let lit = if special == 1 { "It is" } else { "They are" };
@@ -152,7 +152,7 @@ impl Game {
                 self.print_message(&format!("{lit} lit.  {shines} dimly."));
             }
         } else {
-            let name = self.the_upper(&name);
+            let name = self.catalog.the_upper(&mut self.program, &name);
             let end = if blind { "." } else { " brightly!" };
             self.print_message(&format!("{name}'s {s} burn{end}"));
         }
@@ -217,7 +217,7 @@ impl Game {
         let s = if quantity == 1 { "candle" } else { "candles" };
         let more = if special == 0 { "" } else { " more" };
         let name = self.object_name(holder);
-        let the = self.the(&name);
+        let the = self.catalog.the(&mut self.program, &name);
         self.you(&format!("attach {quantity}{more} {s} to {the}."));
         let h = self.objects.get_mut(holder);
         if special == 0 || h.age > age {
@@ -234,7 +234,7 @@ impl Game {
         }
         if quantity < 7 && full {
             let name = self.object_name(holder);
-            let the = self.the_upper(&name);
+            let the = self.catalog.the_upper(&mut self.program, &name);
             let lit = if lit { " lit" } else { "" };
             self.print_message(&format!("{the} now has seven{lit} candles attached."));
         }

@@ -252,7 +252,7 @@ impl Game {
             self.end_burn(object, false);
             if self.can_see_monster(monster) {
                 let what = self.object_name(object);
-                let what = self.the_upper(&what);
+                let what = self.catalog.the_upper(&mut self.program, &what);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 let hand = self.monsters.monster_body_part(
                     &self.catalog,

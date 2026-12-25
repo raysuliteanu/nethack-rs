@@ -1785,7 +1785,7 @@ impl Game {
             }
             if species == PM_GREEN_SLIME {
                 let kind = species_name(&t, self.monsters.get(monster).female);
-                let the = self.the_upper(kind);
+                let the = self.catalog.the_upper(&mut self.program, kind);
                 finished = format!("{the} isn't sitting well with you.");
                 if !self.hero.unchanging() {
                     self.make_slimed(5, None);

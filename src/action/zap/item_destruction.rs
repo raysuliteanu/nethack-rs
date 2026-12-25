@@ -437,7 +437,7 @@ impl Game {
                             } else {
                                 self.distant_name(object, Game::object_name)
                             };
-                            let name = self.the_upper(&name);
+                            let name = self.catalog.the_upper(&mut self.program, &name);
                             let color = self
                                 .hero
                                 .hallucination_color(&mut self.rng, Some("dark red"));

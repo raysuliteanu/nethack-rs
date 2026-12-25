@@ -1549,7 +1549,7 @@ impl Game {
         let in_container = match container {
             Some(c) if gold_count < count => {
                 let name = self.object_name(c);
-                Some(format!("in {}", self.the(&name)))
+                Some(format!("in {}", self.catalog.the(&mut self.program, &name)))
             }
             _ => None,
         };

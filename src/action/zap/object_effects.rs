@@ -209,7 +209,9 @@ impl Game {
                     } else if !self.display.vision.can_see_location(x, y) {
                         self.you_hear("a crumbling sound.");
                     } else if self.hero.hallucination() {
-                        let name = self.random_monster_name();
+                        let name = self
+                            .program
+                            .random_monster_name(&self.catalog, &mut self.rng);
                         self.print_message_the(&format!("{name} shatters."));
                     } else {
                         self.print_message_the("statue shatters.");
@@ -298,9 +300,10 @@ impl Game {
             self.print_message(&format!("{name} empty."));
         } else if self.objects.is_schroedingers_box(object) {
             let name = self.object_name(object);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             let cat = if self.hero.hallucination() {
-                self.random_monster_name()
+                self.program
+                    .random_monster_name(&self.catalog, &mut self.rng)
             } else {
                 "cat".to_owned()
             };

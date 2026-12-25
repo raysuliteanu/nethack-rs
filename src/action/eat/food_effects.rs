@@ -396,7 +396,7 @@ impl Game {
         let damage = self
             .rng
             .roll(5 + if level < 5 { level } else { 2 + level / 2 });
-        let the = self.the_upper(item);
+        let the = self.catalog.the_upper(&mut self.program, item);
         self.print_message(&format!("KABOOM!!  {the} was booby-trapped!"));
         self.wake_nearby_monsters(false);
         let hurts = self.hero.maybe_half_physical_damage(damage);

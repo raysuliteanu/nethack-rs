@@ -513,7 +513,7 @@ impl Game {
             {
                 let name = self.monster_name_upper(monster);
                 let what = self.object_name(object);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 self.print_monster_message(
                     Some(monster),
                     &format!("{name} secures the tether on {what}."),

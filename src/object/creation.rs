@@ -1,13 +1,13 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mkobj.c, shk.c, mon.c, do_name.c, do.c,
-// invent.c, light.c, objnam.c, eat.c, rnd.c and read.c. The Git history
+// from 2026. This file is derived from mkobj.c, shk.c, mon.c, do.c, invent.c,
+// light.c, do_name.c, objnam.c, eat.c, rnd.c and read.c. The Git history
 // records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Derek S. Ray, 2015.
 // Copyright (c) Robert Patrick Rankin, 2012.
-// Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Dean Luick, 1994
+// Copyright (c) Pasi Kallinen, 2018.
 // Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) 2004 by Robert Patrick Rankin
 // NetHack may be freely redistributed.  See license for details.
@@ -25,6 +25,7 @@ use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
 use crate::object::ObjectStore;
 use crate::object::*;
+use crate::program::Program;
 use crate::timer::{REVIVE_MON, ROT_CORPSE, SHRINK_GLOB, TIMER_OBJECT, TimerArg, ZOMBIFY_MON};
 use nethack_data::rng::GameRng;
 use nethack_data::tables::GenerationFlags;
@@ -1100,35 +1101,6 @@ impl Game {
             when = 25 + i64::from(self.rng.below(5)) - 2;
         }
         self.start_timer(when, TIMER_OBJECT, SHRINK_GLOB, TimerArg::Object(object));
-    }
-
-    /// The index and title of the novel called `name`, perhaps with another
-    /// spelling; else of novel `index`, if that is one.
-    /// C: do_name.c:lookup_novel()
-    pub(crate) fn find_novel(&mut self, name: &str, index: i32) -> Option<(i32, &'static str)> {
-        const SPELLINGS: [(&str, usize); 5] = [
-            ("The Color of Magic", 0),
-            ("Sorcery", 4),
-            ("Masquerade", 17),
-            ("The Amazing Maurice", 27),
-            ("Thud", 33),
-        ];
-        let the_name = self.the_upper(name);
-        let spelled = SPELLINGS.iter().find(|(other, _)| {
-            let name = if other.starts_with("The ") {
-                &the_name
-            } else {
-                name
-            };
-            name.eq_ignore_ascii_case(other)
-        });
-        let found = spelled.map(|&(_, i)| i).or_else(|| {
-            NOVELS.iter().position(|title| {
-                name.eq_ignore_ascii_case(title) || the_name.eq_ignore_ascii_case(title)
-            })
-        });
-        let index = found.or_else(|| usize::try_from(index).ok())?;
-        Some((index as i32, NOVELS.get(index)?))
     }
 
     /// What follows a change to whether `object`, which shone as far as
@@ -2317,6 +2289,42 @@ impl Game {
             self.extract_object(content);
             self.free_object_tree(content);
         }
+    }
+}
+
+impl Catalog {
+    /// The index and title of the novel called `name`, perhaps with another
+    /// spelling; else of novel `index`, if that is one.
+    /// C: do_name.c:lookup_novel()
+    pub(crate) fn find_novel(
+        &mut self,
+        program: &mut Program,
+        name: &str,
+        index: i32,
+    ) -> Option<(i32, &'static str)> {
+        const SPELLINGS: [(&str, usize); 5] = [
+            ("The Color of Magic", 0),
+            ("Sorcery", 4),
+            ("Masquerade", 17),
+            ("The Amazing Maurice", 27),
+            ("Thud", 33),
+        ];
+        let the_name = self.the_upper(program, name);
+        let spelled = SPELLINGS.iter().find(|(other, _)| {
+            let name = if other.starts_with("The ") {
+                &the_name
+            } else {
+                name
+            };
+            name.eq_ignore_ascii_case(other)
+        });
+        let found = spelled.map(|&(_, i)| i).or_else(|| {
+            NOVELS.iter().position(|title| {
+                name.eq_ignore_ascii_case(title) || the_name.eq_ignore_ascii_case(title)
+            })
+        });
+        let index = found.or_else(|| usize::try_from(index).ok())?;
+        Some((index as i32, NOVELS.get(index)?))
     }
 }
 

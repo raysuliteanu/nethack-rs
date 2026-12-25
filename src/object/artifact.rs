@@ -626,7 +626,9 @@ impl Game {
             || (bad_alignment && self.rng.below(4) == 0)
         {
             let name = self.object_name(object);
-            let name = crate::object::names::grammar::possessive(&self.the(&name));
+            let name = crate::object::names::grammar::possessive(
+                &self.catalog.the(&mut self.program, &name),
+            );
             self.you(&format!("are blasted by {name} power!"));
             touch = ArtifactTouch::Blasted;
             let dice = if self.hero.has_property(ANTIMAGIC) {

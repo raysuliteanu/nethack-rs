@@ -660,7 +660,7 @@ impl Game {
             }
             let form = species_name(&t, self.flags.female).to_owned();
             let form = if the_unique_monster(&t) {
-                self.the(&form)
+                self.catalog.the(&mut self.program, &form)
             } else if t.type_is_proper_name() {
                 form
             } else {

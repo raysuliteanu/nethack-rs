@@ -1375,7 +1375,7 @@ impl Game {
             crate::dungeon::trap::TT_INFLOOR => {
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
-                return format!("stuck in {}", self.the(surface));
+                return format!("stuck in {}", self.catalog.the(&mut self.program, surface));
             }
             _ => {}
         }

@@ -695,7 +695,7 @@ impl Game {
             return ECMD_OK;
         };
         let name = self.object_name(instrument);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         self.you(&if self.hero.deaf() {
             format!("can feel {name} emitting vibrations.")
         } else {

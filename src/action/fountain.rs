@@ -169,7 +169,11 @@ impl Game {
             self.you_hear("something hissing!");
         } else {
             let what = if self.hero.hallucination() {
-                plural(&self.random_monster_name())
+                plural(
+                    &self
+                        .program
+                        .random_monster_name(&self.catalog, &mut self.rng),
+                )
             } else {
                 "snakes".to_owned()
             };
@@ -870,7 +874,7 @@ impl Game {
         };
         if self.objects.get(object).class != POTION_CLASS {
             let name = self.object_name(object);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             self.you(&format!("hold {name} under the tap."));
             if self.water_damage(object, true) == ErosionOutcome::Nothing {
                 self.print_message("Nothing seems to happen.");
@@ -884,7 +888,7 @@ impl Game {
             ""
         };
         let name = self.object_name(object);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         self.you(&format!("pour {one}{name} down the drain."));
         let mut names_it = true;
         match self.objects.get(object).kind {
@@ -1123,7 +1127,11 @@ impl Game {
             }
             RIN_AGGRAVATE_MONSTER => {
                 let what = if self.hero.hallucination() {
-                    plural(&self.random_monster_name())
+                    plural(
+                        &self
+                            .program
+                            .random_monster_name(&self.catalog, &mut self.rng),
+                    )
                 } else {
                     "flies".to_owned()
                 };

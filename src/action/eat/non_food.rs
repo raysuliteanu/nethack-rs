@@ -54,7 +54,7 @@ impl Game {
         let turns = self.hero.intrinsic_timeout_of(STUNNED) + i64::from(self.rng.below(10));
         self.make_stunned(turns, true);
         let name = self.object_name(object);
-        let the = self.the(&name);
+        let the = self.catalog.the(&mut self.program, &name);
         let o = self.objects.get(object);
         let (cursed, worn) = (o.cursed, o.worn_mask);
         if (self.hero_extras.worn.weapon == Some(object) && self.welded(object))

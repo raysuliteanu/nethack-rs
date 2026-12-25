@@ -105,7 +105,7 @@ impl Game {
     /// `name` of `object` with the article it takes.
     fn with_article(&mut self, object: ObjectId, name: &str) -> String {
         if self.object_is_proper_name(object) {
-            self.the(name)
+            self.catalog.the(&mut self.program, name)
         } else {
             an(name)
         }
@@ -135,7 +135,9 @@ impl Game {
             (None, None) => unreachable!("a missile has a name or is an object"),
         };
         let what = match object {
-            Some(object) if self.object_is_proper_name(object) => self.the(&called),
+            Some(object) if self.object_is_proper_name(object) => {
+                self.catalog.the(&mut self.program, &called)
+            }
             Some(_) if quantity > 1 => called,
             _ => an(&called),
         };
@@ -720,7 +722,7 @@ impl Game {
                 "the pie".to_owned()
             } else {
                 let what = self.object_name(object);
-                self.the(&what)
+                self.catalog.the(&mut self.program, &what)
             };
             self.print_message(&format!("{name} is blinded by {what}."));
         }
@@ -741,7 +743,7 @@ impl Game {
                 || (verb == "hit" && self.hero.is_engulfing_hero(monster)));
         let misses = verb == "miss";
         let verb = verb_tense(Some(what), verb);
-        let the = self.the_upper(what);
+        let the = self.catalog.the_upper(&mut self.program, what);
         let whom = if known {
             if misses && self.monsters.get(monster).tameness != 0 {
                 self.monster_name_never_it(monster)
@@ -1077,7 +1079,7 @@ impl Game {
                 "drop"
             };
             let name = self.missile_name(missile);
-            let the = self.the_upper(&name);
+            let the = self.catalog.the_upper(&mut self.program, &name);
             let verb = self.objects.object_tense(&self.catalog, missile, verb);
             self.print_message(&format!("{the} {verb} onto the sink."));
         } else if self.context.fight_state.volley.count > 1
@@ -1090,7 +1092,7 @@ impl Game {
                     .is_some_and(|archer| self.can_see_monster(archer)))
         {
             let name = self.missile_name(missile);
-            let the = self.the_upper(&name);
+            let the = self.catalog.the_upper(&mut self.program, &name);
             self.print_message(&format!("{the} misses."));
         }
     }

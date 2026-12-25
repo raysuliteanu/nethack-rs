@@ -16,6 +16,7 @@ use crate::dungeon::level::Level;
 use crate::dungeon::level::Terrain;
 use crate::dungeon::level::is_on_map;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::creation::APPEARANCE_NOTHING;
@@ -23,6 +24,8 @@ use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKIL
 use crate::monster::names::species_name;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, possessive};
+use crate::program::Program;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Attack;
 use nethack_data::tables::DamageType;
@@ -354,7 +357,9 @@ impl Game {
                     continue;
                 };
                 if hallucinated {
-                    name = self.hallucinated_explosion(20);
+                    name = self
+                        .program
+                        .hallucinated_explosion(&self.catalog, &mut self.rng, 20);
                 }
                 self.blast_hits_monster(
                     monster,
@@ -372,7 +377,9 @@ impl Game {
         if let Some(hurt) = caught {
             if self.flags.verbose && (kind < 0 || source != BlastSource::Scroll) {
                 if hallucinated {
-                    name = self.hallucinated_explosion(i32::MAX);
+                    name =
+                        self.program
+                            .hallucinated_explosion(&self.catalog, &mut self.rng, i32::MAX);
                 }
                 let shown = unmorphed.as_deref().unwrap_or(&name);
                 self.you(&format!("are caught in the {shown}!"));
@@ -531,19 +538,6 @@ impl Game {
         };
         let slightly = if digests { "" } else { "slightly " };
         self.print_message(&format!("{name} gets {slightly}{how}!"));
-    }
-
-    /// Whose explosion a hallucinating hero takes it for, preferably without
-    /// a capital letter.
-    fn hallucinated_explosion(&mut self, tries: i32) -> String {
-        let mut tried = 0;
-        loop {
-            let who = self.random_monster_name();
-            tried += 1;
-            if !who.starts_with(|c: char| c.is_ascii_uppercase()) || tried >= tries {
-                return format!("{} explosion", possessive(&who));
-            }
-        }
     }
 
     /// An explosion at `middle`, called `name`, reaches `monster` in
@@ -1022,6 +1016,26 @@ impl Game {
             fragment.stopped = true;
         }
         self.context.loop_state.thrown_object = None;
+    }
+}
+
+impl Program {
+    /// Whose explosion a hallucinating hero takes it for, preferably without
+    /// a capital letter.
+    fn hallucinated_explosion(
+        &mut self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        tries: i32,
+    ) -> String {
+        let mut tried = 0;
+        loop {
+            let who = self.random_monster_name(catalog, rng);
+            tried += 1;
+            if !who.starts_with(|c: char| c.is_ascii_uppercase()) || tried >= tries {
+                return format!("{} explosion", possessive(&who));
+            }
+        }
     }
 }
 

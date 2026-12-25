@@ -257,7 +257,7 @@ impl Game {
         let peaceful = shopkeeper.is_some_and(|s| self.monsters.get(s).peaceful);
         let mut loss = 0;
         let name = self.object_name(container);
-        let the = self.the(&name);
+        let the = self.catalog.the(&mut self.program, &name);
         self.print_message(&format!("In fact, you've totally destroyed {the}."));
         // Put the contents on ground at the hero's feet.
         while let Some(object) = self.objects.get(container).contents {
@@ -509,7 +509,7 @@ impl Game {
             let (broken, locked) = (o.lock_broken, o.locked);
             if !self.can_reach_floor(true) {
                 let name = self.object_name(object);
-                let the = self.the(&name);
+                let the = self.catalog.the(&mut self.program, &name);
                 self.you_cant(&format!("reach {the} from up here."));
                 return Err(true);
             }
@@ -1272,7 +1272,7 @@ impl Game {
             }
             17..=20 => {
                 let name = self.object_name(container);
-                let the = self.the(&name);
+                let the = self.catalog.the(&mut self.program, &name);
                 self.print_message(&format!("A cloud of noxious gas billows from {the}."));
                 if self.rng.below(3) != 0 {
                     self.hero_is_poisoned(
@@ -1350,7 +1350,7 @@ impl Game {
             self.hero.random_color(&mut self.rng)
         };
         let name = self.object_name(container);
-        let the = self.the(&name);
+        let the = self.catalog.the(&mut self.program, &name);
         self.print_message(&format!("A cloud of {kind} gas billows from {the}."));
         if !self.hero.stunned() {
             if self.hero.hallucination() {

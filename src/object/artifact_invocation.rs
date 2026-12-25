@@ -149,7 +149,7 @@ impl Game {
     /// essential.
     fn artifact_ignores_hero(&mut self, object: ObjectId) {
         let name = self.object_name(object);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         let are = self.objects.object_tense(&self.catalog, object, "are");
         self.you_feel(&format!("that {name} {are} ignoring you."));
         let more = self.rng.dice(3, 10);

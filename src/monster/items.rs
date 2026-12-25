@@ -240,7 +240,7 @@ impl Game {
                     |g| g.monster_name(monster),
                     |g| {
                         if g.hero.hallucination() {
-                            g.random_monster_name()
+                            g.program.random_monster_name(&g.catalog, &mut g.rng)
                         } else {
                             "ghost".to_owned()
                         }
@@ -1903,7 +1903,7 @@ impl Game {
         }
         let Some(target) = target else { return }; // Shouldn't happen.
         let name = self.object_name(target);
-        let weapon = self.the(&name);
+        let weapon = self.catalog.the(&mut self.program, &name);
         let mut hand = self.hero.body_part(&self.catalog, HAND).to_owned();
         if self.objects.bimanual(&self.catalog, target) {
             hand = String::from_utf8_lossy(&crate::object::names::grammar::make_plural(

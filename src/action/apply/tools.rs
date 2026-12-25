@@ -168,7 +168,7 @@ impl Game {
             self.you("give yourself a facial.");
         } else {
             let name = self.object_name(object);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             let what = if several {
                 format!("one of {}", plural(&name))
             } else {
@@ -403,7 +403,7 @@ impl Game {
                 || terrain < Terrain::IronBars
                 || terrain >= Terrain::Ice;
             let name = self.object_name_with_verb(object, Some("slip"));
-            let name = self.the_upper(&name);
+            let name = self.catalog.the_upper(&mut self.program, &name);
             let where_ = if self.hero.swallowed {
                 "out of your reach"
             } else if away {
@@ -530,7 +530,7 @@ impl Game {
         let (object_type, class, quantity, object_known) = (o.kind, o.class, o.quantity, o.known);
         if object == stone && quantity == 1 {
             let name = self.object_name(object);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             self.you_cant(&format!("rub {name} on itself."));
             return ECMD_OK;
         }
@@ -548,7 +548,7 @@ impl Game {
                 self.print_message("Oh, wow, look at the pretty shards.");
             } else {
                 let name = self.object_name(object);
-                let name = self.the(&name);
+                let name = self.catalog.the(&mut self.program, &name);
                 let one = if quantity > 1 { "one of " } else { "" };
                 self.print_message(&format!("A sharp crack shatters {one}{name}."));
             }
@@ -962,7 +962,7 @@ impl Game {
                 if is_proper_name {
                     name.to_owned()
                 } else {
-                    self.the_upper(name)
+                    self.catalog.the_upper(&mut self.program, name)
                 }
             };
             let trapped = self
@@ -1142,7 +1142,7 @@ impl Game {
         let invoking =
             is_relic && self.is_invocation_spot(at) && self.level.stairway_at(at.x, at.y).is_none();
         let name = self.object_name(object);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         self.you(&format!("ring {name}."));
         if self.underwater() || (self.hero.swallowed && ordinary) {
             self.print_message("But the sound is muffled.");
@@ -1551,7 +1551,7 @@ impl Game {
                 let name = self.monster_name(steed);
                 self.you(&format!("aren't very skilled at reaching from {name}."));
                 let name = self.trap_name(trap_type as u8, false);
-                let name = self.the(&name);
+                let name = self.catalog.the(&mut self.program, &name);
                 if self.ask_yes_or_no(&format!("Continue your attempt to set {name}?")) != b'y' {
                     self.context.loop_state.trap_setting.object = None;
                     return;
@@ -1618,7 +1618,7 @@ impl Game {
                 self.add_damage(at.x, at.y, 0); // Schedule removal.
             }
             let name = self.trap_name(trap_type as u8, false);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             if !info.bungled {
                 self.you(&format!("finish arming {name}."));
             }

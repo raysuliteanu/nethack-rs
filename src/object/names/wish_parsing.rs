@@ -1355,7 +1355,9 @@ impl Game {
         if let Some(mut name) = given {
             if self.objects.get(object).kind == SPE_NOVEL {
                 let index = self.objects.get(object).corpse_species;
-                if let Some((index, title)) = self.find_novel(&name, index) {
+                if let Some((index, title)) =
+                    self.catalog.find_novel(&mut self.program, &name, index)
+                {
                     self.objects.get_mut(object).corpse_species = index;
                     name = title.to_owned();
                 }

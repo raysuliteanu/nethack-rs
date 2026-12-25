@@ -530,7 +530,7 @@ impl Game {
             return;
         }
         let name = self.object_name(object);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         let how = if t.slithy() {
             "coil up around"
         } else {

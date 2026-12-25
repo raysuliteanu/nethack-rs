@@ -1078,7 +1078,7 @@ impl Game {
             && self.objects.get(o).special < 0
         {
             let name = self.object_name(o);
-            let name = capitalized(self.the(&name));
+            let name = capitalized(self.catalog.the(&mut self.program, &name));
             let glows = if self.hero.blind() {
                 ""
             } else {

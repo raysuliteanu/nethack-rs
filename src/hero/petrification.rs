@@ -70,7 +70,7 @@ impl Game {
         } else if t.type_is_proper_name() {
             self.make_stoned(5, None, Some(Killer::By(name)));
         } else {
-            let name = self.the(name);
+            let name = self.catalog.the(&mut self.program, name);
             self.make_stoned(5, None, Some(Killer::By(&name)));
         }
         true

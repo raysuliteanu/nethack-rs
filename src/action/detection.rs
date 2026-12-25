@@ -951,7 +951,7 @@ impl Game {
     pub(crate) fn use_crystal_ball(&mut self, ball: ObjectId) {
         if self.hero.blind() {
             let name = self.object_name(ball);
-            let name = self.the(&name);
+            let name = self.catalog.the(&mut self.program, &name);
             self.print_message(&format!("Too bad you can't see {name}."));
             return;
         }
@@ -1001,7 +1001,7 @@ impl Game {
             return;
         }
         let name = self.object_name(ball);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         self.you(&format!("peer into {name}..."));
         let turns = self.rng.roll(if charged { 10 } else { 2 });
         self.set_multi_turn(-turns);

@@ -388,7 +388,8 @@ impl Game {
             if !self.hero.blind() {
                 // If hallucinating, you can't tell it's a statue.
                 let what = if self.hero.hallucination() {
-                    self.random_monster_name()
+                    self.program
+                        .random_monster_name(&self.catalog, &mut self.rng)
                 } else {
                     "statue".to_owned()
                 };

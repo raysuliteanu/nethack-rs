@@ -289,7 +289,7 @@ impl Game {
             && self.objects.get(object).corpse_species == i32::from(PM_LICHEN.0)
         {
             let name = self.object_name_with_corpse(object);
-            let name = self.the_upper(&name);
+            let name = self.catalog.the_upper(&mut self.program, &name);
             let turn = self.objects.object_tense(&self.catalog, object, "turn");
             let color = if self.hero.blind() {
                 "wrinkled"
@@ -317,12 +317,12 @@ impl Game {
             if potion_type == POT_SICKNESS && !poisoned {
                 let name = self.object_name(potion);
                 let buf = if potion_quantity > 1 {
-                    format!("One of {}", self.the(&name))
+                    format!("One of {}", self.catalog.the(&mut self.program, &name))
                 } else {
-                    self.the_upper(&name)
+                    self.catalog.the_upper(&mut self.program, &name)
                 };
                 let name = self.object_name(object);
-                let name = self.the(&name);
+                let name = self.catalog.the(&mut self.program, &name);
                 self.print_message(&format!("{buf} forms a coating on {name}."));
                 self.objects.get_mut(object).trapped = true;
                 self.poof(potion);
@@ -336,7 +336,7 @@ impl Game {
                 )
             {
                 let name = self.object_name(object);
-                let name = self.the(&name);
+                let name = self.catalog.the(&mut self.program, &name);
                 self.print_message(&format!("A coating wears off {name}."));
                 self.objects.get_mut(object).trapped = false;
                 self.poof(potion);
@@ -473,7 +473,8 @@ impl Game {
             return;
         }
         let what = if self.hero.hallucination() {
-            self.random_monster_name()
+            self.program
+                .random_monster_name(&self.catalog, &mut self.rng)
         } else {
             "ghost".to_owned()
         };

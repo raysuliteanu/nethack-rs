@@ -260,7 +260,7 @@ impl Game {
     fn rock_falls_on_hero(&mut self, trap: usize) {
         let hero = self.hero.position;
         let ceiling = self.ceiling(hero);
-        let ceiling = self.the(ceiling);
+        let ceiling = self.catalog.the(&mut self.program, ceiling);
         if self.level.trap_is_empty(&mut self.rng, trap) {
             self.print_message(&format!(
                 "A trap door in {ceiling} opens, but nothing falls out!"
@@ -1649,7 +1649,7 @@ impl Game {
             Some(box_) => self.object_name(box_),
             None => self.surface(hero.x, hero.y).to_owned(),
         };
-        let source = self.the(&source);
+        let source = self.catalog.the(&mut self.program, &source);
         let under_water = match box_.filter(|&box_| !self.objects.carried(box_)) {
             Some(box_) => {
                 let o = self.objects.get(box_);

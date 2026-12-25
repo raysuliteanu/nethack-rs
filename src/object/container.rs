@@ -86,7 +86,7 @@ impl Game {
     /// "the" and the name of `object`.
     pub(crate) fn the_object_name(&mut self, object: ObjectId) -> String {
         let name = self.object_name(object);
-        self.the(&name)
+        self.catalog.the(&mut self.program, &name)
     }
 
     /// A menu's plain selectable line.
@@ -949,7 +949,8 @@ impl Game {
         self.objects.get_mut(box_).special = 0;
         if acts {
             let cat = if self.hero.hallucination() {
-                self.random_monster_name()
+                self.program
+                    .random_monster_name(&self.catalog, &mut self.rng)
             } else {
                 "housecat".to_owned()
             };

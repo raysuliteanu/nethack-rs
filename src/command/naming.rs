@@ -595,7 +595,7 @@ impl Game {
             };
             let names = [role, rank, &bogus, &bogus, rogue, "Wibbly Wobbly"];
             let name = names[self.rng.below_on_display_rng(6) as usize];
-            let buf = self.the_upper(&buf);
+            let buf = self.catalog.the_upper(&mut self.program, &buf);
             let s = if plural { "" } else { "s" };
             self.print_message(&format!("{buf} decide{s} to call you \"{name}.\""));
             return;

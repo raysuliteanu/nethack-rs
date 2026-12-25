@@ -299,8 +299,11 @@ impl Game {
             let unique = monster
                 .generation_flags
                 .intersects(nethack_data::tables::ids::G_UNIQ);
-            let named = if self.capitalized_monster_name(name) {
-                self.the(name)
+            let named = if self
+                .catalog
+                .capitalized_monster_name(&mut self.program, name)
+            {
+                self.catalog.the(&mut self.program, name)
             } else if unique {
                 name.to_owned()
             } else {
@@ -326,7 +329,7 @@ impl Game {
                 self.catalog.simple_type_name(&self.hero_extras, kind)
             };
             let named = if unique {
-                self.the(&name)
+                self.catalog.the(&mut self.program, &name)
             } else {
                 crate::object::names::grammar::an(&name)
             };

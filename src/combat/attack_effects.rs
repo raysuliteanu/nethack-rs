@@ -2555,7 +2555,7 @@ impl Game {
             };
             let pass = crate::object::names::grammar::verb_tense(Some(&what), "pass");
             let whose = if thrown {
-                self.the_upper(&what)
+                self.catalog.the_upper(&mut self.program, &what)
             } else {
                 let whose = match aggressor {
                     Creature::Hero => "Your".to_owned(),

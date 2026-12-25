@@ -214,7 +214,7 @@ impl Game {
             "drop"
         };
         let what = self.object_name_with_verb(object, Some(verb));
-        let what = self.the_upper(&what);
+        let what = self.catalog.the_upper(&mut self.program, &what);
         let terrain = self.level.terrain_at(hero.x, hero.y);
         let dropped = if self.hero.swallowed {
             format!("Oops!  {what} out of your reach!")

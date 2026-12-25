@@ -395,7 +395,7 @@ impl Game {
             }
             _ => {
                 // To floor beneath it.
-                let what = self.the(&name);
+                let what = self.catalog.the(&mut self.program, &name);
                 let from = crate::object::names::grammar::possessive(&self.monster_name(monster));
                 self.you(&format!("yank {what} from {from} {hand}!"));
                 self.object_no_longer_held(weapon);
@@ -738,7 +738,8 @@ impl Game {
                     "stone".to_owned()
                 } else if glyph_is_map_symbol(glyph) {
                     let symbol = &nethack_data::tables::DEFSYMS[glyph_map_symbol(glyph) as usize];
-                    self.the(symbol.explanation.unwrap_or(""))
+                    self.catalog
+                        .the(&mut self.program, symbol.explanation.unwrap_or(""))
                 } else {
                     "an unknown obstacle".to_owned()
                 };

@@ -422,7 +422,7 @@ impl Game {
         } else if need_dir && !self.get_direction(None) {
             if !self.hero.blind() {
                 let name = self.object_name(object);
-                let name = self.the_upper(&name);
+                let name = self.catalog.the_upper(&mut self.program, &name);
                 self.print_message(&format!("{name} glows and fades."));
             }
         } else if need_dir && (self.hero.dx, self.hero.dy, self.hero.dz) == (0, 0, 0) {
@@ -459,7 +459,7 @@ impl Game {
     fn backfire(&mut self, object: ObjectId) {
         self.objects.get_mut(object).in_use = true;
         let name = self.object_name(object);
-        let name = self.the_upper(&name);
+        let name = self.catalog.the_upper(&mut self.program, &name);
         self.print_message(&format!("{name} suddenly explodes!"));
         let n = i32::from(self.objects.get(object).special) + 2;
         let damage = self.rng.dice(n, 6);
@@ -1600,7 +1600,7 @@ impl Game {
                     let name = self.trap_name(trap_type, false);
                     let the = hallucinating && self.rng.below(4) == 0;
                     let name = if the {
-                        format!("{}!", self.the(&name))
+                        format!("{}!", self.catalog.the(&mut self.program, &name))
                     } else {
                         format!("{}.", crate::object::names::grammar::an(&name))
                     };

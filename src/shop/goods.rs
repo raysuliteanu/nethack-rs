@@ -831,13 +831,13 @@ impl Game {
             if price == 0 {
                 let name = self.shopkeeper_name_upper(shopkeeper);
                 let what = self.object_name(object);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 self.print_message(&format!("{name} has no interest in {what}."));
                 return;
             }
             if !in_inventory {
                 let what = self.object_name(object);
-                let what = self.the_upper(&what);
+                let what = self.catalog.the_upper(&mut self.program, &what);
                 let zorkmids = self.hero.currency(&mut self.rng, price);
                 let each = if quantity > 1 { " each" } else { "" };
                 self.print_message(&format!("{what} will cost you {price} {zorkmids}{each}."));
@@ -870,7 +870,7 @@ impl Game {
                 ""
             };
             let what = self.object_name(object);
-            let what = self.the(&what);
+            let what = self.catalog.the(&mut self.program, &what);
             let zorkmids = self.hero.currency(&mut self.rng, price);
             let each = if quantity > 1 { " each" } else { "" };
             self.print_message_the(&format!(

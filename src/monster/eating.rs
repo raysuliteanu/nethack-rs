@@ -41,7 +41,7 @@ impl Game {
         }
         if !engulfs && self.display.vision.can_see_location(x, y) {
             let name = self.distant_name(container, Game::object_name);
-            let name = self.the_upper(&name);
+            let name = self.catalog.the_upper(&mut self.program, &name);
             let name = crate::object::names::grammar::possessive(&name);
             let floor = self.surface(x, y);
             self.print_message(&format!("{name} contents spill out onto the {floor}."));

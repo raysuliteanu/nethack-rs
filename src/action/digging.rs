@@ -673,7 +673,7 @@ impl Game {
             }
             1 => {
                 let what = self.object_name(tool);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 self.print_message(&format!("Bang!  You hit with the broad side of {what}!"));
                 self.wake_nearby_monsters(false);
             }
@@ -733,7 +733,11 @@ impl Game {
                 let (kind, seen) = (t.kind, t.seen);
                 let name = self.trap_name(kind, false);
                 if self.objects.is_pick(&self.catalog, tool) {
-                    let name = if seen { self.the(&name) } else { an(&name) };
+                    let name = if seen {
+                        self.catalog.the(&mut self.program, &name)
+                    } else {
+                        an(&name)
+                    };
                     let what = self.your_object_with_verb(tool, None);
                     self.you(&format!("destroy {name} with {what}."));
                 }

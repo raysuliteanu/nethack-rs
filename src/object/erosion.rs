@@ -467,7 +467,7 @@ impl Game {
                         && self.display.vision.can_see_location(x, y)
                     {
                         let name = self.object_name(object);
-                        let name = self.the(&name);
+                        let name = self.catalog.the(&mut self.program, &name);
                         self.print_message(&format!("Steam rises from {name}."));
                     }
                     return ErosionOutcome::Nothing;

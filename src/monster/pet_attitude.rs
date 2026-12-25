@@ -318,7 +318,7 @@ impl Game {
                     && self.catalog.monster_types[o.corpse_species as usize].size > t.size;
                 let name = self.monster_name_upper(monster);
                 let what = self.object_name(food);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 let end = if big_corpse { ", or vice versa!" } else { "." };
                 self.print_monster_message(Some(monster), &format!("{name} catches {what}{end}"));
             } else if self.display.vision.can_see_location(x, y) {

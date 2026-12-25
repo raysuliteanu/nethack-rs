@@ -341,7 +341,7 @@ fn object_names_match_c() {
                         rust.the_object_with_verb(r_obj, Some("bump")),
                         {
                             let x = rust.object_name(r_obj);
-                            rust.the(&x)
+                            rust.catalog.the(&mut rust.program, &x)
                         },
                         rust.my_your_name(r_obj),
                         {

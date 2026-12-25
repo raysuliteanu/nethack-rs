@@ -619,7 +619,7 @@ impl Game {
         let o = self.objects.get(container);
         let (trapped, known, described) = (o.trapped, o.trap_known, o.description_known);
         let name = self.object_name(container);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         if known && !trapped {
             self.you(&format!("know {name} is not trapped."));
             return;
@@ -795,7 +795,7 @@ impl Game {
     ) -> Option<bool> {
         let kind = i32::from(self.level.traps[trap].kind);
         let name = self.trap_name(kind as u8, false);
-        let the_trap = self.the(&name);
+        let the_trap = self.catalog.the(&mut self.program, &name);
         if boxes != 0 {
             if is_pit(kind) {
                 let how = if self.hero.trap_turns != 0 {

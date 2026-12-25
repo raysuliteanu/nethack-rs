@@ -104,7 +104,7 @@ impl Game {
                     self.feel_location(boulder_x, boulder_y);
                 }
                 let what = self.object_name(object);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 self.you(&format!("don't have enough leverage to push {what}."));
                 return -1;
             }
@@ -141,7 +141,7 @@ impl Game {
                         self.feel_location(boulder_x, boulder_y);
                     }
                     let what = self.object_name(object);
-                    let what = self.the_upper(&what);
+                    let what = self.catalog.the_upper(&mut self.program, &what);
                     let floor = self.surface(boulder_x, boulder_y);
                     self.print_message(&format!("{what} won't roll diagonally on this {floor}."));
                     return self.cannot_push(object, boulder_x, boulder_y);
@@ -228,7 +228,7 @@ impl Game {
             self.feel_location(boulder_x, boulder_y);
         }
         let what = self.object_name(boulder);
-        let what = self.the(&what);
+        let what = self.catalog.the(&mut self.program, &what);
         let mut told = true;
         if self.can_spot_monster(monster) {
             let who = self.a_monster_name(monster);
@@ -314,7 +314,7 @@ impl Game {
             kind @ (HOLE | TRAPDOOR) => {
                 if self.hero.blind() {
                     let what = self.object_name(boulder);
-                    let what = self.the(&what);
+                    let what = self.catalog.the(&mut self.program, &what);
                     self.print_message(&format!("Kerplunk!  You no longer feel {what}."));
                 } else {
                     let (verb, into, hole) = if kind == TRAPDOOR {
@@ -357,7 +357,7 @@ impl Game {
                     depth = Some(to);
                 }
                 let what = self.object_name(boulder);
-                let what = self.the(&what);
+                let what = self.catalog.the(&mut self.program, &what);
                 if let Some(steed) = self.hero.steed {
                     let name = self.monster_name_your_upper(steed);
                     self.print_message(&format!(
@@ -437,7 +437,7 @@ impl Game {
             || self.clock.moves < self.context.loop_state.boulder_push_time;
         let what = if give_message {
             let x = self.object_name(object);
-            self.the(&x)
+            self.catalog.the(&mut self.program, &x)
         } else {
             String::new()
         };
@@ -514,7 +514,7 @@ impl Game {
         boulder_y: i16,
     ) {
         let x = self.object_name(object);
-        let what = self.the(&x);
+        let what = self.catalog.the(&mut self.program, &x);
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name_your_upper(steed);
             self.print_message(&format!("{name} tries to move {what}, but cannot."));
@@ -556,7 +556,7 @@ impl Game {
                     "push aside"
                 };
                 let boulder = self.object_name(object);
-                let boulder = self.the(&boulder);
+                let boulder = self.catalog.the(&mut self.program, &boulder);
                 let steed = self.monster_name_your(steed);
                 self.you(&format!(
                     "aren't skilled enough to {verb} {boulder} from {steed}."

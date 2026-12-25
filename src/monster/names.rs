@@ -191,7 +191,9 @@ impl Game {
         let name_at_start;
         let given_name = self.monsters.monster_given_name(monster).map(str::to_owned);
         if do_hallu {
-            let (name, code) = self.random_monster_name_and_code();
+            let (name, code) = self
+                .program
+                .random_monster_name_and_code(&self.catalog, &mut self.rng);
             buf.push_str(&name);
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
@@ -499,26 +501,31 @@ impl Game {
             .his
             .unwrap_or("its")
     }
+}
 
+impl Program {
     /// A random monster's name, for a hallucinating hero.
     /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name(&mut self) -> String {
-        self.random_monster_name_and_code().0
+    pub(crate) fn random_monster_name(&mut self, catalog: &Catalog, rng: &mut GameRng) -> String {
+        self.random_monster_name_and_code(catalog, rng).0
     }
 
-    /// [`Game::random_monster_name`], with a made-up monster's name code.
+    /// [`Program::random_monster_name`], with a made-up monster's name code.
     /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
+    pub(crate) fn random_monster_name_and_code(
+        &mut self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+    ) -> (String, Option<u8>) {
         const BOGUSMONSIZE: i32 = 100;
         let name = loop {
-            let name = self
-                .rng
+            let name = rng
                 .below_on_display_rng(i32::from(SPECIAL_PM.0) + BOGUSMONSIZE - i32::from(LOW_PM.0))
                 + i32::from(LOW_PM.0);
             if name >= i32::from(SPECIAL_PM.0) {
                 break name;
             }
-            let monster_type = &self.catalog.monster_types[name as usize];
+            let monster_type = &catalog.monster_types[name as usize];
             if !monster_type.type_is_proper_name()
                 && !monster_type.generation_flags.intersects(G_NOGEN)
             {
@@ -526,10 +533,10 @@ impl Game {
             }
         };
         if name >= i32::from(SPECIAL_PM.0) {
-            return self.program.bogus_monster_name_and_code(&mut self.rng);
+            return self.bogus_monster_name_and_code(rng);
         }
-        let gender = self.rng.below_on_display_rng(2) as usize;
-        let names = &self.catalog.monster_types[name as usize].names;
+        let gender = rng.below_on_display_rng(2) as usize;
+        let names = &catalog.monster_types[name as usize].names;
         let name = names[gender].or(names[2]).expect("a name");
         (name.to_owned(), None)
     }

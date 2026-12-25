@@ -384,7 +384,7 @@ fn create_object(
         object = game.name_object(object, name, ONAME_LEVEL_DEF);
         if game.objects.get(object).kind == nethack_data::tables::ids::SPE_NOVEL {
             let index = game.objects.get(object).corpse_species;
-            if let Some((index, _)) = game.find_novel(name, index) {
+            if let Some((index, _)) = game.catalog.find_novel(&mut game.program, name, index) {
                 game.objects.get_mut(object).corpse_species = index;
             }
         }

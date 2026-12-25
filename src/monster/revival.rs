@@ -571,7 +571,7 @@ impl Game {
                         let who = self.revived_monster_name(monster, chewed);
                         self.print_message(&format!("{who} rises from the dead{effect}!"));
                     } else {
-                        let the = capitalized(self.the(&name));
+                        let the = capitalized(self.catalog.the(&mut self.program, &name));
                         self.print_message(&format!("{the} disappears{effect}!"));
                     }
                 }
@@ -1035,7 +1035,7 @@ impl Game {
                 let name = if t.type_is_proper_name() {
                     name
                 } else {
-                    capitalized(self.the(&name))
+                    capitalized(self.catalog.the(&mut self.program, &name))
                 };
                 self.print_message(&format!("{name} disappears."));
             }

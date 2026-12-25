@@ -1512,7 +1512,7 @@ impl Game {
                     let name = nethack_data::tables::DEFSYMS[symbol as usize]
                         .explanation
                         .unwrap_or_default();
-                    self.the(name)
+                    self.catalog.the(&mut self.program, name)
                 } else {
                     "an unknown obstacle".to_owned()
                 }

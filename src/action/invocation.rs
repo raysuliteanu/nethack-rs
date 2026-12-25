@@ -66,7 +66,7 @@ impl Game {
             candelabrum.filter(|&o| self.objects.is_lit_with_seven_candles(o))
         {
             let what = self.object_name(candelabrum);
-            let what = self.the_upper(&what);
+            let what = self.catalog.the_upper(&mut self.program, &what);
             let how = if self.hero.blind() {
                 "throbs palpably"
             } else {

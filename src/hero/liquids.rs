@@ -150,11 +150,11 @@ impl Game {
             _ if on_ice => self.ice_description(hero),
             "floor" | "ground" => "solid ground".to_owned(),
             "bridge" | "altar" | "headstone" => an(surface),
-            "stairs" | "lava" | "bottom" => self.the(surface),
+            "stairs" | "lava" | "bottom" => self.catalog.the(&mut self.program, surface),
             _ => {
                 preposition = "in";
                 if surface == "air" {
-                    self.the(surface)
+                    self.catalog.the(&mut self.program, surface)
                 } else {
                     an(surface)
                 }
@@ -636,7 +636,7 @@ impl Game {
             } else if o.kind == SPE_BOOK_OF_THE_DEAD {
                 if survives && !self.hero.blind() {
                     let what = self.object_name(object);
-                    let what = self.the_upper(&what);
+                    let what = self.catalog.the_upper(&mut self.program, &what);
                     let color = self
                         .hero
                         .hallucination_color(&mut self.rng, Some("dark red"));

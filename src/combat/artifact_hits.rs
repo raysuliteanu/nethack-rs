@@ -356,7 +356,7 @@ impl Game {
                     let black = self.hero.hallucination_color(&mut self.rng, Some("black"));
                     self.print_message_the(&format!("{black} blade drains your {life}!"));
                 } else {
-                    let name = self.the_upper(&name);
+                    let name = self.catalog.the_upper(&mut self.program, &name);
                     self.print_message(&format!("{name} drains your {life}!"));
                 }
             }
@@ -389,7 +389,7 @@ impl Game {
                 );
                 self.print_message_the(&format!("{black} blade draws the {life} from {whom}!"));
             } else {
-                let name = self.the_upper(&name);
+                let name = self.catalog.the_upper(&mut self.program, &name);
                 let whom = self.monster_name(m);
                 self.print_message(&format!("{name} draws the {life} from {whom}!"));
             }

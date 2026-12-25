@@ -64,7 +64,7 @@ impl Game {
         if call_ok(self, Some(object)) == ObjectSuitability::Suggest {
             let mut called_name = self.simple_object_names(object);
             if unique {
-                called_name = self.the(&called_name);
+                called_name = self.catalog.the(&mut self.program, &called_name);
             } else if !self.objects.is_plural(&self.catalog, object) {
                 called_name = plural(&called_name);
             }
@@ -617,13 +617,13 @@ impl Game {
             add(self, &["zap"], &[letter], b'z', text);
         }
         let item_name = self.singular(object, Game::object_name);
-        if self.check_file_has(&item_name) {
+        if self.program.check_file_has(&self.catalog, &item_name) {
             let which = if one { "this" } else { "these" };
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', letter], b'/', &text);
         }
         let name = self.object_name_with_corpse(object);
-        let name = self.the(&name);
+        let name = self.catalog.the(&mut self.program, &name);
         self.window
             .end_menu(win, Some(&format!("Do what with {name}?")));
         let picks = self.select_menu(win, PICK_ONE);

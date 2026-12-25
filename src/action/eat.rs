@@ -416,7 +416,11 @@ impl Game {
         } else {
             self.singular(food, Game::object_name)
         };
-        if with_the { self.the(&name) } else { name }
+        if with_the {
+            self.catalog.the(&mut self.program, &name)
+        } else {
+            name
+        }
     }
 
     /// Royal jelly does `amount` of good or bad to a polymorphed hero.

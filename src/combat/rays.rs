@@ -355,7 +355,7 @@ impl Game {
                         {
                             range -= 2;
                             let what = self.hero.flash_text(&mut self.rng, flash);
-                            let what = self.the_upper(&what);
+                            let what = self.catalog.the_upper(&mut self.program, &what);
                             self.print_message(&format!("{what} hits you!"));
                             if self.hero.has_property(REFLECTING) {
                                 if self.hero.blind() {
@@ -373,7 +373,7 @@ impl Game {
                             }
                         } else if !self.hero.blind() {
                             let what = self.hero.flash_text(&mut self.rng, flash);
-                            let what = self.the_upper(&what);
+                            let what = self.catalog.the_upper(&mut self.program, &what);
                             self.print_message(&format!("{what} whizzes by you!"));
                         } else if damage_type == ZT_LIGHTNING {
                             let arm = self.hero.body_part(&self.catalog, ARM);
@@ -460,7 +460,7 @@ impl Game {
             return;
         }
         let what = self.hero.flash_text(&mut self.rng, flash);
-        let what = self.the_upper(&what);
+        let what = self.catalog.the_upper(&mut self.program, &what);
         let name = self.monster_name(engulfer);
         // C passes the amount even where armor was all that was hit.
         let end = match damage {

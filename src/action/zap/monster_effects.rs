@@ -559,7 +559,7 @@ impl Game {
                     let what = self
                         .catalog
                         .simple_type_name(&self.hero_extras, ObjectTypeId(appearance as i16));
-                    let what = self.the_upper(&what);
+                    let what = self.catalog.the_upper(&mut self.program, &what);
                     let color = self.catalog.object_types.types[appearance as usize].color;
                     let color = crate::action::apply::OBJ_COLORS[color as usize];
                     self.print_monster_message(

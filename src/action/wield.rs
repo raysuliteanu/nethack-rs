@@ -115,7 +115,12 @@ impl Game {
         }
         if self.objects.will_weld(&self.catalog, new_weapon) {
             let name = self.object_name(new_weapon);
-            let the = if !name.starts_with("The ") && self.the_upper(&name).starts_with("The ") {
+            let the = if !name.starts_with("The ")
+                && self
+                    .catalog
+                    .the_upper(&mut self.program, &name)
+                    .starts_with("The ")
+            {
                 "The "
             } else {
                 ""

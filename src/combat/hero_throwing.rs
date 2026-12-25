@@ -411,7 +411,7 @@ impl Game {
         let hammer = ArtifactNumber(i16::from(self.objects.get(object).artifact)) == ART_MJOLLNIR;
         if hammer && self.hero_extras.worn.weapon != Some(object) {
             let name = self.object_name(object);
-            let name = self.the_upper(&name);
+            let name = self.catalog.the_upper(&mut self.program, &name);
             self.print_message(&format!("{name} must be wielded before it can be thrown."));
             return Err(ECMD_OK);
         }
@@ -1602,7 +1602,7 @@ impl Game {
         let seen = self.display.vision.can_see_location(at.x, at.y);
         let name = |g: &mut Self| {
             let name = g.distant_name(ball, Game::object_name);
-            g.the_upper(&name)
+            g.catalog.the_upper(&mut g.program, &name)
         };
         if let Some(boulder) =
             self.level
@@ -2005,7 +2005,7 @@ impl Game {
         }
         if harmless {
             let what = self.the_simple_object_name(object);
-            let what = self.the_upper(&what);
+            let what = self.catalog.the_upper(&mut self.program, &what);
             let hit = crate::object::names::grammar::verb_tense(Some(&what), "hit");
             self.print_message(&format!("{what} {hit} you but doesn't hurt."));
         }
@@ -2335,7 +2335,7 @@ impl Game {
                 | crate::monster::creation::APPEARANCE_MONSTER
         );
         if !self.can_see_monster(monster) || disguised {
-            let what = self.the_upper(&what);
+            let what = self.catalog.the_upper(&mut self.program, &what);
             let miss = self.objects.object_tense(&self.catalog, object, "miss");
             self.print_message(&format!("{what} {miss}."));
         } else {
@@ -2398,7 +2398,9 @@ impl Game {
                 // the message.
                 self.fully_identify_object(object);
                 let name = self.object_name(object);
-                let whose = crate::object::names::grammar::possessive(&self.the_upper(&name));
+                let whose = crate::object::names::grammar::possessive(
+                    &self.catalog.the_upper(&mut self.program, &name),
+                );
                 self.verbalize(&format!("{whose} part in this is finished."));
                 let god = self
                     .hero_extras

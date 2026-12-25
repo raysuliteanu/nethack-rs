@@ -141,7 +141,7 @@ impl Game {
                 String::new()
             };
             let name = if self.object_is_proper_name(object) {
-                self.the(&name)
+                self.catalog.the(&mut self.program, &name)
             } else {
                 an(&name)
             };
@@ -2138,7 +2138,7 @@ impl Game {
             }
             if let Some((why, what)) = why {
                 let name = self.object_name(object);
-                let name = self.the(&name);
+                let name = self.catalog.the(&mut self.program, &name);
                 self.you(&format!("cannot {what} to take off {name}."));
                 self.set_buc_known(why, true);
                 return;
