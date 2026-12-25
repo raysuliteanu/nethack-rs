@@ -397,12 +397,8 @@ impl Game {
     /// level, makes or reloads the new one, and places the hero there, by
     /// the stairs (`at_stairs`), falling, or through a portal.
     /// C: do.c:goto_level()
-    /// C: mon.c:set_ustuck()
     /// C: hack.c:set_uinwater()
-    /// C: botl.c:check_gold_symbol()
     /// C macro: flag.h:notice_mon_off()
-    /// C: do.c:maybe_lvltport_feedback()
-    /// C: questpgr.c:deliver_splev_message()
     pub(crate) fn go_to_level(
         &mut self,
         new_level: LevelAddress,
@@ -476,6 +472,87 @@ impl Game {
         if new_level == hero_level {
             return;
         }
+        self.leave_level(new_level, falling, leaves_tutorial, new_dungeon);
+        self.record_level_change(hero_level, new_level, at_stairs, falling, portal);
+
+        let (new, familiar) = self.make_or_reload_level(new_ledger);
+        self.reglyph_dark_room();
+        self.hero.underwater = false;
+        // Before the level change messages.
+        self.vision_reset();
+        self.display.vision.full_recalc = false;
+        self.flush_screen_postpone();
+
+        let falls =
+            self.place_hero_on_arrival(portal, at_stairs, falling, new_dungeon, up, was_in_tower);
+
+        if self.hero_extras.worn.ball.is_some() {
+            self.place_ball_and_chain();
+        }
+        self.deliver_objects(false);
+        self.place_arriving_monsters();
+        self.kill_genocided_monsters(); // For those wiped out while in limbo.
+        // Timers that went off while the hero was away.
+        self.run_timers();
+        let at = self.hero.position;
+        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
+            self.hero_collides_with_monster(monster);
+        }
+        let hero_level = self.hero.level;
+        // Initial movement of bubbles just before vision_recalc().
+        self.drifting_things_move();
+
+        // Reset the screen.
+        self.vision_reset();
+        self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
+        self.options.accessibility.notices_blocked += 1; // Not yet!
+        self.redraw_screen();
+        self.flush_screen_postpone();
+
+        // Messages after the screen reset.
+        self.report_level_arrival(hero_level, new, new_dungeon, familiar);
+        self.temperature_change_message(prev_temperature);
+        if new {
+            self.chronicle_new_level(hero_level);
+        }
+        self.hero.previous_level = self.hero.level;
+        self.save_current_state();
+        self.options.accessibility.notices_blocked -= 1;
+        self.notice_all_monsters(true);
+        self.recall_annotation();
+        self.check_special_room(false);
+        self.deliver_objects(true);
+        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
+        self.level.in_out_region(hero_x, hero_y);
+        if !new {
+            self.catch_up_shop_repairs();
+        }
+        if falls {
+            let levels = fall_depth;
+            let damage = self.rng.dice(levels.max(1), 6);
+            let damage = self.hero.maybe_half_physical_damage(damage);
+            self.lose_hit_points(
+                damage,
+                crate::end_of_game::Killer::By("falling down a mine shaft"),
+            );
+        }
+        self.pickup(1);
+    }
+
+    /// Leaves the current level: runs the level-leaving callbacks, drops what
+    /// falls with the hero, frees the hero from traps and holds, gathers
+    /// followers, and keeps the level, or discards it with those it leaves for
+    /// good.
+    /// C: do.c:goto_level()
+    /// C: mon.c:set_ustuck()
+    /// C: hack.c:set_uinwater()
+    fn leave_level(
+        &mut self,
+        new_level: LevelAddress,
+        falling: bool,
+        leaves_tutorial: bool,
+        new_dungeon: bool,
+    ) {
         self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_LEAVE, "goto_level");
         // Tethered movement makes level change while trapped feasible.
         if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
@@ -519,6 +596,21 @@ impl Game {
             self.save_level_and_keep()
                 .unwrap_or_else(|why| panic!("{why}"));
         }
+    }
+
+    /// Records the move from `hero_level` to `new_level`: the graphics for the
+    /// Rogue level, a branch seen on the way, the hero's level and the deepest
+    /// level reached.
+    /// C: do.c:goto_level()
+    /// C: botl.c:check_gold_symbol()
+    fn record_level_change(
+        &mut self,
+        hero_level: LevelAddress,
+        new_level: LevelAddress,
+        at_stairs: bool,
+        falling: bool,
+        portal: bool,
+    ) {
         let rogue = self.topology.is_named(new_level, "rogue");
         if rogue || self.topology.is_named(hero_level, "rogue") {
             use crate::display::symbols::GraphicsSet;
@@ -550,7 +642,13 @@ impl Game {
         // The special level code may override these.
         self.level_extras.up_destination = Default::default();
         self.level_extras.down_destination = Default::default();
+    }
 
+    /// Makes the hero's new level, the first time, or reloads it; returns
+    /// whether it is new, and whether the player died there in an earlier
+    /// game.
+    /// C: do.c:goto_level()
+    fn make_or_reload_level(&mut self, new_ledger: i32) -> (bool, bool) {
         let new = self.dungeon_state.level_info[new_ledger as usize]
             & crate::program::playground::HAS_FILE
             == 0;
@@ -573,117 +671,28 @@ impl Game {
             self.return_to_level(new_ledger);
             self.init_level_objects();
         }
-        self.reglyph_dark_room();
-        self.hero.underwater = false;
-        // Before the level change messages.
-        self.vision_reset();
-        self.display.vision.full_recalc = false;
-        self.flush_screen_postpone();
+        (new, familiar)
+    }
 
+    /// Places the hero on the new level: at its portal, on its stairs, or at a
+    /// random spot; returns whether they fell down a shaft and are yet to be
+    /// hurt.
+    /// C: do.c:goto_level()
+    fn place_hero_on_arrival(
+        &mut self,
+        portal: bool,
+        at_stairs: bool,
+        falling: bool,
+        new_dungeon: bool,
+        up: bool,
+        was_in_tower: bool,
+    ) -> bool {
         let at_ladder = self.context.loop_state.at_ladder;
         let mut falls = false;
         if portal && !self.topology.in_endgame(self.hero.level) {
-            // Find the portal on the new level.
-            let portal = self
-                .level
-                .traps
-                .iter()
-                .position(|t| i32::from(t.kind) == nethack_data::tables::ids::MAGIC_PORTAL);
-            if let Some(portal) = portal {
-                self.see_trap(portal);
-                let at = self.level.traps[portal].position;
-                self.hero_on_new_position(at.x, at.y);
-            } else {
-                // The quest's is gone once the hero has been expelled.
-                let quest_start = |g: &Self, level| g.topology.is_named(level, "x-strt");
-                if !self.hero.events.quest_expelled
-                    || !(quest_start(self, self.hero.previous_level)
-                        || quest_start(self, self.hero.level))
-                {
-                    self.impossible("goto_level: no corresponding portal!");
-                }
-                self.hero_on_random_spot(false, false);
-            }
+            self.place_hero_at_portal();
         } else if at_stairs && !self.topology.in_endgame(self.hero.level) {
-            let previous_level = self.hero.previous_level;
-            if let Some(s) = self.level.stairway_find_from(previous_level, at_ladder) {
-                let p = self.level.stairs[s].position;
-                self.hero_on_new_position(p.x, p.y);
-                self.level.stairs[s].traversed = true;
-            } else if new_dungeon {
-                self.hero_on_special_stairs(up);
-            } else if up {
-                self.hero_on_down_stairs();
-            } else {
-                self.hero_on_up_stairs();
-            }
-            if up {
-                let great_effort = self.hero_extras.worn.ball.is_some() && !self.hero.levitation();
-                if self.flags.verbose || great_effort {
-                    let climb = self.hero_locomotion("climb");
-                    let who = if great_effort {
-                        "With great effort, you"
-                    } else {
-                        "You"
-                    };
-                    self.print_message(&format!(
-                        "{who} {climb} up{} the {}.",
-                        if self.flying() && at_ladder {
-                            " along"
-                        } else {
-                            ""
-                        },
-                        if at_ladder { "ladder" } else { "stairs" }
-                    ));
-                }
-            } else if self.hero.dz == 0 {
-                // Stayed on the same level?
-            } else if self.flying() {
-                if self.flags.verbose {
-                    self.you(&format!(
-                        "fly down {}.",
-                        if at_ladder {
-                            "along the ladder"
-                        } else {
-                            "the stairs"
-                        }
-                    ));
-                }
-            } else if self.near_capacity() > crate::hero::movement::UNENCUMBERED
-                || self.hero_extras.worn.ball.is_some()
-                || self.hero.fumbling()
-            {
-                let what = if at_ladder { "ladder" } else { "stairs" };
-                self.you(&format!("fall down the {what}."));
-                if let Some(ball) = self.hero_extras.worn.ball {
-                    self.ball_drags_hero_downstairs();
-                    if !self.welded(ball) {
-                        self.release_ball(false);
-                    }
-                }
-                // Falling off steed has its own loss of hit points.
-                if self.hero.steed.is_some() {
-                    self.dismount(crate::monster::death::DismountReason::Fell);
-                } else {
-                    let damage_taken = self.rng.roll(3);
-                    let damage_taken = self.hero.maybe_half_physical_damage(damage_taken);
-                    self.lose_hit_points(
-                        damage_taken,
-                        crate::end_of_game::Killer::By(if at_ladder {
-                            "falling off a ladder"
-                        } else {
-                            "tumbling down a flight of stairs"
-                        }),
-                    );
-                }
-                self.self_touch();
-            } else if self.flags.verbose {
-                self.you(if at_ladder {
-                    "climb down the ladder."
-                } else {
-                    "descend the stairs."
-                });
-            }
+            self.place_hero_on_stairs(new_dungeon, up, at_ladder);
         } else {
             self.hero_on_random_spot(up, was_in_tower);
             if falling {
@@ -699,31 +708,134 @@ impl Game {
                 falls = true;
             }
         }
+        falls
+    }
 
-        if self.hero_extras.worn.ball.is_some() {
-            self.place_ball_and_chain();
+    /// Places the hero on the portal of the new level, or at a random spot if
+    /// it has none.
+    /// C: do.c:goto_level()
+    fn place_hero_at_portal(&mut self) {
+        // Find the portal on the new level.
+        let portal = self
+            .level
+            .traps
+            .iter()
+            .position(|t| i32::from(t.kind) == nethack_data::tables::ids::MAGIC_PORTAL);
+        if let Some(portal) = portal {
+            self.see_trap(portal);
+            let at = self.level.traps[portal].position;
+            self.hero_on_new_position(at.x, at.y);
+        } else {
+            // The quest's is gone once the hero has been expelled.
+            let quest_start = |g: &Self, level| g.topology.is_named(level, "x-strt");
+            if !self.hero.events.quest_expelled
+                || !(quest_start(self, self.hero.previous_level)
+                    || quest_start(self, self.hero.level))
+            {
+                self.impossible("goto_level: no corresponding portal!");
+            }
+            self.hero_on_random_spot(false, false);
         }
-        self.deliver_objects(false);
-        self.place_arriving_monsters();
-        self.kill_genocided_monsters(); // For those wiped out while in limbo.
-        // Timers that went off while the hero was away.
-        self.run_timers();
-        let at = self.hero.position;
-        if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
-            self.hero_collides_with_monster(monster);
+    }
+
+    /// Places the hero on the stairs or ladder they came by, and says how they
+    /// climbed or came down, with what falling down costs.
+    /// C: do.c:goto_level()
+    fn place_hero_on_stairs(&mut self, new_dungeon: bool, up: bool, at_ladder: bool) {
+        let previous_level = self.hero.previous_level;
+        if let Some(s) = self.level.stairway_find_from(previous_level, at_ladder) {
+            let p = self.level.stairs[s].position;
+            self.hero_on_new_position(p.x, p.y);
+            self.level.stairs[s].traversed = true;
+        } else if new_dungeon {
+            self.hero_on_special_stairs(up);
+        } else if up {
+            self.hero_on_down_stairs();
+        } else {
+            self.hero_on_up_stairs();
         }
-        let hero_level = self.hero.level;
-        // Initial movement of bubbles just before vision_recalc().
-        self.drifting_things_move();
+        if up {
+            let great_effort = self.hero_extras.worn.ball.is_some() && !self.hero.levitation();
+            if self.flags.verbose || great_effort {
+                let climb = self.hero_locomotion("climb");
+                let who = if great_effort {
+                    "With great effort, you"
+                } else {
+                    "You"
+                };
+                self.print_message(&format!(
+                    "{who} {climb} up{} the {}.",
+                    if self.flying() && at_ladder {
+                        " along"
+                    } else {
+                        ""
+                    },
+                    if at_ladder { "ladder" } else { "stairs" }
+                ));
+            }
+        } else if self.hero.dz == 0 {
+            // Stayed on the same level?
+        } else if self.flying() {
+            if self.flags.verbose {
+                self.you(&format!(
+                    "fly down {}.",
+                    if at_ladder {
+                        "along the ladder"
+                    } else {
+                        "the stairs"
+                    }
+                ));
+            }
+        } else if self.near_capacity() > crate::hero::movement::UNENCUMBERED
+            || self.hero_extras.worn.ball.is_some()
+            || self.hero.fumbling()
+        {
+            let what = if at_ladder { "ladder" } else { "stairs" };
+            self.you(&format!("fall down the {what}."));
+            if let Some(ball) = self.hero_extras.worn.ball {
+                self.ball_drags_hero_downstairs();
+                if !self.welded(ball) {
+                    self.release_ball(false);
+                }
+            }
+            // Falling off steed has its own loss of hit points.
+            if self.hero.steed.is_some() {
+                self.dismount(crate::monster::death::DismountReason::Fell);
+            } else {
+                let damage_taken = self.rng.roll(3);
+                let damage_taken = self.hero.maybe_half_physical_damage(damage_taken);
+                self.lose_hit_points(
+                    damage_taken,
+                    crate::end_of_game::Killer::By(if at_ladder {
+                        "falling off a ladder"
+                    } else {
+                        "tumbling down a flight of stairs"
+                    }),
+                );
+            }
+            self.self_touch();
+        } else if self.flags.verbose {
+            self.you(if at_ladder {
+                "climb down the ladder."
+            } else {
+                "descend the stairs."
+            });
+        }
+    }
 
-        // Reset the screen.
-        self.vision_reset();
-        self.reset_glyph_map(crate::display::GlyphMapTrigger::LevelChange);
-        self.options.accessibility.notices_blocked += 1; // Not yet!
-        self.redraw_screen();
-        self.flush_screen_postpone();
-
-        // Messages after the screen reset.
+    /// Says what the hero finds on arriving at `hero_level`: materializing,
+    /// the level's own message, Gehennom, deja vu, and what the special
+    /// levels say.
+    /// C: do.c:goto_level()
+    /// C: do.c:maybe_lvltport_feedback()
+    /// C: questpgr.c:deliver_splev_message()
+    fn report_level_arrival(
+        &mut self,
+        hero_level: LevelAddress,
+        new: bool,
+        new_dungeon: bool,
+        familiar: bool,
+    ) {
         self.report_materializing();
         if let Some(msg) = self.level_extras.level_message.take() {
             self.deliver_by_message(&msg);
@@ -745,6 +857,19 @@ impl Game {
         if familiar {
             self.feel_deja_vu();
         }
+        self.report_special_level_arrival(hero_level, new, new_dungeon);
+    }
+
+    /// What arriving at a special level brings: the endgame's and the
+    /// branches' achievements, the Astral Plane's angel, the Wizard's return,
+    /// the quest, Fort Ludios' alarm, and the quest leader's call.
+    /// C: do.c:goto_level()
+    fn report_special_level_arrival(
+        &mut self,
+        hero_level: LevelAddress,
+        new: bool,
+        new_dungeon: bool,
+    ) {
         if self.topology.in_endgame(hero_level) {
             if new_dungeon {
                 self.record_achievement(ACH_ENDG);
@@ -804,46 +929,27 @@ impl Game {
                 self.show_common_text(text);
             }
         }
-        self.temperature_change_message(prev_temperature);
-        if new {
-            let major = self.topology.in_endgame(hero_level)
-                && !self.topology.is_named(hero_level, "astral")
-                || self.topology.in_quest(hero_level);
-            let flags = if major {
-                crate::command::chronicle::LOG_ACHIEVEMENT
-            } else {
-                crate::command::chronicle::LOG_DEBUG
-            };
-            let what = self.topology.level_description(hero_level, true);
-            self.live_log(flags, &format!("entered {what}"));
-            if self.hero_extras.role.species == nethack_data::tables::ids::PM_TOURIST {
-                let difference = self.hero.level_difficulty(&self.topology);
-                self.more_experienced(difference, 0);
-                self.check_new_experience_level();
-            }
+    }
+
+    /// Logs the hero's first arrival at `hero_level`, and gives a tourist the
+    /// experience of a new level.
+    /// C: do.c:goto_level()
+    fn chronicle_new_level(&mut self, hero_level: LevelAddress) {
+        let major = self.topology.in_endgame(hero_level)
+            && !self.topology.is_named(hero_level, "astral")
+            || self.topology.in_quest(hero_level);
+        let flags = if major {
+            crate::command::chronicle::LOG_ACHIEVEMENT
+        } else {
+            crate::command::chronicle::LOG_DEBUG
+        };
+        let what = self.topology.level_description(hero_level, true);
+        self.live_log(flags, &format!("entered {what}"));
+        if self.hero_extras.role.species == nethack_data::tables::ids::PM_TOURIST {
+            let difference = self.hero.level_difficulty(&self.topology);
+            self.more_experienced(difference, 0);
+            self.check_new_experience_level();
         }
-        self.hero.previous_level = self.hero.level;
-        self.save_current_state();
-        self.options.accessibility.notices_blocked -= 1;
-        self.notice_all_monsters(true);
-        self.recall_annotation();
-        self.check_special_room(false);
-        self.deliver_objects(true);
-        let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
-        self.level.in_out_region(hero_x, hero_y);
-        if !new {
-            self.catch_up_shop_repairs();
-        }
-        if falls {
-            let levels = fall_depth;
-            let damage = self.rng.dice(levels.max(1), 6);
-            let damage = self.hero.maybe_half_physical_damage(damage);
-            self.lose_hit_points(
-                damage,
-                crate::end_of_game::Killer::By("falling down a mine shaft"),
-            );
-        }
-        self.pickup(1);
     }
 
     /// Puts the hero at a random place on the level they come to, from below
