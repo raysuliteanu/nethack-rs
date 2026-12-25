@@ -145,7 +145,12 @@ impl Game {
     /// Shows the kind of terrain everywhere on the level, as codes.
     /// C: wizcmds.c:wiz_map_levltyp()
     pub(super) fn show_terrain_codes(&mut self) {
-        let terrain = |g: &Game, x, y| g.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = |g: &Game, x, y| {
+            g.level
+                .cell(Coord { x, y })
+                .expect("the loops cover only the map")
+                .terrain
+        };
         let mut lines: Vec<String> = (0..ROWNO as i16)
             .map(|y| {
                 let mut row: String = (1..COLNO as i16)
@@ -363,7 +368,9 @@ impl Game {
         self.print_message("The fuzz tester will make NetHack execute random keypresses.");
         self.there("is no conventional way out of this mode.");
         if self.ask_carefully(true, "Do you want to start fuzz testing?") {
-            panic!("fuzz testing is Phase 12.1");
+            unreachable!(
+                "fuzz testing is Phase 12.1: the port does not start it; C turns on the fuzzer"
+            );
         }
         CommandResult::OK
     }
@@ -1184,8 +1191,9 @@ impl Game {
         self.discard_level();
         let data_dir = self.program.data_dir.clone();
         let strong_seed = self.program.strong_seed;
-        self.make_level(&data_dir, strong_seed)
-            .unwrap_or_else(|e| panic!("mklev: {e:?}"));
+        self.make_level(&data_dir, strong_seed).unwrap_or_else(|e| {
+            unreachable!("mklev: {e:?}: the game's own scripts and tables make a level")
+        });
         self.arrive_on_remade_level(in_tower);
         CommandResult::OK
     }
@@ -1361,8 +1369,11 @@ impl Game {
             self.impossible(&format!("{error}"));
         }
         let in_tower = tower(self);
-        self.finish_scripted_level()
-            .unwrap_or_else(|e| panic!("fixing up the level: {e:?}"));
+        self.finish_scripted_level().unwrap_or_else(|e| {
+            unreachable!(
+                "fixing up the level: {e:?}: finishing a level fails only on a path not ported"
+            )
+        });
         self.arrive_on_remade_level(in_tower);
         self.options.instance_flags.lua_testing = false;
         CommandResult::OK

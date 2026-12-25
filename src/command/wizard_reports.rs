@@ -261,7 +261,10 @@ impl Game {
             .map(|y| {
                 (1..COLNO as i16)
                     .map(|x| {
-                        let cell = self.level.cell(Coord { x, y }).expect("on the map");
+                        let cell = self
+                            .level
+                            .cell(Coord { x, y })
+                            .expect("the loops cover only the map");
                         if self.hero.is_at(x, y) {
                             '@'
                         } else if cell.terrain.is_wall() || cell.terrain == Terrain::SecretDoor {
@@ -1273,7 +1276,7 @@ impl Hero {
         let unusual = TIMED_PROPERTIES
             .iter()
             .position(|&(p, _)| p == COLD_RES)
-            .expect("it is listed");
+            .expect("the table lists cold resistance");
         let mut told = false;
         for &(p, name) in timed {
             let index = TIMED_PROPERTIES.iter().position(|t| t.0 == p);

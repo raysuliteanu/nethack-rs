@@ -59,7 +59,7 @@ pub(crate) fn command_function(name: &str) -> u16 {
     EXTCMDLIST
         .iter()
         .find(|e| e.name == name)
-        .unwrap_or_else(|| panic!("no command {name}"))
+        .unwrap_or_else(|| unreachable!("no command {name}: callers name commands of the table"))
         .function
 }
 
@@ -989,7 +989,7 @@ impl Game {
             "bugreport" => self.report_bug_command(),
             "shell" => self.shell_command(),
             "suspend" => self.suspend_command(),
-            name => unreachable!("there is no command {name}"),
+            name => unreachable!("every command of the table is matched above, not {name}"),
         }
     }
 
@@ -1505,7 +1505,7 @@ impl Context {
     /// Puts the command named `name` in the queue.
     fn queue_command(&mut self, name: &str) {
         let index = EXTCMDLIST.iter().position(|command| command.name == name);
-        let command = QueuedCommand::Command(index.expect("the command is in the table"));
+        let command = QueuedCommand::Command(index.expect("callers name commands of the table"));
         self.loop_state.canned_queue.push_back(command);
     }
 }
@@ -1625,7 +1625,9 @@ impl Context {
         let command = EXTCMDLIST
             .iter()
             .position(|e| e.name == name)
-            .unwrap_or_else(|| panic!("no command {name}"));
+            .unwrap_or_else(|| {
+                unreachable!("no command {name}: callers name commands of the table")
+            });
         self.loop_state
             .canned_queue
             .push_back(QueuedCommand::Command(command));

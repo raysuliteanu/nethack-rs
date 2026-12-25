@@ -156,7 +156,9 @@ impl Game {
                     .monster_chain(self.level.monsters)
                     .into_iter()
                     .find(|&m| !self.monsters.get(m).is_dead() && self.monsters.get(m).id == id)
-                    .unwrap_or_else(|| panic!("Can't find leash's monster"));
+                    .unwrap_or_else(|| {
+                        crate::end_of_game::game_panic("Can't find leash's monster")
+                    });
                 let name = self.monster_name_or_someone(pet);
                 return Some(("apply", format!("Detach this leash from {name}")));
             }

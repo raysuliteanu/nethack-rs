@@ -154,7 +154,10 @@ impl Game {
         } else {
             format!(
                 "{} ",
-                self.hero_extras.race.adjective.expect("a race adjective")
+                self.hero_extras
+                    .race
+                    .adjective
+                    .expect("every race has an adjective")
             )
         };
         let p = self.hero.properties[INVIS];
@@ -171,7 +174,7 @@ impl Game {
         let monster_type = self.catalog.monster_types[self.hero.current_species.index()];
         let name = monster_type.names[hero_gender as usize]
             .or(monster_type.names[NEUTRAL as usize])
-            .expect("a monster name");
+            .expect("every monster type has a neuter name");
         let steed = match self.hero.steed {
             Some(steed) => format!(", mounted on {}", self.monster_name_your(steed)),
             None => String::new(),
@@ -389,7 +392,11 @@ impl Game {
         } else {
             "strange object".to_owned()
         };
-        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self
+            .level
+            .cell(Coord { x, y })
+            .expect("callers look at a place on the map")
+            .terrain;
         let buried = !fake && self.objects.get(object).location == crate::object::OBJ_BURIED;
         let fruit = !fake && is_tree_fruit(self.objects.get(object).kind);
         if fake {
@@ -671,7 +678,10 @@ impl Game {
         } else if crate::display::glyph_is_map_symbol(glyph) {
             let symbol_index = crate::display::glyph_map_symbol(glyph);
             let position = Coord { x, y };
-            let cell = *self.level.cell(position).expect("on the map");
+            let cell = *self
+                .level
+                .cell(position)
+                .expect("callers look at a place on the map");
             match symbol_index {
                 S_altar => {
                     use crate::display::AM_SANCTUM;
@@ -1433,7 +1443,10 @@ impl Game {
         if self.level.surface_at(x, y) != Terrain::Ice {
             return format!(
                 "[ice:{}?]",
-                self.level.cell(Coord { x, y }).expect("on the map").terrain as i32
+                self.level
+                    .cell(Coord { x, y })
+                    .expect("callers describe a place on the map")
+                    .terrain as i32
             );
         }
         let far = self.hero.distance_to(x, y) > near_distance
