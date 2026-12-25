@@ -127,9 +127,7 @@ impl Game {
             if x < 0 || y < 0 || x > COLNO as i16 - 1 || y > ROWNO as i16 - 1 {
                 game_panic(&text);
             }
-            unreachable!(
-                "{text}: callers place the hero on the map; C reports column 0 with impossible()"
-            );
+            self.impossible(&text);
         }
         self.hero.position = nethack_data::support::coord::Coord { x, y };
         self.bring_into_view(x, y);
@@ -191,5 +189,38 @@ impl Game {
             );
             self.you(&format!("sense something below your {feet}."));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::path::Path;
+
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::startup::StartupOptions;
+
+    /// Column 0 is in C's map arrays but not on its map: C reports it and
+    /// goes on, as a damaged file can make it do.
+    #[test]
+    fn a_hero_put_in_column_0_is_reported_as_c_does() {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+            .expect("seed 1 makes a game");
+        let placed = catch_unwind(AssertUnwindSafe(|| game.hero_on_new_position(0, 5)));
+        assert!(placed.is_ok(), "C goes on after impossible()");
+        assert_eq!((game.hero.position.x, game.hero.position.y), (0, 5));
+        let ended = catch_unwind(AssertUnwindSafe(|| game.hero_on_new_position(-1, 5)));
+        assert!(ended.is_err(), "C panics for a place past its arrays");
     }
 }
