@@ -187,6 +187,49 @@ is where NH-116 belongs), and C's own `panic()` and `impossible()` (stay,
 they are behaviour). `Result` with `thiserror` types where C returns a
 status that callers test.
 
+Exit criteria, agreed on 2026-12-25. Measured on the last commit of
+phase E, non-test code in `src/` outside `tables/` has 968 panicking
+sites: 698 `.expect()`, 72 `panic!`, 14 `unreachable!` and 184 `assert!`
+(the plan's 796 left the asserts out; they panic as well, so they are
+in). Phase F is done when every row is met, `just verify` passes on all
+three lanes, and the `linux` workflow passes on the pushed commits:
+
+| Item | At the start | Done when |
+|---|---|---|
+| Every panicking site is sorted into one of the three kinds | 968 sites, unsorted | each site's kind can be read from the code (below), and `just check` rejects a site that shows none |
+| Cannot happen | not marked | the site gives its reason: an `expect("...")`, `unreachable!("...")` or assert message that says why, not what |
+| C's own `panic()` and `impossible()` | written as plain `panic!` among the rest | each goes through one named function, with the C function's `C:` marker, so that they can be listed |
+| A damaged save or bones file | reaches game code and panics there (NH-116, NH-142, NH-191 were three) | no such site is left; see the rule below |
+| Functions returning a status that callers test | 7 functions, 12 call sites (after phase E) | each returns a `Result` with a `thiserror` type if its status means failure, or is listed with the reason it is a code and not an error |
+| NH-142 (the "glorkum" object name) | open | closed |
+
+The rule for a damaged file, by what C does with the same bytes:
+
+- C calls `impossible()` and goes on: the port reports the impossibility
+  and goes on as C does. This is behaviour; it is compared, not fixed.
+- C calls `panic()`: the port does too, through the named function.
+- C's behaviour is undefined (an index out of bounds, an overflow, a
+  dangling id): the save codec refuses the file with a `SaveError`, or,
+  where the value only goes wrong in combination with game state, the
+  code that uses it is made unable to panic, as NH-191 was. Each of
+  these is a `fix(save):` commit with a test that fails before it,
+  because a player with a bad file sees the difference. They are not
+  entries of `docs/upstream-bugs.md`.
+
+What checks the damaged-file row, since the sweeps play no damaged files:
+each fix has its test; the `save` and `bones` fuzz targets run for an
+hour each on the phase's last commit, on one Linux lane, without a
+finding; and the nightly fuzz job is clean on the pushed commits.
+
+Outside the phase: the tty crate, the oracle, fuzzing and verification
+crates (their panics end a tool, not a game); the Lua glue's panics that
+are C's `nhl_error()` (behaviour, counted with C's own); performance of
+the checks. The rules of the earlier phases hold: one kind of change in
+a commit, no expected output changes, and `just port-coverage` stays at
+4,881 of 5,453. A `refactor:` commit of this phase changes no behaviour;
+only the `fix(save):` commits do, and only for files C cannot read
+safely either.
+
 ### G. Tests
 
 Unit tests of the subsystems that phase C made borrowable. They are the
