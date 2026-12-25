@@ -118,109 +118,6 @@ fn only_choice(aspect: usize, allow: i16) -> Option<i32> {
 }
 
 impl Game {
-    /// The lines of a menu for every acceptable choice of `aspect`; or, if it is
-    /// to say which are `unacceptable`, for all of them.
-    /// C: role.c:setup_rolemenu()
-    /// C: role.c:setup_racemenu()
-    /// C: role.c:setup_gendmenu()
-    /// C: role.c:setup_algnmenu()
-    fn aspect_lines(&self, aspect: usize, unacceptable: bool) -> Vec<Line> {
-        let choices = if unacceptable {
-            [ROLE_NONE; 4]
-        } else {
-            self.flags.hero_choices()
-        };
-        let mut last_key = 0;
-        let mut lines = Vec::new();
-        for at in 0..count_of(aspect) {
-            let is_acceptable = self.hero_extras.is_acceptable(aspect, at, choices);
-            if !unacceptable && !is_acceptable {
-                continue;
-            }
-            let name = aspect_name(aspect, at);
-            let first = name.as_bytes()[0];
-            let mut line = Line::new(first, Choice::Value(at), name);
-            if aspect == ASPECT_ROLE {
-                line.key = first.to_ascii_lowercase();
-                if line.key == last_key {
-                    line.key = first.to_ascii_uppercase();
-                }
-                last_key = line.key;
-                let gender = choices[ASPECT_GENDER];
-                line.text = crate::object::names::grammar::an(&role_name(at, gender));
-            } else if unacceptable {
-                // The small letters are for roles.
-                line.key = first.to_ascii_uppercase();
-            } else {
-                line.group = first.to_ascii_uppercase();
-            }
-            line.selected = unacceptable && !is_acceptable;
-            lines.push(line);
-        }
-        lines
-    }
-
-    /// The line to pick `aspect` first, or why there is no choice.
-    /// C: role.c:role_menu_extra()
-    fn other_aspect_line(&self, aspect: usize) -> Line {
-        const KEYS: [u8; 4] = *b"?/\"[";
-        const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
-        let choices = self.flags.hero_choices();
-        let chosen = choices[aspect];
-        let filter = self.hero_extras.role_filter;
-        let role = usize::try_from(choices[ASPECT_ROLE]).ok();
-        let race = usize::try_from(choices[ASPECT_RACE]).ok();
-        let mut forced = None;
-        if aspect == ASPECT_ROLE {
-            if (0..NUM_ROLES).all(|at| at as i32 == chosen || filter.roles[at]) {
-                forced = Some(("filter", NAMES[aspect]));
-            }
-        } else {
-            if let Some(role) = role {
-                let allow = ROLES[role].allow;
-                // For races, only humans are looked for.
-                let only = only_choice(aspect, allow);
-                let only = only.filter(|&only| aspect != ASPECT_RACE || only == 0);
-                forced = only.map(|only| ("role", aspect_name(aspect, only)));
-            }
-            if aspect == ASPECT_ALIGNMENT
-                && forced.is_none()
-                && let Some(race) = race
-            {
-                let only = only_choice(aspect, RACES[race].allow);
-                forced = only.map(|only| ("race", aspect_name(aspect, only)));
-            }
-            let left = match (aspect, role) {
-                (ASPECT_RACE, Some(role)) => Some(ROLES[role].allow & ROLE_RACEMASK),
-                (ASPECT_GENDER, Some(role)) => Some(ROLES[role].allow & ROLE_GENDMASK),
-                (ASPECT_ALIGNMENT, _) => Some(ROLE_ALIGNMASK),
-                _ => None,
-            };
-            if forced.is_none()
-                && chosen >= 0
-                && let Some(left) = left
-            {
-                let own = match aspect {
-                    ASPECT_RACE => RACES[chosen as usize].self_mask,
-                    ASPECT_GENDER => GENDERS[chosen as usize].allow,
-                    _ => ALIGNS[chosen as usize].allow,
-                };
-                if left & !filter.mask == own {
-                    forced = Some(("filter", NAMES[aspect]));
-                }
-            }
-        }
-        match forced {
-            // The blanks make it look like a choice that can't be picked.
-            Some((by, value)) => Line::text(&format!("    {by} forces {value}")),
-            None => {
-                let another = if chosen >= 0 { " another" } else { "" };
-                let text = format!("Pick{another} {} first", NAMES[aspect]);
-                Line::new(KEYS[aspect], Choice::Aspect(aspect), &text)
-            }
-        }
-    }
-
     /// Shows `lines` with `prompt`: the choices picked, or `None` if the player
     /// gives up.
     fn pick_lines(&mut self, lines: &[Line], prompt: &str, how: i32) -> Option<Vec<Choice>> {
@@ -241,7 +138,10 @@ impl Game {
     /// C: role.c:maybe_skip_seps()
     fn excess_role_lines(&self) -> i32 {
         let rows = self.window.rows();
-        let roles = self.aspect_lines(ASPECT_ROLE, false).len() as i32;
+        let roles = self
+            .hero_extras
+            .aspect_lines(&self.flags, ASPECT_ROLE, false)
+            .len() as i32;
         // The title and what is known of the hero, with blank lines; "Random" and
         // a blank line; five other choices; the end.
         let lines = 4 + roles + 2 + 5 + 1;
@@ -252,7 +152,8 @@ impl Game {
     /// C: role.c:plsel_startmenu()
     fn hero_summary_lines(&mut self, aspect: Option<usize>) -> Vec<Line> {
         // What was just chosen may force the rest.
-        self.rigid_role_checks();
+        self.flags
+            .rigid_role_checks(&self.hero_extras, &mut self.rng);
         let choices = self.flags.hero_choices();
         let [role, race, gender, alignment] = choices;
         let role_text = match role {
@@ -297,7 +198,7 @@ impl Game {
             0
         };
         let mut lines = self.hero_summary_lines(Some(aspect));
-        lines.extend(self.aspect_lines(aspect, false));
+        lines.extend(self.hero_extras.aspect_lines(&self.flags, aspect, false));
         let random = Line::new(b'*', Choice::Random, "Random");
         lines.push(Line {
             selected: true,
@@ -307,7 +208,7 @@ impl Game {
             lines.push(Line::text(""));
         }
         let others = ASPECTS.into_iter().filter(|&other| other != aspect);
-        lines.extend(others.map(|other| self.other_aspect_line(other)));
+        lines.extend(others.map(|other| self.hero_extras.other_aspect_line(&self.flags, other)));
         let set = if self.hero_extras.role_filter.is_set() {
             "Reset"
         } else {
@@ -343,7 +244,7 @@ impl Game {
                 lines.push(Line::text(""));
             }
             lines.push(Line::text(title));
-            for mut line in self.aspect_lines(aspect, true) {
+            for mut line in self.hero_extras.aspect_lines(&self.flags, aspect, true) {
                 if let Some(Choice::Value(at)) = line.choice {
                     line.choice = Some(Choice::Value(names.len() as i32));
                     names.push(aspect_name(aspect, at));
@@ -400,31 +301,6 @@ impl Game {
         }
     }
 
-    /// The choices that there are for `aspect`: those that go with the rest, or
-    /// if there are none, those that go with what is chosen before it.
-    fn hero_aspect_choices(&self, aspect: usize) -> Vec<i32> {
-        let [role, race, gender, alignment] = self.flags.hero_choices();
-        let filter = &self.hero_extras.role_filter;
-        let all = || 0..count_of(aspect);
-        let ok: Vec<i32> = all()
-            .filter(|&at| match aspect {
-                ASPECT_RACE => ok_race(filter, role, at, gender, alignment),
-                ASPECT_GENDER => ok_gender(filter, role, race, at),
-                _ => ok_align(filter, role, race, at),
-            })
-            .collect();
-        if !ok.is_empty() {
-            return ok;
-        }
-        all()
-            .filter(|&at| match aspect {
-                ASPECT_RACE => valid_race(role, at),
-                ASPECT_GENDER => valid_gender(role, race, at),
-                _ => valid_alignment(role, race, at),
-            })
-            .collect()
-    }
-
     /// Settles `aspect`. Returns which one is next, or `None` if the player
     /// quits.
     /// C: role.c:genl_player_setup()
@@ -449,7 +325,7 @@ impl Game {
             let choices = if aspect == ASPECT_ROLE {
                 Vec::new()
             } else {
-                self.hero_aspect_choices(aspect)
+                self.hero_extras.hero_aspect_choices(&self.flags, aspect)
             };
             if aspect != ASPECT_ROLE && choices.len() <= 1 {
                 choices.first().copied().unwrap_or(0)
@@ -500,11 +376,12 @@ impl Game {
             }
         }
         // Do not ask for what a role or race forces, nor confirm it.
-        self.rigid_role_checks();
+        self.flags
+            .rigid_role_checks(&self.hero_extras, &mut self.rng);
         asks = is_open(self);
         let mut answer = b'n';
         if is_open(self) {
-            let prompt = self.hero_prompt();
+            let prompt = self.hero_extras.hero_prompt(&self.flags);
             answer = loop {
                 let key = self.ask_yes_no(&prompt, "", 0, false).to_ascii_lowercase();
                 match key {
@@ -583,109 +460,6 @@ impl Game {
                 _ => return None,
             }
         }
-    }
-
-    /// "Shall I pick a character's role and gender for you? [ynaq]", with what is
-    /// open.
-    /// C: role.c:build_plselection_prompt()
-    /// C: role.c:root_plselection_prompt()
-    /// C: role.c:promptsep()
-    /// C: role.c:race_alignmentcount()
-    /// C: role.c:role_gendercount()
-    fn hero_prompt(&self) -> String {
-        let [role, race, gender, alignment] = self.flags.hero_choices();
-        let filter = &self.hero_extras.role_filter;
-        let is_role = valid_role(role);
-        let is_race = race >= 0;
-        let mut words: Vec<String> = Vec::new();
-        let mut open = [false; 4];
-        let mut alignment = alignment;
-        if alignment >= 0 && ok_align(filter, role, race, alignment) {
-            words.push(aspect_name(ASPECT_ALIGNMENT, alignment).to_owned());
-        } else {
-            if alignment != ROLE_RANDOM {
-                alignment = ROLE_NONE;
-            }
-            open[ASPECT_ALIGNMENT] = !is_race
-                || (ok_race(filter, role, race, gender, alignment)
-                    && (RACES[race as usize].allow & ROLE_ALIGNMASK).count_ones() > 1);
-        }
-        // Neuter counts here, although heroes can't be.
-        let genders = if is_role {
-            (ROLES[role as usize].allow & ROLE_GENDMASK).count_ones()
-        } else {
-            0
-        };
-        if gender >= 0 {
-            let role_tells = is_role && ROLES[role as usize].name.female.is_some();
-            if !is_role || (genders > 1 && !role_tells) {
-                words.push(aspect_name(ASPECT_GENDER, gender).to_owned());
-            }
-        } else {
-            open[ASPECT_GENDER] = !is_role || genders > 1;
-        }
-        if is_race && !is_role {
-            words.push(aspect_name(ASPECT_RACE, race).to_owned());
-        } else if is_race && ok_race(filter, role, race, gender, alignment) {
-            words.push(
-                RACES[race as usize]
-                    .adjective
-                    .unwrap_or_default()
-                    .to_owned(),
-            );
-        } else {
-            open[ASPECT_RACE] = true;
-        }
-        if is_role {
-            // Any known gender but female has the male name.
-            let gender = if gender == ROLE_RANDOM { 0 } else { gender };
-            words.push(role_name(role, gender));
-        } else {
-            open[ASPECT_ROLE] = role == ROLE_NONE;
-            if !is_race {
-                words.push("character".to_owned());
-            }
-        }
-        let whose = if race != ROLE_NONE || is_role {
-            "your"
-        } else {
-            "a"
-        };
-        let text = format!("Shall I pick {whose} {}", words.join(" "));
-        let text = text.replacen("pick a character", "pick character", 1);
-        let mut text = crate::object::names::grammar::possessive(&text);
-        if text.to_ascii_lowercase().ends_with("priest/priestess'") {
-            text.push('s');
-        }
-        if !open.contains(&true) {
-            // What excludes each other has to be asked after all.
-            for (aspect, open) in open.iter_mut().enumerate() {
-                *open = self.flags.hero_choices()[aspect] == ROLE_NONE;
-            }
-        }
-        let names: Vec<&str> = [
-            (ASPECT_RACE, "race"),
-            (ASPECT_ROLE, "role"),
-            (ASPECT_GENDER, "gender"),
-            (ASPECT_ALIGNMENT, "alignment"),
-        ]
-        .into_iter()
-        .filter(|&(aspect, _)| open[aspect])
-        .map(|(_, name)| name)
-        .collect();
-        let count = names.len();
-        for (i, name) in names.iter().enumerate() {
-            // C's commas come before all but the first and the last.
-            if i > 0 && i + 1 < count {
-                text.push(',');
-            }
-            text.push(' ');
-            if i + 1 == count && count > 1 {
-                text.push_str("and ");
-            }
-            text.push_str(name);
-        }
-        text + " for you? [ynaq]"
     }
 
     /// Lets the player choose one of their saved games: 1 with its name set, 0 for
@@ -805,6 +579,239 @@ impl Game {
     }
 }
 
+impl HeroExtras {
+    /// The lines of a menu for every acceptable choice of `aspect`; or, if it is
+    /// to say which are `unacceptable`, for all of them.
+    /// C: role.c:setup_rolemenu()
+    /// C: role.c:setup_racemenu()
+    /// C: role.c:setup_gendmenu()
+    /// C: role.c:setup_algnmenu()
+    fn aspect_lines(&self, flags: &Flags, aspect: usize, unacceptable: bool) -> Vec<Line> {
+        let choices = if unacceptable {
+            [ROLE_NONE; 4]
+        } else {
+            flags.hero_choices()
+        };
+        let mut last_key = 0;
+        let mut lines = Vec::new();
+        for at in 0..count_of(aspect) {
+            let is_acceptable = self.is_acceptable(aspect, at, choices);
+            if !unacceptable && !is_acceptable {
+                continue;
+            }
+            let name = aspect_name(aspect, at);
+            let first = name.as_bytes()[0];
+            let mut line = Line::new(first, Choice::Value(at), name);
+            if aspect == ASPECT_ROLE {
+                line.key = first.to_ascii_lowercase();
+                if line.key == last_key {
+                    line.key = first.to_ascii_uppercase();
+                }
+                last_key = line.key;
+                let gender = choices[ASPECT_GENDER];
+                line.text = crate::object::names::grammar::an(&role_name(at, gender));
+            } else if unacceptable {
+                // The small letters are for roles.
+                line.key = first.to_ascii_uppercase();
+            } else {
+                line.group = first.to_ascii_uppercase();
+            }
+            line.selected = unacceptable && !is_acceptable;
+            lines.push(line);
+        }
+        lines
+    }
+
+    /// The line to pick `aspect` first, or why there is no choice.
+    /// C: role.c:role_menu_extra()
+    fn other_aspect_line(&self, flags: &Flags, aspect: usize) -> Line {
+        const KEYS: [u8; 4] = *b"?/\"[";
+        const NAMES: [&str; 4] = ["role", "race", "gender", "alignment"];
+        let choices = flags.hero_choices();
+        let chosen = choices[aspect];
+        let filter = self.role_filter;
+        let role = usize::try_from(choices[ASPECT_ROLE]).ok();
+        let race = usize::try_from(choices[ASPECT_RACE]).ok();
+        let mut forced = None;
+        if aspect == ASPECT_ROLE {
+            if (0..NUM_ROLES).all(|at| at as i32 == chosen || filter.roles[at]) {
+                forced = Some(("filter", NAMES[aspect]));
+            }
+        } else {
+            if let Some(role) = role {
+                let allow = ROLES[role].allow;
+                // For races, only humans are looked for.
+                let only = only_choice(aspect, allow);
+                let only = only.filter(|&only| aspect != ASPECT_RACE || only == 0);
+                forced = only.map(|only| ("role", aspect_name(aspect, only)));
+            }
+            if aspect == ASPECT_ALIGNMENT
+                && forced.is_none()
+                && let Some(race) = race
+            {
+                let only = only_choice(aspect, RACES[race].allow);
+                forced = only.map(|only| ("race", aspect_name(aspect, only)));
+            }
+            let left = match (aspect, role) {
+                (ASPECT_RACE, Some(role)) => Some(ROLES[role].allow & ROLE_RACEMASK),
+                (ASPECT_GENDER, Some(role)) => Some(ROLES[role].allow & ROLE_GENDMASK),
+                (ASPECT_ALIGNMENT, _) => Some(ROLE_ALIGNMASK),
+                _ => None,
+            };
+            if forced.is_none()
+                && chosen >= 0
+                && let Some(left) = left
+            {
+                let own = match aspect {
+                    ASPECT_RACE => RACES[chosen as usize].self_mask,
+                    ASPECT_GENDER => GENDERS[chosen as usize].allow,
+                    _ => ALIGNS[chosen as usize].allow,
+                };
+                if left & !filter.mask == own {
+                    forced = Some(("filter", NAMES[aspect]));
+                }
+            }
+        }
+        match forced {
+            // The blanks make it look like a choice that can't be picked.
+            Some((by, value)) => Line::text(&format!("    {by} forces {value}")),
+            None => {
+                let another = if chosen >= 0 { " another" } else { "" };
+                let text = format!("Pick{another} {} first", NAMES[aspect]);
+                Line::new(KEYS[aspect], Choice::Aspect(aspect), &text)
+            }
+        }
+    }
+
+    /// The choices that there are for `aspect`: those that go with the rest, or
+    /// if there are none, those that go with what is chosen before it.
+    fn hero_aspect_choices(&self, flags: &Flags, aspect: usize) -> Vec<i32> {
+        let [role, race, gender, alignment] = flags.hero_choices();
+        let filter = &self.role_filter;
+        let all = || 0..count_of(aspect);
+        let ok: Vec<i32> = all()
+            .filter(|&at| match aspect {
+                ASPECT_RACE => ok_race(filter, role, at, gender, alignment),
+                ASPECT_GENDER => ok_gender(filter, role, race, at),
+                _ => ok_align(filter, role, race, at),
+            })
+            .collect();
+        if !ok.is_empty() {
+            return ok;
+        }
+        all()
+            .filter(|&at| match aspect {
+                ASPECT_RACE => valid_race(role, at),
+                ASPECT_GENDER => valid_gender(role, race, at),
+                _ => valid_alignment(role, race, at),
+            })
+            .collect()
+    }
+
+    /// "Shall I pick a character's role and gender for you? [ynaq]", with what is
+    /// open.
+    /// C: role.c:build_plselection_prompt()
+    /// C: role.c:root_plselection_prompt()
+    /// C: role.c:promptsep()
+    /// C: role.c:race_alignmentcount()
+    /// C: role.c:role_gendercount()
+    fn hero_prompt(&self, flags: &Flags) -> String {
+        let [role, race, gender, alignment] = flags.hero_choices();
+        let filter = &self.role_filter;
+        let is_role = valid_role(role);
+        let is_race = race >= 0;
+        let mut words: Vec<String> = Vec::new();
+        let mut open = [false; 4];
+        let mut alignment = alignment;
+        if alignment >= 0 && ok_align(filter, role, race, alignment) {
+            words.push(aspect_name(ASPECT_ALIGNMENT, alignment).to_owned());
+        } else {
+            if alignment != ROLE_RANDOM {
+                alignment = ROLE_NONE;
+            }
+            open[ASPECT_ALIGNMENT] = !is_race
+                || (ok_race(filter, role, race, gender, alignment)
+                    && (RACES[race as usize].allow & ROLE_ALIGNMASK).count_ones() > 1);
+        }
+        // Neuter counts here, although heroes can't be.
+        let genders = if is_role {
+            (ROLES[role as usize].allow & ROLE_GENDMASK).count_ones()
+        } else {
+            0
+        };
+        if gender >= 0 {
+            let role_tells = is_role && ROLES[role as usize].name.female.is_some();
+            if !is_role || (genders > 1 && !role_tells) {
+                words.push(aspect_name(ASPECT_GENDER, gender).to_owned());
+            }
+        } else {
+            open[ASPECT_GENDER] = !is_role || genders > 1;
+        }
+        if is_race && !is_role {
+            words.push(aspect_name(ASPECT_RACE, race).to_owned());
+        } else if is_race && ok_race(filter, role, race, gender, alignment) {
+            words.push(
+                RACES[race as usize]
+                    .adjective
+                    .unwrap_or_default()
+                    .to_owned(),
+            );
+        } else {
+            open[ASPECT_RACE] = true;
+        }
+        if is_role {
+            // Any known gender but female has the male name.
+            let gender = if gender == ROLE_RANDOM { 0 } else { gender };
+            words.push(role_name(role, gender));
+        } else {
+            open[ASPECT_ROLE] = role == ROLE_NONE;
+            if !is_race {
+                words.push("character".to_owned());
+            }
+        }
+        let whose = if race != ROLE_NONE || is_role {
+            "your"
+        } else {
+            "a"
+        };
+        let text = format!("Shall I pick {whose} {}", words.join(" "));
+        let text = text.replacen("pick a character", "pick character", 1);
+        let mut text = crate::object::names::grammar::possessive(&text);
+        if text.to_ascii_lowercase().ends_with("priest/priestess'") {
+            text.push('s');
+        }
+        if !open.contains(&true) {
+            // What excludes each other has to be asked after all.
+            for (aspect, open) in open.iter_mut().enumerate() {
+                *open = flags.hero_choices()[aspect] == ROLE_NONE;
+            }
+        }
+        let names: Vec<&str> = [
+            (ASPECT_RACE, "race"),
+            (ASPECT_ROLE, "role"),
+            (ASPECT_GENDER, "gender"),
+            (ASPECT_ALIGNMENT, "alignment"),
+        ]
+        .into_iter()
+        .filter(|&(aspect, _)| open[aspect])
+        .map(|(_, name)| name)
+        .collect();
+        let count = names.len();
+        for (i, name) in names.iter().enumerate() {
+            // C's commas come before all but the first and the last.
+            if i > 0 && i + 1 < count {
+                text.push(',');
+            }
+            text.push(' ');
+            if i + 1 == count && count > 1 {
+                text.push_str("and ");
+            }
+            text.push_str(name);
+        }
+        text + " for you? [ynaq]"
+    }
+}
+
 impl Flags {
     /// Whether `aspect` is settled and goes with what was chosen before it.
     fn is_aspect_valid(&self, aspect: usize) -> bool {
@@ -869,7 +876,7 @@ mod tests {
         for (aspect, value) in ASPECTS.into_iter().zip(choices) {
             game.flags.set_hero_choice(aspect, value);
         }
-        game.hero_prompt()
+        game.hero_extras.hero_prompt(&game.flags)
     }
 
     #[test]

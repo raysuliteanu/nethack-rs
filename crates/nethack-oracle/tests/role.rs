@@ -1,4 +1,4 @@
-//! `Game::role_init` and `Game::rigid_role_checks` match C for every
+//! `Game::role_init` and `Flags::rigid_role_checks` match C for every
 //! combination of role, race, gender and alignment options, with and
 //! without a role filter: the resulting choices, the hero's role and race,
 //! the quest monsters, the pantheon and the RNG draws.
@@ -242,7 +242,8 @@ fn rigid_role_checks_match_c() {
             let ((), c_draws) = oracle.call(|| unsafe { c::rigid_role_checks() });
 
             let mut game = rust_game(seed, choices, rfilter, "Oracle");
-            game.rigid_role_checks();
+            game.flags
+                .rigid_role_checks(&game.hero_extras, &mut game.rng);
             assert_same_draws(&c_draws, &rng_trace::take(&mut game.rng), &context);
             assert_same_choices(&game, &context);
         }

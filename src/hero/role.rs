@@ -14,7 +14,9 @@
 //! C: role.c
 //! C: insight.c
 
+use crate::flags::Flags;
 use crate::game::Game;
+use crate::game::HeroExtras;
 use nethack_data::rng::GameRng;
 use nethack_data::support::util::compare_ignore_case_n;
 use nethack_data::tables::MonsterFlags2;
@@ -617,95 +619,6 @@ pub(crate) fn alignment_god_title(role: &Role, alignment: i8) -> &'static str {
 }
 
 impl Game {
-    /// Resolves choices left random, and fills in those that the other
-    /// choices force, such as a Valkyrie's gender.
-    /// C: role.c:rigid_role_checks()
-    pub fn rigid_role_checks(&mut self) {
-        let filter = self.hero_extras.role_filter;
-        let rng = &mut self.rng;
-        let flags = &mut self.flags;
-        if flags.initial_role == ROLE_RANDOM {
-            flags.initial_role = pick_role(
-                &filter,
-                flags.initial_race,
-                flags.initial_gender,
-                flags.initial_alignment,
-                Pick::Random,
-                rng,
-            );
-            if flags.initial_role < 0 {
-                flags.initial_role = random_role_filtered(&filter, rng);
-            }
-        }
-        if flags.initial_race == ROLE_RANDOM {
-            let race = pick_race(
-                &filter,
-                flags.initial_role,
-                flags.initial_gender,
-                flags.initial_alignment,
-                Pick::Random,
-                rng,
-            );
-            if race != ROLE_NONE {
-                flags.initial_race = race;
-            }
-        }
-        if flags.initial_alignment == ROLE_RANDOM {
-            let align = pick_align(
-                &filter,
-                flags.initial_role,
-                flags.initial_race,
-                Pick::Random,
-                rng,
-            );
-            if align != ROLE_NONE {
-                flags.initial_alignment = align;
-            }
-        }
-        if flags.initial_gender == ROLE_RANDOM {
-            let gend = pick_gender(
-                &filter,
-                flags.initial_role,
-                flags.initial_race,
-                Pick::Random,
-                rng,
-            );
-            if gend != ROLE_NONE {
-                flags.initial_gender = gend;
-            }
-        }
-        if flags.initial_role != ROLE_NONE {
-            if flags.initial_race == ROLE_NONE {
-                flags.initial_race = pick_race(
-                    &filter,
-                    flags.initial_role,
-                    flags.initial_gender,
-                    flags.initial_alignment,
-                    Pick::Rigid,
-                    rng,
-                );
-            }
-            if flags.initial_alignment == ROLE_NONE {
-                flags.initial_alignment = pick_align(
-                    &filter,
-                    flags.initial_role,
-                    flags.initial_race,
-                    Pick::Rigid,
-                    rng,
-                );
-            }
-            if flags.initial_gender == ROLE_NONE {
-                flags.initial_gender = pick_gender(
-                    &filter,
-                    flags.initial_role,
-                    flags.initial_race,
-                    Pick::Rigid,
-                    rng,
-                );
-            }
-        }
-    }
-
     /// Takes `-role-race-gender-alignment` suffixes off the player name and
     /// applies the ones that match, then turns commas into spaces.
     ///
@@ -897,6 +810,95 @@ impl Game {
             nethack_data::tables::ids::PM_TOURIST => "Aloha",
             nethack_data::tables::ids::PM_VALKYRIE => "Velkommen",
             _ => "Hello",
+        }
+    }
+}
+
+impl Flags {
+    /// Resolves choices left random, and fills in those that the other
+    /// choices force, such as a Valkyrie's gender.
+    /// C: role.c:rigid_role_checks()
+    pub fn rigid_role_checks(&mut self, hero_extras: &HeroExtras, rng: &mut GameRng) {
+        let filter = hero_extras.role_filter;
+        if self.initial_role == ROLE_RANDOM {
+            self.initial_role = pick_role(
+                &filter,
+                self.initial_race,
+                self.initial_gender,
+                self.initial_alignment,
+                Pick::Random,
+                rng,
+            );
+            if self.initial_role < 0 {
+                self.initial_role = random_role_filtered(&filter, rng);
+            }
+        }
+        if self.initial_race == ROLE_RANDOM {
+            let race = pick_race(
+                &filter,
+                self.initial_role,
+                self.initial_gender,
+                self.initial_alignment,
+                Pick::Random,
+                rng,
+            );
+            if race != ROLE_NONE {
+                self.initial_race = race;
+            }
+        }
+        if self.initial_alignment == ROLE_RANDOM {
+            let align = pick_align(
+                &filter,
+                self.initial_role,
+                self.initial_race,
+                Pick::Random,
+                rng,
+            );
+            if align != ROLE_NONE {
+                self.initial_alignment = align;
+            }
+        }
+        if self.initial_gender == ROLE_RANDOM {
+            let gend = pick_gender(
+                &filter,
+                self.initial_role,
+                self.initial_race,
+                Pick::Random,
+                rng,
+            );
+            if gend != ROLE_NONE {
+                self.initial_gender = gend;
+            }
+        }
+        if self.initial_role != ROLE_NONE {
+            if self.initial_race == ROLE_NONE {
+                self.initial_race = pick_race(
+                    &filter,
+                    self.initial_role,
+                    self.initial_gender,
+                    self.initial_alignment,
+                    Pick::Rigid,
+                    rng,
+                );
+            }
+            if self.initial_alignment == ROLE_NONE {
+                self.initial_alignment = pick_align(
+                    &filter,
+                    self.initial_role,
+                    self.initial_race,
+                    Pick::Rigid,
+                    rng,
+                );
+            }
+            if self.initial_gender == ROLE_NONE {
+                self.initial_gender = pick_gender(
+                    &filter,
+                    self.initial_role,
+                    self.initial_race,
+                    Pick::Rigid,
+                    rng,
+                );
+            }
         }
     }
 }
