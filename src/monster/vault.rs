@@ -451,7 +451,7 @@ impl Game {
         let m = self.monsters.get(guard);
         let (x, y, female) = (m.position.x, m.position.y, m.female);
         if spotted {
-            let t = self.monster_type_of(guard);
+            let t = self.monsters.monster_type_of(&self.catalog, guard);
             let name = crate::monster::names::species_name(&t, female);
             let names = crate::object::names::grammar::plural(name);
             self.print_message(&format!("Suddenly one of the Vault's {names} enters!"));

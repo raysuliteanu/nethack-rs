@@ -34,7 +34,7 @@ impl Game {
     /// is not cured.
     /// C: muse.c:munslime()
     pub(crate) fn monster_cures_slime(&mut self, monster: MonsterId, by_hero: bool) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         if t.slimeproof() || m.eating_timeout != 0 || m.is_helpless() {
             return false;
@@ -95,7 +95,7 @@ impl Game {
     /// Whether `monster` can use `object` to burn slime away.
     /// C: muse.c:cures_sliming()
     fn burns_slime(&self, monster: MonsterId, object: ObjectId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let o = self.objects.get(object);
         match o.kind {
             SCR_FIRE => t.has_eyes() && self.monsters.get(monster).can_see && !t.has_no_hands(),
@@ -118,7 +118,7 @@ impl Game {
         if seen {
             let green = !self.hero.hallucination()
                 && matches!(
-                    self.monster_type_of(monster).color,
+                    self.monsters.monster_type_of(&self.catalog, monster).color,
                     CLR_GREEN | CLR_BRIGHT_GREEN
                 );
             let (name, what) = self.in_call_order(
@@ -252,7 +252,7 @@ impl Game {
             }
             self.update_location(to_x, to_y);
             if seen {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let moves = verb_tense(Some("mon"), t.locomotion("move"));
                 let onto = if t.is_floater() { "over" } else { "onto" };
                 self.print_message(&format!("{name} {moves} {onto} {article} fire trap!"));
@@ -317,7 +317,11 @@ impl Game {
             // pacifist conduct), so give our own message.
             if seen {
                 let name = self.monster_name_upper(monster);
-                let how = if self.monster_type_of(monster).nonliving() {
+                let how = if self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .nonliving()
+                {
                     "destroyed"
                 } else {
                     "killed"

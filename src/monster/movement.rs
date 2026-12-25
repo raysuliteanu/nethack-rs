@@ -23,6 +23,7 @@ use crate::dungeon::level::{
     Terrain,
 };
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::body_parts::{ARM, HEAD};
@@ -132,14 +133,19 @@ impl Game {
         if self.hero.deaf() {
             if self.can_spot_monster(monster) {
                 // "waves" rather than "gestures": sounds unfriendly.
-                let no_limbs = self.monster_type_of(monster).has_no_limbs();
+                let no_limbs = self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .has_no_limbs();
                 let name = self.a_monster_name_upper(monster);
                 let verb = if no_limbs { "shakes" } else { "waves" };
                 let his = self.monster_his(monster);
                 let what = if no_limbs {
-                    self.monster_body_part(monster, HEAD).to_owned()
+                    self.monsters
+                        .monster_body_part(&self.catalog, monster, HEAD)
+                        .to_owned()
                 } else {
-                    let arm = self.monster_body_part(monster, ARM);
+                    let arm = self.monsters.monster_body_part(&self.catalog, monster, ARM);
                     String::from_utf8_lossy(&make_plural(arm.as_bytes())).into_owned()
                 };
                 self.print_monster_message(
@@ -158,26 +164,20 @@ impl Game {
         self.verbalize(shout);
     }
 
-    /// Whether monster `monster` can break a boulder in its way.
-    /// C: monmove.c:m_can_break_boulder()
-    pub(super) fn can_break_boulder(&self, monster: MonsterId) -> bool {
-        let m = self.monsters.get(monster);
-        let t = self.monster_type_of(monster);
-        t.is_rider()
-            || (m.special_attack_timeout == 0
-                && (m.is_shopkeeper || m.is_priest || t.sound == MS_LEADER))
-    }
-
     /// Monster `monster` breaks the boulder at (`x`, `y`), if it can.
     /// C: monmove.c:m_break_boulder()
     pub(super) fn monster_breaks_boulder(&mut self, monster: MonsterId, x: i16, y: i16) {
-        if !self.can_break_boulder(monster) {
+        if !self.monsters.can_break_boulder(&self.catalog, monster) {
             return;
         }
         let Some(boulder) = self.level.object_kind_id_at(&self.objects, BOULDER, x, y) else {
             return;
         };
-        if !self.monster_type_of(monster).is_rider() {
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_rider()
+        {
             if !self.hero.deaf() && self.monster_distance_to_hero(monster) < 4 * 4 {
                 if self.can_spot_monster(monster) {
                     let m = self.monsters.get(monster);
@@ -223,7 +223,7 @@ impl Game {
     /// Notes whether quest nemesis `monster` is fighting the hero.
     /// C: quest.c:quest_stat_check()
     fn check_quest_status(&mut self, monster: MonsterId) {
-        if self.monster_type_of(monster).sound == MS_NEMESIS {
+        if self.monsters.monster_type_of(&self.catalog, monster).sound == MS_NEMESIS {
             let hero = self.hero.position;
             self.hero_extras.quest_status.in_battle = !self.monsters.get(monster).is_helpless()
                 && self.monsters.is_near_monster(monster, hero);
@@ -286,7 +286,11 @@ impl Game {
             let (from_x, from_y, can_move, peaceful) =
                 (m.position.x, m.position.y, m.can_move, m.peaceful);
             let threatening = self.hero.hallucination()
-                || (!peaceful && !self.monster_type_of(monster).has_no_attacks());
+                || (!peaceful
+                    && !self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .has_no_attacks());
             let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
             if threatening
                 && self.monster_distance_to_hero(monster) <= NOTICE_LIMIT
@@ -515,7 +519,9 @@ impl Game {
         // Unfortunately we can't distinguish between temporary sleep and
         // temporary paralysis, so both conditions receive the same alternate
         // message.
-        if !self.monsters.get(monster).can_move || self.monster_type_of(monster).speed == 0 {
+        if !self.monsters.get(monster).can_move
+            || self.monsters.monster_type_of(&self.catalog, monster).speed == 0
+        {
             let name = self.monster_name_with_adjective(monster, "immobile");
             self.print_monster_message(Some(monster), &format!("{name} seems to flinch."));
         } else if self.flees_light(monster) {
@@ -582,7 +588,11 @@ impl Game {
         // sanctuary or engraving where the hero really is.
         let m = self.monsters.get(monster);
         let unseen = !m.can_see
-            || (self.hero.hero_invisible() && !self.monster_type_of(monster).perceives());
+            || (self.hero.hero_invisible()
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .perceives());
         let (x, y) = if unseen {
             (believed_x, believed_y)
         } else {
@@ -650,7 +660,7 @@ impl Game {
             if o.is_dead() || o.peaceful == self.monsters.get(monster).peaceful {
                 continue;
             }
-            let t = self.monster_type_of(other);
+            let t = self.monsters.monster_type_of(&self.catalog, other);
             if t.mindless() || other == monster {
                 continue;
             }
@@ -715,7 +725,7 @@ impl Game {
     /// C: monmove.c:dochug()
     /// C: monmove.c:m_arrival()
     pub(crate) fn monster_acts(&mut self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Pre-movement adjustments.
         let m = self.monsters.get_mut(monster);
         m.strategy &= !STRAT_ARRIVE;
@@ -954,8 +964,11 @@ impl Game {
                     }
                     // Monsters that can attack from afar go on to.
                     let ranged = !nearby
-                        && (self.ranged_attack_available(monster)
-                            || t.has_attack_type(AT_WEAP)
+                        && (self.monsters.ranged_attack_available(
+                            &self.catalog,
+                            &mut self.rng,
+                            monster,
+                        ) || t.has_attack_type(AT_WEAP)
                             || self.find_offensive_item(monster).is_some());
                     if !ranged {
                         // An engulfer/grabber checks.
@@ -1000,7 +1013,7 @@ impl Game {
         // Extra emotional attack for vampires, the Wizard and the like.
         let m = self.monsters.get(monster);
         if in_range
-            && self.monster_type_of(monster).sound == MS_CUSS
+            && self.monsters.monster_type_of(&self.catalog, monster).sound == MS_CUSS
             && !m.peaceful
             && self.display.vision.could_see(m.position.x, m.position.y)
             && !m.invisible
@@ -1089,7 +1102,8 @@ impl Game {
         let t = &self.catalog.monster_types[m.species.index()];
         let o = self.objects.get(object);
         let material = self.catalog.object_types.types[o.kind.index()].material;
-        let load = self.monster_load(monster) * 100 / self.monster_max_load(monster);
+        let load = self.monster_load(monster) * 100
+            / self.monsters.monster_max_load(&self.catalog, monster);
         // Pets avoid cursed objects, and unicorns take only gems.
         if (m.tameness != 0 && o.cursed) || (t.is_unicorn() && material != GEMSTONE) {
             return false;
@@ -1117,7 +1131,10 @@ impl Game {
         let o = self.objects.get(object);
         if o.kind == CORPSE
             && !self.catalog.monster_types[o.corpse_species as usize].touch_petrifies()
-            && self.monster_type_of(monster).corpse_eater()
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .corpse_eater()
         {
             return true;
         }
@@ -1182,7 +1199,7 @@ impl Game {
     /// C: monmove.c:m_digweapon_check()
     pub(super) fn wields_digging_tool(&mut self, monster: MonsterId, at: Coord) -> bool {
         let Coord { x, y } = at;
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let weapon = self.monsters.get(monster).weapon;
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
         let door = self.level.closed_door(x, y);
@@ -1279,7 +1296,9 @@ impl Game {
             }
         }
         // Can attack from a distance, and is hurt or ready to.
-        if self.ranged_attack_available(monster)
+        if self
+            .monsters
+            .ranged_attack_available(&self.catalog, &mut self.rng, monster)
             && (m.hit_points < (m.max_hit_points + 1) / 3 || m.special_attack_timeout == 0)
         {
             return (APPROACH_AWAY, 0, 0);
@@ -1309,7 +1328,10 @@ impl Game {
     fn maybe_spin_web(&mut self, monster: MonsterId) {
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.position.x, m.position.y, m.species);
-        if !self.monster_type_of(monster).webmaker()
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .webmaker()
             || m.is_helpless()
             || m.special_attack_timeout != 0
             || self.level.trap_at(Coord { x, y }).is_some()
@@ -1438,7 +1460,7 @@ impl Game {
                         if o.is_helpless()
                             || o.undetected
                             || (o.appearance != 0 && !o.is_wizard)
-                            || self.monster_type_of(other).speed == 0
+                            || self.monsters.monster_type_of(&self.catalog, other).speed == 0
                         {
                             continue;
                         }
@@ -1523,7 +1545,10 @@ impl Game {
             // A vampire in solid form becomes fog to pass under a door.
             let shifter = m.is_vampire_shapeshifter();
             if shifter
-                && !self.monster_type_of(monster).amorphous()
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .amorphous()
                 && self.level.closed_door(x, y)
                 && self.can_turn_to_fog(monster)
             {
@@ -1561,7 +1586,7 @@ impl Game {
             // Open a door, or crash through it, if it can.
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let terrain = self.level.terrain_at(x, y);
             if terrain == Terrain::Door && !t.passes_walls() && !skills.can_tunnel {
                 if !self.monster_opens_door(monster, &mut can_see_it, skills) {
@@ -1621,7 +1646,7 @@ impl Game {
             // C goes on with the old kind of a pet that changed shape by what it
             // ate without moving.
             let t = if moved == MonsterMove::Moved {
-                self.monster_type_of(monster)
+                self.monsters.monster_type_of(&self.catalog, monster)
             } else {
                 self.catalog.monster_types[skills.species.index()]
             };
@@ -1686,7 +1711,7 @@ impl Game {
     ) -> bool {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let did_see_it = *can_see_it;
         let mut trapped = self.level.door_flags_at(x, y) & D_TRAPPED != 0;
         // If the monster has the Master Key, disarm a door trap.
@@ -1780,7 +1805,7 @@ impl Game {
                 _ => {}
             }
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Not-so-special monster is eating.
         if self.monsters.get(monster).eating_timeout != 0 {
             let m = self.monsters.get_mut(monster);
@@ -1917,7 +1942,12 @@ impl Game {
 
         let flags = self.monster_allow_flags(monster);
         let positions = self.find_monster_positions(monster, flags);
-        if positions.is_empty() && !self.monster_type_of(monster).is_unicorn() {
+        if positions.is_empty()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_unicorn()
+        {
             if let Some(defense) = self.find_defensive_item(monster, true)
                 && self.use_defensive_item(monster, defense)
             {
@@ -1996,7 +2026,9 @@ impl Game {
         {
             return MonsterMove::Done;
         }
-        if chosen.info.contains(ALLOW_ROCK) && self.can_break_boulder(monster) {
+        if chosen.info.contains(ALLOW_ROCK)
+            && self.monsters.can_break_boulder(&self.catalog, monster)
+        {
             self.monster_breaks_boulder(monster, x, y);
             return MonsterMove::Done;
         }
@@ -2483,7 +2515,7 @@ impl Game {
             };
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let unseen = !m.can_see || (self.hero.hero_invisible() && !t.perceives());
         let displaced = self.hero.hero_displaced()
             && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
@@ -2547,6 +2579,16 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Whether monster `monster` can break a boulder in its way.
+    /// C: monmove.c:m_can_break_boulder()
+    pub(super) fn can_break_boulder(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        let m = self.get(monster);
+        let t = self.monster_type_of(catalog, monster);
+        t.is_rider()
+            || (m.special_attack_timeout == 0
+                && (m.is_shopkeeper || m.is_priest || t.sound == MS_LEADER))
+    }
+
     /// Whether monster `monster` carries something that opens locks.
     /// C: monmove.c:monhaskey()
     pub(super) fn monster_has_key(

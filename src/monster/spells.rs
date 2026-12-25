@@ -142,7 +142,12 @@ impl Game {
             .hero_at(m.believed_hero_position.x, m.believed_hero_position.y)
         {
             None
-        } else if self.hero.invisible() && !self.monster_type_of(monster).perceives() {
+        } else if self.hero.invisible()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .perceives()
+        {
             Some(Misplaced::Near)
         } else if self.hero.hero_displaced() {
             Some(Misplaced::Image)
@@ -476,7 +481,12 @@ impl Game {
         let mut damage = 50 + self.rng.dice(8, 6);
         let drain = damage / 2;
         self.you_feel("drained...");
-        let story = self.death_by_monster("the touch of death", "inflicted", monster);
+        let story = self.monsters.death_by_monster(
+            &self.catalog,
+            "the touch of death",
+            "inflicted",
+            monster,
+        );
         if self.hero.hero_polymorphed() {
             self.hero.polymorph_hit_points = 0;
             self.return_to_own_form(); // Fatal if unchanging.
@@ -704,7 +714,9 @@ impl Game {
         // C calls rnd() and death_inflicted_by() as arguments, but only the
         // first draws from the RNG.
         let loss = self.rng.roll(most);
-        let story = self.death_by_monster("strength loss", "inflicted", monster);
+        let story =
+            self.monsters
+                .death_by_monster(&self.catalog, "strength loss", "inflicted", monster);
         self.lose_strength(loss, crate::end_of_game::Killer::By(&story));
         self.monsters_forget_resistance(M_SEEN_MAGR);
     }
@@ -1019,7 +1031,7 @@ impl Game {
                 _ => self.monster_census(false) - census,
             };
         }
-        let caster = summoner.map(|m| self.monster_type_of(m));
+        let caster = summoner.map(|m| self.monsters.monster_type_of(&self.catalog, m));
         let caster_class = caster.map_or(0, |t| t.symbol);
         let mut hardest = caster.map_or(0, |t| i32::from(t.difficulty)); // Spellcasters.
         let alignment = caster.map_or(0, |t| t.alignment.signum());
@@ -1076,7 +1088,7 @@ impl Game {
                     // unlike direct choice, not forced to be hostile; limit
                     // spellcasters to inhibit chain summoning.
                     self.make_monster(None, spot, flags).filter(|&made| {
-                        let t = self.monster_type_of(made);
+                        let t = self.monsters.monster_type_of(&self.catalog, made);
                         let odds = if self.topology.in_endgame(self.hero.level) {
                             3
                         } else {
@@ -1094,7 +1106,7 @@ impl Game {
                     })
                 };
                 let Some(made) = made else { continue };
-                let t = self.monster_type_of(made);
+                let t = self.monsters.monster_type_of(&self.catalog, made);
                 // If creating an arch-lich or Archon, further directly selected
                 // nasties will have to be less difficult.
                 if [PM_ARCH_LICH, PM_ARCHON].contains(&Species(t.index as i16)) {

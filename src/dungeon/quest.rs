@@ -29,7 +29,7 @@ impl Game {
         if self.monsters.get(monster).id == self.hero_extras.quest_status.leader_id {
             return self.quest_leader_speaks(monster);
         }
-        match self.monster_type_of(monster).sound {
+        match self.monsters.monster_type_of(&self.catalog, monster).sound {
             MS_NEMESIS => self.nemesis_speaks(),
             MS_DJINNI => self.prisoner_speaks(monster),
             _ => {}
@@ -49,7 +49,7 @@ impl Game {
             }
             return;
         }
-        match self.monster_type_of(monster).sound {
+        match self.monsters.monster_type_of(&self.catalog, monster).sound {
             MS_NEMESIS => {
                 // The nemesis will do most of the talking, but...
                 self.show_role_text("discourage");

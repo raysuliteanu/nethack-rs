@@ -129,7 +129,7 @@ impl Game {
             || self.level_generation.making_level
             || matches!(adjust, 2 | -2 | -4)
             || (speed == old_speed && !petrifying)
-            || self.monster_type_of(monster).speed == 0
+            || self.monsters.monster_type_of(&self.catalog, monster).speed == 0
             || immobile
             || !self.can_see_monster(monster)
         {
@@ -254,7 +254,11 @@ impl Game {
                 let what = self.object_name(object);
                 let what = self.the_upper(&what);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
-                let hand = self.monster_body_part(monster, crate::monster::body_parts::HAND);
+                let hand = self.monsters.monster_body_part(
+                    &self.catalog,
+                    monster,
+                    crate::monster::body_parts::HAND,
+                );
                 let stops = self.objects.object_tense(&self.catalog, object, "stop");
                 self.print_message(&format!("{what} in {name} {hand} {stops} shining."));
             }

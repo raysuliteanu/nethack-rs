@@ -17,9 +17,11 @@ use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
 use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
 use crate::end_of_game::Killer;
+use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::hero::movement::{SLT_ENCUMBER, TEST_MOVE};
 use crate::hero::teleport::MOVE_ALLOW_DRAG;
+use crate::monster::MonsterStore;
 use crate::monster::body_parts::LEG;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::death::DismountReason;
@@ -100,7 +102,7 @@ impl Game {
             self.print_message(&format!("{name} doesn't need another one."));
             return ECMD_TIME;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.touch_petrifies()
             && self.hero_extras.worn.gloves.is_none()
             && !self.resists_stoning(Creature::Hero)
@@ -109,7 +111,7 @@ impl Game {
             self.you(&format!("touch {name}."));
             let cause = format!(
                 "attempting to saddle {}",
-                an(self.monster_species_name(monster))
+                an(self.monsters.monster_species_name(&self.catalog, monster))
             );
             if !self.stone_makes_golem() {
                 self.petrify_hero(&cause);
@@ -126,7 +128,7 @@ impl Game {
             self.print_message(&format!("I think {name} would mind."));
             return ECMD_TIME;
         }
-        if !self.can_saddle(monster) {
+        if !self.monsters.can_saddle(&self.catalog, monster) {
             self.you_cant("saddle such a creature.");
             return ECMD_TIME;
         }
@@ -197,7 +199,11 @@ impl Game {
             && t.humanoid()
             && !t.is_very_small()
             && !t.is_big()
-            && (!self.underwater() || self.monster_type_of(monster).is_swimmer())
+            && (!self.underwater()
+                || self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .is_swimmer())
     }
 
     /// The `#ride` command.
@@ -336,7 +342,7 @@ impl Game {
         // Success.
         self.wake_possible_steed(monster);
         if !force {
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if self.hero.levitation() && !t.is_floater() && !t.is_flyer() {
                 // Must have Lev_at_will at this point.
                 let name = self.monster_name_upper(monster);
@@ -373,11 +379,11 @@ impl Game {
     /// Whether `monster` at `at` lets the hero ride it.
     /// C: steed.c:mount_steed()
     fn steed_accepts_rider(&mut self, monster: MonsterId, at: Coord, force: bool) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.touch_petrifies() && !self.resists_stoning(Creature::Hero) {
             let name = self.monster_name(monster);
             self.you(&format!("touch {name}."));
-            let name = an(self.monster_species_name(monster));
+            let name = an(self.monsters.monster_species_name(&self.catalog, monster));
             self.petrify_hero(&format!("attempting to ride {name}"));
         }
         let m = self.monsters.get(monster);
@@ -429,7 +435,7 @@ impl Game {
             self.you_cant(&format!("ride that creature while under {water}."));
             return false;
         }
-        if !self.can_saddle(monster) || !self.can_ride(monster) {
+        if !self.monsters.can_saddle(&self.catalog, monster) || !self.can_ride(monster) {
             self.you_cant("ride such a creature.");
             return false;
         }
@@ -442,7 +448,7 @@ impl Game {
         if force {
             return true;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Is the player impaired?
         if !t.is_floater()
             && !t.is_flyer()
@@ -785,7 +791,7 @@ impl Game {
             let name = self.monster_name(steed);
             self.you(&format!("dismount {name}."));
         } else {
-            let name = an(self.monster_species_name(steed));
+            let name = an(self.monsters.monster_species_name(&self.catalog, steed));
             self.print_message(&format!(
                 "You've been through the dungeon on {name} with no name."
             ));
@@ -870,7 +876,7 @@ impl Game {
     /// C: steed.c:dismount_steed()
     fn steed_left_in_liquid(&mut self, steed: MonsterId) {
         let hero = self.hero.position;
-        let t = self.monster_type_of(steed);
+        let t = self.monsters.monster_type_of(&self.catalog, steed);
         if !t.grounded(self.topology.has_ceiling(self.hero.level)) {
             return;
         }
@@ -928,7 +934,7 @@ impl Game {
     /// longer fit on it.
     /// C: steed.c:poly_steed()
     pub(super) fn steed_changed_shape(&mut self, steed: MonsterId, old: Species) {
-        if !self.can_saddle(steed) || !self.can_ride(steed) {
+        if !self.monsters.can_saddle(&self.catalog, steed) || !self.can_ride(steed) {
             self.dismount(DismountReason::Fell);
             return;
         }
@@ -972,7 +978,10 @@ impl Game {
             SLP_GAS_TRAP => {
                 let creature = Creature::Monster(steed);
                 if !self.resists_sleep(creature)
-                    && !self.monster_type_of(steed).breathless()
+                    && !self
+                        .monsters
+                        .monster_type_of(&self.catalog, steed)
+                        .breathless()
                     && !self.monsters.get(steed).is_helpless()
                 {
                     let turns = self.rng.roll(25);
@@ -1124,19 +1133,6 @@ impl Game {
         false
     }
 
-    /// Whether monster `monster` can wear a saddle.
-    /// C: steed.c:can_saddle()
-    pub fn can_saddle(&self, monster: MonsterId) -> bool {
-        let monster_type = self.monster_type_of(monster);
-        STEEDS.contains(&monster_type.symbol)
-            && monster_type.size >= MZ_MEDIUM
-            && (!monster_type.humanoid() || monster_type.symbol == S_CENTAUR)
-            && !monster_type.amorphous()
-            && !monster_type.noncorporeal()
-            && !monster_type.is_whirly()
-            && !monster_type.unsolid()
-    }
-
     /// Puts `saddle`, or a new, fully identified one, on monster `monster`, if
     /// it can wear one and has none.
     /// C: steed.c:put_saddle_on_mon()
@@ -1145,7 +1141,7 @@ impl Game {
         saddle: Option<crate::game::ObjectId>,
         monster: MonsterId,
     ) {
-        if !self.can_saddle(monster)
+        if !self.monsters.can_saddle(&self.catalog, monster)
             || self
                 .monsters
                 .which_armor(&self.objects, monster, W_SADDLE)
@@ -1169,6 +1165,21 @@ impl Game {
         o.worn_mask = W_SADDLE;
         o.corpse_species = m_id as i32; // C `leashmon`
         self.update_monster_extrinsics(monster, saddle, true, false);
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` can wear a saddle.
+    /// C: steed.c:can_saddle()
+    pub fn can_saddle(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        let monster_type = self.monster_type_of(catalog, monster);
+        STEEDS.contains(&monster_type.symbol)
+            && monster_type.size >= MZ_MEDIUM
+            && (!monster_type.humanoid() || monster_type.symbol == S_CENTAUR)
+            && !monster_type.amorphous()
+            && !monster_type.noncorporeal()
+            && !monster_type.is_whirly()
+            && !monster_type.unsolid()
     }
 }
 

@@ -176,7 +176,7 @@ impl Game {
     /// Monster `monster` attacks where the hero is not.
     /// C: mhitu.c:wildmiss()
     fn report_wild_miss(&mut self, monster: MonsterId, attack: &Attack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster).clone();
         let invisible = self.hero.hero_invisible();
         let unseen = !m.can_see || (invisible && !t.perceives());
@@ -358,7 +358,10 @@ impl Game {
                 "Wait, {who}!  That {what} is really {form} named {name}!"
             ));
         } else {
-            let gold = self.monster_type_of(monster).likes_gold()
+            let gold = self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .likes_gold()
                 && self.hero.appearance == GOLD_PIECE.0 as u32;
             let what = if gold {
                 "tries to pick you up"
@@ -395,7 +398,7 @@ impl Game {
         let spot = self.nearby_position(hero, form).filter(|_| {
             // A fish won't voluntarily swap positions when it's in water and
             // hero is over land.
-            !(self.monster_type_of(monster).symbol == S_EEL
+            !(self.monsters.monster_type_of(&self.catalog, monster).symbol == S_EEL
                 && self.is_pool(x, y)
                 && !self.is_pool(hero.x, hero.y))
         });
@@ -459,7 +462,7 @@ impl Game {
         if self.monsters.get(monster).is_dead() {
             return true;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // If swallowed, can only be affected by u.ustuck.
         if self.underwater() && !t.is_swimmer() {
             return false;
@@ -844,7 +847,7 @@ impl Game {
 
     /// C: mhitu.c:mattacku()
     fn report_engulf_miss(&mut self, monster: MonsterId, seen: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.digests() || seen {
             let name = self.monster_name_upper(monster);
             let how = if t.digests() {
@@ -867,7 +870,7 @@ impl Game {
     /// C: mhitu.c:summonmu()
     fn monster_summons(&mut self, monster: MonsterId, seen: bool) {
         // Demons, except Balrogs and incubi, can summon others.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.is_demon() {
             if !matches!(Species(t.index as i16), PM_BALROG | PM_AMOROUS_DEMON) {
                 let odds = if self.topology.in_hell(self.hero.level) {
@@ -919,7 +922,7 @@ impl Game {
         let from_nowhere = if self.hero.deaf() {
             " from nowhere"
         } else {
-            let verb = self.growl_verb(monster);
+            let verb = self.monsters.growl_verb(&self.catalog, monster);
             let growls = plural(verb);
             self.print_message(&format!("Something {growls}!"));
             ""
@@ -942,7 +945,7 @@ impl Game {
     /// Monster `monster`'s attack hits the hero; what came of it.
     /// C: mhitu.c:hitmu()
     fn monster_hits_hero(&mut self, monster: MonsterId, attack: &Attack) -> i32 {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let old_form = self.creature_type(Creature::Hero);
         // If the monster is undetected & hits you, you should know where the
         // attack came from.
@@ -1121,7 +1124,7 @@ impl Game {
             let constitution = i32::from(self.current_attribute(A_CON));
             i64::from(self.rng.range(constitution, 20))
         };
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let cause = species_name(&t, false);
         self.make_sick(turns, Some(cause), true, SICK_NONVOMITABLE);
         true
@@ -1261,7 +1264,7 @@ impl Game {
         attribute: usize,
         fatal: i32,
     ) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let killer = species_name(&t, self.monsters.get(monster).female).to_owned();
         let killer = if !t.generation_flags.intersects(G_UNIQ) {
             crate::end_of_game::Killer::An(&killer)

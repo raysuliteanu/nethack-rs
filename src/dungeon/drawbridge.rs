@@ -78,7 +78,7 @@ impl Game {
             species: if tail {
                 self.catalog.monster_types[PM_LONG_WORM_TAIL.index()]
             } else {
-                self.monster_type_of(monster)
+                self.monsters.monster_type_of(&self.catalog, monster)
             },
             at,
         })

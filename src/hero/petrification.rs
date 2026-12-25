@@ -62,7 +62,7 @@ impl Game {
         if self.stone_makes_golem() {
             return false;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let female = self.monsters.get(monster).female;
         let name = species_name(&t, female);
         if !t.generation_flags.intersects(G_UNIQ) {

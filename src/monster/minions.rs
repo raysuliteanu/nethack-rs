@@ -70,7 +70,7 @@ impl Game {
     pub(crate) fn summon_kin(&mut self, summoner: Option<MonsterId>) -> i32 {
         let (t, alignment, lawful_minion) = match summoner {
             Some(monster) => {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if self
                     .hero_extras
                     .hero_wields_artifact(&self.objects, ART_DEMONBANE)
@@ -95,7 +95,11 @@ impl Game {
                 } else {
                     alignment_side(t.alignment)
                 };
-                (t, alignment, self.is_lawful_minion(monster))
+                (
+                    t,
+                    alignment,
+                    self.monsters.is_lawful_minion(&self.catalog, monster),
+                )
             }
             None => {
                 let t = self.catalog.monster_types[PM_WIZARD_OF_YENDOR.index()];
@@ -204,7 +208,7 @@ impl Game {
                     let renegade = (alignment != self.hero.alignment.kind) != !peaceful;
                     self.monsters.make_minion(made, alignment, renegade);
                 }
-                let t = self.monster_type_of(made);
+                let t = self.monsters.monster_type_of(&self.catalog, made);
                 let m = self.monsters.get(made);
                 let (x, y) = (m.position.x, m.position.y);
                 if t.symbol == S_ANGEL && !self.hero.blind() {
@@ -305,7 +309,7 @@ impl Game {
                 self.end_multi_turn(None);
             }
         }
-        let t = self.monster_type_of(demon);
+        let t = self.monsters.monster_type_of(&self.catalog, demon);
         // Slight advantage given.
         if t.is_demon_prince() && self.monsters.get(demon).invisible {
             let unseen = !self.can_spot_monster(demon);
@@ -595,11 +599,13 @@ impl Game {
             self.monster_wear(angel, true);
         }
     }
+}
 
+impl MonsterStore {
     /// Whether monster `monster` is a minion of a lawful god.
     /// C macro: monst.h:is_lminion()
-    pub(crate) fn is_lawful_minion(&self, monster: MonsterId) -> bool {
-        self.catalog.minion_is_lawful(self.monsters.get(monster))
+    pub(crate) fn is_lawful_minion(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        catalog.minion_is_lawful(self.get(monster))
     }
 }
 

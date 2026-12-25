@@ -238,7 +238,7 @@ impl Game {
         self.make_monster_angry(monster, false);
         let w = self.hero_extras.worn;
         let bare = w.shirt.is_none() && w.body_armor.is_none() && w.cloak.is_none();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.touch_petrifies() && bare {
             let name = an(t.names[2].expect("a name"));
             self.petrify_hero(&format!("bumping into {name}"));
@@ -253,7 +253,7 @@ impl Game {
             return false;
         }
         let m = self.monsters.get(monster).clone();
-        if self.monster_type_of(monster).size >= MZ_HUGE
+        if self.monsters.monster_type_of(&self.catalog, monster).size >= MZ_HUGE
             || self.hero.stuck_to == Some(monster)
             || m.trapped
         {
@@ -272,7 +272,7 @@ impl Game {
         m.stunned = true;
         // Is the monster stuck or too heavy to push?
         let m = self.monsters.get(monster).clone();
-        if self.monster_type_of(monster).size >= MZ_HUGE
+        if self.monsters.monster_type_of(&self.catalog, monster).size >= MZ_HUGE
             || self.hero.stuck_to == Some(monster)
             || m.trapped
         {
@@ -380,7 +380,12 @@ impl Game {
             self.wake_up(other, by_hero);
             // Check whether either is turned to stone by touching the other.
             for (toucher, touched) in [(monster, other), (other, monster)] {
-                if self.monster_type_of(touched).touch_petrifies() && bare(self, toucher) {
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, touched)
+                    .touch_petrifies()
+                    && bare(self, toucher)
+                {
                     self.petrify_monster(toucher, by_hero);
                     let m = self.monsters.get(toucher);
                     let (x, y) = (m.position.x, m.position.y);
@@ -403,7 +408,10 @@ impl Game {
                 let (x, y) = (m.position.x, m.position.y);
                 self.update_location(x, y);
             }
-            if self.monster_type_of(monster).touch_petrifies()
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .touch_petrifies()
                 && w.shirt.is_none()
                 && w.body_armor.is_none()
                 && w.cloak.is_none()

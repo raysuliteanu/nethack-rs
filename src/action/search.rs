@@ -156,7 +156,7 @@ impl Game {
             true
         } else {
             let mut found = !self.can_spot_monster(monster);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if self.monsters.get(monster).undetected
                 && (t.is_hider() || t.hides_under() || t.symbol == S_EEL)
             {

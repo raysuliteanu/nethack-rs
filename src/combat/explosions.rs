@@ -511,7 +511,10 @@ impl Game {
     ) {
         let name = self.monster_name_upper(monster);
         let wand = source.resisted_class() == WAND_CLASS;
-        let digests = self.monster_type_of(monster).digests();
+        let digests = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .digests();
         let how = match damage_type {
             AD_FIRE if digests => "heartburn",
             AD_FIRE => "toasted",
@@ -614,7 +617,7 @@ impl Game {
             }
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let burnt_up = damage_type == AD_FIRE && t.completely_burns();
         let no_corpse = if burnt_up { XKILL_NOCORPSE } else { 0 };
         if hero_did_it {
@@ -699,7 +702,7 @@ impl Game {
     /// Monster `monster` explodes with `attack`.
     /// C: explode.c:mon_explodes()
     pub(crate) fn monster_explodes(&mut self, monster: MonsterId, attack: &Attack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let (dice, sides) = (i32::from(attack.dice_count), i32::from(attack.dice_sides));
         let damage = if dice != 0 {
             self.rng.dice(dice, sides)
@@ -733,7 +736,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y, female) = (m.position.x, m.position.y, m.female);
         // Death gives a shapechanger back its own shape.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let name = match recent_form {
             Some(form) if t.is_shapeshifter() => {
                 let form = &self.catalog.monster_types[form.index()];

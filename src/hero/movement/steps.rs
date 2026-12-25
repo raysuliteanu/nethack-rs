@@ -347,7 +347,11 @@ impl Game {
             self.monster_swaps_with_hero(monster, glyph);
         } else if let Some(monster) = self.level.monster_at_position(x, y)
             && self.is_safe_monster(monster)
-            && !(self.monster_type_of(monster).is_hider() && self.monsters.get(monster).undetected)
+            && !(self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_hider()
+                && self.monsters.get(monster).undetected)
             && !self.swaps_with_pet(monster, x, y)
         {
             // Didn't move after all.
@@ -804,7 +808,7 @@ impl Game {
         // Only attack if we know it's there or if we used the 'F' command to
         // fight blindly or if it hides_under, in which case we call
         // do_attack() to print the Wait! message.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         self.context.action.force_fight
             || !self.monsters.get(monster).undetected
             || self.senses_monster(monster)
@@ -842,7 +846,7 @@ impl Game {
             self.reveal_mimic(monster);
         }
         self.hero.position = nethack_data::support::coord::Coord { x, y }; // Resume swapping positions.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let trap = self
             .level
             .trap_at(nethack_data::support::coord::Coord { x, y })

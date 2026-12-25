@@ -1,15 +1,15 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from muse.c, steal.c, mthrowu.c, mhitu.c,
-// mondata.c, trap.c, music.c, artifact.c, o_init.c and mhitm.c. The Git
+// from 2026. This file is derived from muse.c, steal.c, mthrowu.c, trap.c,
+// music.c, artifact.c, mhitu.c, mondata.c, o_init.c and mhitm.c. The Git
 // history records each change and its date.
 //
 // Copyright (C) 1990 by Ken Arromdee
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2012.
 // Copyright (c) Pasi Kallinen, 2016.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright (c) Robert Patrick Rankin, 2013.
 // Copyright (c) 1989 by Jean-Christophe Collet
+// Copyright (c) Robert Patrick Rankin, 2011.
 // NetHack may be freely redistributed.  See license for details.
 
 //! Monsters using what they carry (`muse.c`): to get away or heal, against the
@@ -31,6 +31,7 @@ use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
 use crate::object::names::grammar::an;
 use crate::object::worn::MFAST;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, distance_squared, sign_of};
 use nethack_data::tables::ArtifactNumber;
@@ -346,7 +347,7 @@ impl Game {
             self.print_monster_message(Some(monster), &format!("{name} reads {what}!"));
         } else {
             // !Deaf, otherwise we wouldn't reach here.
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let hero = self.creature_type(Creature::Hero);
             let similar = crate::monster::monster_type::same_race(&hero, &t);
             let m = self.monsters.get(monster);
@@ -416,7 +417,7 @@ impl Game {
                 is_on_map(x, y)
                     && (x, y) != (m.position.x, m.position.y)
                     && self.level.monster_at_position(x, y).is_some_and(|other| {
-                        let t = self.monster_type_of(other);
+                        let t = self.monsters.monster_type_of(&self.catalog, other);
                         t.is_mercenary()
                             && t.index != i32::from(PM_GUARD.0)
                             && self.monsters.get(other).is_helpless()
@@ -431,7 +432,11 @@ impl Game {
     /// C: muse.c:m_blocked_by_monsters()
     fn is_blocked_by_monsters(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        if m.is_dead() || m.is_off_map() || m.trapped || self.monster_type_of(monster).speed == 0 {
+        if m.is_dead()
+            || m.is_off_map()
+            || m.trapped
+            || self.monsters.monster_type_of(&self.catalog, monster).speed == 0
+        {
             return false;
         }
         let flags = self.monster_allow_flags(monster) | super::positions::IGNORE_MONSTERS;
@@ -450,19 +455,13 @@ impl Game {
                 // A blocking monster which can move may vacate its spot and
                 // eventually let it out.
                 Some(blocker) => {
-                    if self.monster_type_of(blocker).speed > 0 {
+                    if self.monsters.monster_type_of(&self.catalog, blocker).speed > 0 {
                         has_mobile = true;
                     }
                 }
             }
         }
         has_mobile
-    }
-
-    /// Whether monsters like `monster` get past boulders.
-    fn ignores_boulders(&self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
-        t.is_very_small() || t.throws_rocks() || t.passes_walls()
     }
 
     /// What monster `monster` could use to get away or heal, if it needs to,
@@ -747,7 +746,7 @@ impl Game {
             return Some((way, None));
         }
         // Note: trap doors take precedence over teleport traps.
-        let ignore_boulders = self.ignores_boulders(monster);
+        let ignore_boulders = self.monsters.ignores_boulders(&self.catalog, monster);
         let diagonals = !cannot_go_diagonally(m.species);
         // Gather locations to check, with the monster's own first.
         let mut spots = vec![(x, y)];
@@ -1120,7 +1119,7 @@ impl Game {
         hole: bool,
     ) {
         let trap = self.level.trap_at(spot).expect("the trap it found");
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if seen_place {
             let verb = crate::object::names::grammar::verb_tense(None, t.locomotion("jump"));
             let kind = self.level.traps[trap].kind;
@@ -1287,7 +1286,11 @@ impl Game {
                 &format!("{name} has made a hole in the {floor}."),
             );
             let name = self.monster_name_upper(monster);
-            let how = if self.monster_type_of(monster).is_flyer() {
+            let how = if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_flyer()
+            {
                 "dives"
             } else {
                 "falls"
@@ -1368,7 +1371,12 @@ impl Game {
         }
         m.can_see = true;
         m.blinded_timeout = 0;
-        if message && self.monster_type_of(monster).has_eyes() {
+        if message
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_eyes()
+        {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(Some(monster), &format!("{name} can see again."));
         }
@@ -1620,7 +1628,10 @@ impl Game {
             m.position.x,
             m.position.y,
         );
-        let ignore_boulders = self.monster_type_of(monster).throws_rocks()
+        let ignore_boulders = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .throws_rocks()
             || self
                 .monsters
                 .monster_carries(&self.objects, monster, WAN_STRIKING)
@@ -1644,29 +1655,6 @@ impl Game {
                     self.objects
                         .ammo_and_launcher(&self.catalog, o, Some(launcher))
                 })
-        })
-    }
-
-    /// Whether monster `monster` has an attack from afar that the hero has not
-    /// been seen to resist.
-    /// C: mhitu.c:ranged_attk_available()
-    /// C: mondata.c:get_atkdam_type()
-    /// C: mhitu.c:mon_avoiding_this_attack()
-    pub(super) fn ranged_attack_available(&mut self, monster: MonsterId) -> bool {
-        const RANDOM_BREATHS: [DamageType; 8] = [
-            AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
-        ];
-        let attacks = self.monster_type_of(monster).attacks;
-        let seen = self.monsters.get(monster).seen_resistances;
-        attacks[..NATTK].iter().any(|attack| {
-            if !matches!(attack.kind, AT_SPIT | AT_BREA | AT_MAGC | AT_GAZE) {
-                return false;
-            }
-            let mut damage_type = attack.damage_type;
-            if damage_type == AD_RBRE {
-                damage_type = RANDOM_BREATHS[self.rng.below(8) as usize];
-            }
-            seen & crate::monster::monster_type::damage_type_seen_resistance(damage_type) == 0
         })
     }
 
@@ -1810,7 +1798,7 @@ impl Game {
     fn find_polymorph_trap(&self, monster: MonsterId) -> Option<Coord> {
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
-        let ignore_boulders = self.ignores_boulders(monster);
+        let ignore_boulders = self.monsters.ignores_boulders(&self.catalog, monster);
         let diagonals = !cannot_go_diagonally(m.species);
         let iron_shoes = self
             .monsters
@@ -1862,7 +1850,10 @@ impl Game {
             self.see_trap(trap);
         }
         if seen || trap_visible {
-            let jumps = self.monster_type_of(monster).locomotion("jump");
+            let jumps = self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .locomotion("jump");
             let jumps = crate::object::names::grammar::verb_tense(None, jumps);
             let (kind, trap_seen) = (self.level.traps[trap].kind, self.level.traps[trap].seen);
             let (name, what) = self.in_call_order(
@@ -2020,7 +2011,7 @@ impl Game {
     /// Noise wakes `monster`, and scares it if `scary`.
     /// C: music.c:awaken_scare()
     pub(crate) fn noise_wakes_monster(&mut self, monster: MonsterId, scary: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get_mut(monster);
         m.sleeping = false;
         m.can_move = true;
@@ -2044,7 +2035,9 @@ impl Game {
     pub(crate) fn awaken_soldiers(&mut self, bugler: Creature) {
         let level = match bugler {
             Creature::Hero => self.hero.experience_level,
-            Creature::Monster(m) => i32::from(self.monster_type_of(m).level),
+            Creature::Monster(m) => {
+                i32::from(self.monsters.monster_type_of(&self.catalog, m).level)
+            }
         };
         // How far off others are affected.
         let reach = level * 30;
@@ -2053,7 +2046,7 @@ impl Game {
             if !self.monsters.contains(id) || self.monsters.get(id).is_dead() {
                 continue;
             }
-            let t = self.monster_type_of(id);
+            let t = self.monsters.monster_type_of(&self.catalog, id);
             if t.is_mercenary() && t.index != i32::from(PM_GUARD.0) {
                 let m = self.monsters.get_mut(id);
                 if m.tameness == 0 {
@@ -2496,7 +2489,10 @@ impl Game {
         let o = self.objects.get(object);
         match o.kind {
             POT_ACID => true,
-            GLOB_OF_GREEN_SLIME => self.monster_type_of(monster).slimeproof(),
+            GLOB_OF_GREEN_SLIME => self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .slimeproof(),
             CORPSE | TIN if o.kind == CORPSE || can_open_tins => {
                 // Corpse, or tin that mon can open; empty or special tins
                 // don't.
@@ -2524,7 +2520,11 @@ impl Game {
     fn could_open_tin(&self, monster: MonsterId) -> bool {
         // Monkeys who manage to steal tins can't open and eat them even if
         // they happen to also have the appropriate tool.
-        if self.monster_type_of(monster).is_animal() {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_animal()
+        {
             return false;
         }
         let m = self.monsters.get(monster);
@@ -2641,7 +2641,7 @@ impl Game {
         if lizard && (m.confused || m.stunned) {
             m.confused = false;
             m.stunned = false;
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if seen && !t.is_bat() && t.index != i32::from(PM_STALKER.0) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} seems steadier now."));
@@ -2681,8 +2681,11 @@ impl Game {
             self.take_off_bill(object, shopkeeper);
         }
         // Don't want hidden light source inside the monster.
-        let snuffs =
-            self.objects.get(object).lit && self.monster_type_of(monster).has_attack_type(AT_ENGL);
+        let snuffs = self.objects.get(object).lit
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_attack_type(AT_ENGL);
         if snuffs && self.hero.is_engulfing_hero(monster) && !self.hero.blind() {
             let name = self.the_object_with_verb(object, Some("go"));
             self.print_message(&format!("{name} out."));
@@ -2722,7 +2725,7 @@ impl Game {
         &mut self,
         monster: crate::game::MonsterId,
     ) -> ObjectTypeId {
-        let monster_type = self.monster_type_of(monster);
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -2783,7 +2786,7 @@ impl Game {
     /// A random miscellaneous item for monster `monster`, or 0.
     /// C: muse.c:rnd_misc_item()
     pub(super) fn random_misc_item(&mut self, monster: crate::game::MonsterId) -> ObjectTypeId {
-        let monster_type = self.monster_type_of(monster);
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -2838,7 +2841,7 @@ impl Game {
         &mut self,
         monster: crate::game::MonsterId,
     ) -> ObjectTypeId {
-        let monster_type = self.monster_type_of(monster);
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let difficulty =
             i32::from(self.catalog.monster_types[monster_type.index as usize].difficulty);
         if !self.monster_uses_items(&monster_type) {
@@ -2907,6 +2910,40 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Whether monsters like `monster` get past boulders.
+    fn ignores_boulders(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        let t = self.monster_type_of(catalog, monster);
+        t.is_very_small() || t.throws_rocks() || t.passes_walls()
+    }
+
+    /// Whether monster `monster` has an attack from afar that the hero has not
+    /// been seen to resist.
+    /// C: mhitu.c:ranged_attk_available()
+    /// C: mondata.c:get_atkdam_type()
+    /// C: mhitu.c:mon_avoiding_this_attack()
+    pub(super) fn ranged_attack_available(
+        &self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        monster: MonsterId,
+    ) -> bool {
+        const RANDOM_BREATHS: [DamageType; 8] = [
+            AD_MAGM, AD_FIRE, AD_COLD, AD_SLEE, AD_DISN, AD_ELEC, AD_DRST, AD_ACID,
+        ];
+        let attacks = self.monster_type_of(catalog, monster).attacks;
+        let seen = self.get(monster).seen_resistances;
+        attacks[..NATTK].iter().any(|attack| {
+            if !matches!(attack.kind, AT_SPIT | AT_BREA | AT_MAGC | AT_GAZE) {
+                return false;
+            }
+            let mut damage_type = attack.damage_type;
+            if damage_type == AD_RBRE {
+                damage_type = RANDOM_BREATHS[rng.below(8) as usize];
+            }
+            seen & crate::monster::monster_type::damage_type_seen_resistance(damage_type) == 0
+        })
+    }
+
     /// Whether a friend stands behind the hero's way out: the hero is in a
     /// doorway or corridor as seen from monster `monster`.
     /// C: muse.c:hero_behind_chokepoint()

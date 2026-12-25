@@ -164,7 +164,10 @@ impl Game {
         };
         // If statue has been named, give same name to the monster.
         if let Some(name) = given_name
-            && !self.monster_type_of(monster).unique_corpse_statue()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .unique_corpse_statue()
         {
             self.monsters.name_monster(monster, &name);
         }
@@ -246,7 +249,10 @@ impl Game {
     ) {
         let Coord { x, y } = at;
         let seen = self.can_spot_monster(monster);
-        let nonliving = self.monster_type_of(monster).nonliving()
+        let nonliving = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .nonliving()
             || self.monsters.get(monster).is_vampire_shapeshifter();
         let what = if !seen {
             "disappears"

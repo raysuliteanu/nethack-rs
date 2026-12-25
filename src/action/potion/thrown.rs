@@ -184,7 +184,11 @@ impl Game {
             let flags = SUPPRESS_IT | SUPPRESS_SADDLE;
             let name = self.monster_name_with(monster, Article::The, None, flags, false);
             format!("{} saddle", possessive(&name))
-        } else if self.monster_type_of(monster).has_head() {
+        } else if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .has_head()
+        {
             let part = if self.context.not_on_head {
                 "body"
             } else {
@@ -245,7 +249,7 @@ impl Game {
         let o = self.objects.get(potion);
         let (kind, lit, cursed, blessed) = (o.kind, o.lit, o.cursed, o.blessed);
         let creature = Creature::Monster(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let pestilence = t.index == i32::from(PM_PESTILENCE.0);
         let mut angers = by_hero;
         let m = self.monsters.get(monster);
@@ -398,7 +402,7 @@ impl Game {
     /// Monster `monster` cries out in pain at what a potion does.
     /// C: potion.c:potionhit()
     fn potion_pains_monster(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let name = self.monster_name_upper(monster);
         let how = if t.is_silent() { "writhes" } else { "shrieks" };
         self.print_message(&format!("{name} {how} in pain!"));
@@ -415,7 +419,7 @@ impl Game {
         let o = self.objects.get(potion);
         let (cursed, blessed) = (o.cursed, o.blessed);
         let m = self.monsters.get(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if m.hates_blessings() || t.is_were() || m.is_vampire_shapeshifter() {
             if blessed {
                 self.potion_pains_monster(monster);

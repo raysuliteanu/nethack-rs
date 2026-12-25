@@ -53,6 +53,7 @@ pub(crate) mod worm;
 
 use std::collections::HashMap;
 
+use crate::game::Catalog;
 use crate::game::{MonsterId, ObjectId};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::MonsterStrategy;
@@ -768,7 +769,12 @@ impl crate::game::Game {
         m.believed_hero_position.y = to_level.level;
         // mx == 0 means migrating.
         m.position = Coord { x: 0, y: 0 };
-        if self.monster_type_of(id).emits_light() != 0 {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, id)
+            .emits_light()
+            != 0
+        {
             self.recalculate_vision(0);
         }
     }
@@ -804,16 +810,22 @@ impl crate::game::Game {
         self.options.instance_flags.monsters_to_purge = 0;
     }
 
-    pub(crate) fn monster_type_of(&self, id: crate::game::MonsterId) -> MonsterType {
-        self.catalog.monster_types[self.monster(id).species.index()]
-    }
-
     pub(crate) fn monster(&self, id: crate::game::MonsterId) -> &crate::monster::Monster {
         self.monsters.get(id)
     }
 
     fn monster_mut(&mut self, id: crate::game::MonsterId) -> &mut crate::monster::Monster {
         self.monsters.get_mut(id)
+    }
+}
+
+impl MonsterStore {
+    pub(crate) fn monster_type_of(
+        &self,
+        catalog: &Catalog,
+        id: crate::game::MonsterId,
+    ) -> MonsterType {
+        catalog.monster_types[self.get(id).species.index()]
     }
 }
 

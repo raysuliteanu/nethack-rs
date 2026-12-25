@@ -159,7 +159,11 @@ impl Game {
                     let leg = self.body_part(LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }
-                1 if self.monster_type_of(engulfer).digests() => {
+                1 if self
+                    .monsters
+                    .monster_type_of(&self.catalog, engulfer)
+                    .digests() =>
+                {
                     let name = self.monster_name_upper(engulfer);
                     self.print_message(&format!("{name} burps loudly."));
                 }
@@ -272,7 +276,10 @@ impl Game {
     /// C: dokick.c:dokick()
     fn kick_monster_at(&mut self, monster: MonsterId, x: i16, y: i16, shown: i32) {
         // For recoil, in case it gets killed.
-        let weight = self.monster_type_of(monster).corpse_weight as i32;
+        let weight = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .corpse_weight as i32;
         self.kick_monster(monster, x, y);
         let glyph = self.glyph_at(x, y);
         let invisible = crate::display::glyph_is_invisible(glyph);
@@ -317,7 +324,7 @@ impl Game {
     fn kick_monster(&mut self, monster: MonsterId, x: i16, y: i16) {
         // Anger target even if wild miss will occur.
         self.make_monster_angry(monster, true);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.hero.levitation() && self.rng.below(3) == 0 && t.is_very_small() && !t.is_flyer() {
             self.print_message("Floating in the air, you miss wildly!");
             self.exercise(A_DEX, false);
@@ -467,7 +474,7 @@ impl Game {
         martial: bool,
     ) -> bool {
         let Coord { x, y } = at;
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.rng.below(if clumsy { 3 } else { 4 }) != 0 || (!clumsy && t.is_big()) {
             return false;
         }
@@ -549,7 +556,7 @@ impl Game {
         }
         // Kicking a dragon or an elephant will not harm it; attacking a shade is
         // normally useless.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let shade = t.index == i32::from(PM_SHADE.0);
         if t.thick_skinned() || shade {
             damage = 0;
@@ -653,7 +660,7 @@ impl Game {
     /// if it took it.
     /// C: dokick.c:ghitm()
     pub(crate) fn gold_hits_monster(&mut self, monster: MonsterId, gold: ObjectId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let (x, y, is_guard) = (m.position.x, m.position.y, m.is_guard);
         let was_asleep = m.sleeping;
@@ -733,7 +740,11 @@ impl Game {
                 "I'll take that; now get moving."
             };
             self.verbalize(words);
-        } else if self.monster_type_of(monster).is_mercenary() {
+        } else if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_mercenary()
+        {
             let price: i64 = match m.species {
                 PM_SOLDIER => 100,
                 PM_SERGEANT => 250,
@@ -1231,7 +1242,9 @@ impl Game {
 
     fn is_watching_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        self.monster_type_of(monster).is_watch()
+        self.monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_watch()
             && m.peaceful
             && self.display.vision.could_see(m.position.x, m.position.y)
     }

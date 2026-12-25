@@ -273,7 +273,7 @@ impl Game {
         if self.monsters.get(monster).is_dead() {
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let (x, y) = {
             let m = self.monsters.get(monster);
             (m.position.x, m.position.y)

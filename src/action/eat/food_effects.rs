@@ -34,7 +34,10 @@ impl Game {
             next = m.next;
             if !m.is_dead()
                 && !m.is_off_map()
-                && self.monster_type_of(monster).olfaction()
+                && self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .olfaction()
                 && self.hero.distance_to_hero(m.position.x, m.position.y) < 7
             {
                 self.monster_flees(monster, 0, false, false);

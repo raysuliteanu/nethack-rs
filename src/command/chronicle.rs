@@ -283,7 +283,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (shopkeeper, revived) = (m.is_shopkeeper, m.revived);
         let (wizard, female) = (m.is_wizard, m.female);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !(t.unique_corpse_statue() && (species != PM_HIGH_CLERIC || !revived)
             || shopkeeper && !revived)
         {

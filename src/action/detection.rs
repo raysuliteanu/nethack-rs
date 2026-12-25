@@ -673,7 +673,7 @@ impl Game {
     /// Shows `monster`, with the tail of a long worm if `with_tail`.
     /// C: detect.c:map_monst()
     fn map_monster(&mut self, monster: MonsterId, with_tail: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let glyph = if t.symbol == S_GHOST {
             self.detected_monster_glyph(monster)
         } else if self.monsters.get(monster).tameness != 0 {
@@ -722,7 +722,7 @@ impl Game {
         let unconstrained = self.unconstrain_map();
         for monster in monsters {
             if class == 0
-                || self.monster_type_of(monster).symbol == class
+                || self.monsters.monster_type_of(&self.catalog, monster).symbol == class
                 || (self.monsters.get(monster).species == PM_LONG_WORM && class == S_WORM_TAIL)
             {
                 self.map_monster(monster, true);
@@ -1323,7 +1323,11 @@ impl Game {
     pub(super) fn open_everything_near(&mut self) -> i32 {
         const BOLT_LIM: i32 = 8;
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            if self.monster_type_of(engulfer).digests() {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, engulfer)
+                .digests()
+            {
                 // Purple worm.
                 if self.hero.blind() {
                     self.print_message("Its mouth opens!");

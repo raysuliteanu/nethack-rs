@@ -502,7 +502,11 @@ impl Game {
         }
         // Try harder: every candidate spot, shuffled here.
         let mut collect_flags = CC_INCL_CENTER | CC_UNSHUFFLED | CC_SKIP_MONS;
-        if !self.monster_type_of(monster).passes_walls() {
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .passes_walls()
+        {
             collect_flags |= CC_SKIP_INACCS;
         }
         let mut candy = self.level.collect_coordinates(
@@ -766,7 +770,7 @@ impl Game {
     /// C: teleport.c:m_blocks_teleporting()
     /// C: mon.c:get_iter_mons()
     pub(crate) fn no_teleport_level(&self, monster: crate::game::MonsterId) -> bool {
-        self.no_teleport_level_for(&self.monster_type_of(monster))
+        self.no_teleport_level_for(&self.monsters.monster_type_of(&self.catalog, monster))
     }
 
     /// Whether a creature of type `monster_type` cannot teleport on this

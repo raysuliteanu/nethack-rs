@@ -423,7 +423,7 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if m.is_dead()
                 || !crate::dungeon::level::is_on_map(x, y)
                 || (!t.is_demon() && t.symbol != S_IMP)

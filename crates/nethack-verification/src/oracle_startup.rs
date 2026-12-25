@@ -326,7 +326,7 @@ fn supply_steed(game: &mut Game, name: &str) {
     let at = game.hero.position;
     if let Some(steed) = game.make_monster(Some(species), at, NO_MM_FLAGS) {
         game.tame_monster(steed, None, false);
-        if game.can_saddle(steed)
+        if game.monsters.can_saddle(&game.catalog, steed)
             && game
                 .monsters
                 .which_armor(&game.objects, steed, nethack_data::tables::ids::W_SADDLE)

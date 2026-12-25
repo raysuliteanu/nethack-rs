@@ -1022,7 +1022,10 @@ impl Game {
             return true;
         }
         if let Some(steed) = self.hero.steed {
-            if self.monster_type_of(steed).touch_petrifies()
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, steed)
+                .touch_petrifies()
                 && !self.resists_stoning(Creature::Hero)
                 && {
                     let luck = self.luck();
@@ -1031,7 +1034,9 @@ impl Game {
             {
                 let name = self.monster_name(steed);
                 self.print_message(&format!("No longer petrify-resistant, you touch {name}."));
-                let name = crate::object::names::grammar::an(self.monster_species_name(steed));
+                let name = crate::object::names::grammar::an(
+                    self.monsters.monster_species_name(&self.catalog, steed),
+                );
                 self.petrify_hero(&format!("riding {name}"));
             }
             if !self.can_ride(steed) {
@@ -1086,7 +1091,7 @@ impl Game {
         let t = self.hero_type();
         if self.hero.swallowed {
             // If new form can't be swallowed, make engulfer expel hero.
-            let engulfer = self.monster_type_of(holder);
+            let engulfer = self.monsters.monster_type_of(&self.catalog, holder);
             if !(t.unsolid()
                 || t.size >= MZ_HUGE
                 || (engulfer.size < t.size && !engulfer.is_whirly()))
@@ -1752,7 +1757,10 @@ impl Game {
             AD_STUN => {
                 if !self.monsters.get(monster).stunned {
                     self.monsters.get_mut(monster).stunned = true;
-                    let stagger = self.monster_type_of(monster).stagger("stagger");
+                    let stagger = self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .stagger("stagger");
                     self.report_form(monster, &format!("{}.", plural(stagger)));
                 }
                 damage = 0;
@@ -1851,7 +1859,7 @@ impl Game {
         if self.rng.below(4) == 0 {
             turns = 127;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.monsters.get(monster).can_see
             && t.has_eyes()
             && self.rng.below(3) != 0

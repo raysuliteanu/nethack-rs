@@ -40,7 +40,7 @@ impl Game {
 
     /// C: sounds.c:throne_mon_sound()
     fn throne_room_sounds(&mut self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !(self.monsters.get(monster).sleeping || t.is_lord() || t.is_prince())
             || t.is_animal()
             || !self
@@ -63,7 +63,7 @@ impl Game {
 
     /// C: sounds.c:beehive_mon_sound()
     fn beehive_sounds(&mut self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.symbol != S_ANT
             || !t.is_flyer()
             || !self
@@ -89,7 +89,10 @@ impl Game {
 
     /// C: sounds.c:morgue_mon_sound()
     fn morgue_sounds(&mut self, monster: MonsterId) -> bool {
-        let undead = self.monster_type_of(monster).is_undead()
+        let undead = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_undead()
             || self.monsters.get(monster).is_vampire_shapeshifter();
         if !undead
             || !self
@@ -117,7 +120,11 @@ impl Game {
 
     /// C: sounds.c:zoo_mon_sound()
     fn zoo_sounds(&mut self, monster: MonsterId) -> bool {
-        if !(self.monsters.get(monster).sleeping || self.monster_type_of(monster).is_animal())
+        if !(self.monsters.get(monster).sleeping
+            || self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_animal())
             || !self
                 .monsters
                 .monster_in_room(&self.level, monster, RoomKind::Zoo)
@@ -163,7 +170,7 @@ impl Game {
             (true, false, "a strident plea for donations."),
         ];
         let choices = 3 + i32::from(self.hero.hallucination());
-        let speechless = self.monster_type_of(monster).sound <= MS_ANIMAL;
+        let speechless = self.monsters.monster_type_of(&self.catalog, monster).sound <= MS_ANIMAL;
         let in_sight =
             self.can_see_monster(monster) || self.display.vision.can_see_location(altar.x, altar.y);
         let mut message = "";
@@ -216,7 +223,10 @@ impl Game {
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
             if m.is_dead()
-                || !self.monster_type_of(monster).is_mercenary()
+                || !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .is_mercenary()
                 || !self
                     .monsters
                     .monster_in_room(&self.level, monster, RoomKind::Barracks)

@@ -43,7 +43,7 @@ impl Game {
     /// Pet `monster` begs for food.
     /// C: sounds.c:beg()
     pub(super) fn pet_begs(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.monsters.get(monster).is_helpless() || !(t.carnivorous() || t.herbivorous()) {
             return;
         }
@@ -86,7 +86,7 @@ impl Game {
         let Coord { x, y } = at;
         self.level.monster_at_position(x, y).filter(|&monster| {
             let m = self.monsters.get(monster);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             !m.is_helpless()
                 && m.can_see
                 && t.has_eyes()
@@ -168,7 +168,8 @@ impl Game {
                 monster = None;
             }
             let answers = range == 1
-                && monster.is_some_and(|m| !self.monster_type_of(m).is_silent())
+                && monster
+                    .is_some_and(|m| !self.monsters.monster_type_of(&self.catalog, m).is_silent())
                 && self.responsive_monster_at(Coord { x, y }).is_some();
             if visible
                 || unseen
@@ -200,7 +201,12 @@ impl Game {
         }
         // If this monster is waiting for something, prod it into action.
         self.monsters.get_mut(monster).strategy &= !STRAT_WAITMASK;
-        if visible && self.monster_type_of(monster).humanoid() {
+        if visible
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .humanoid()
+        {
             self.monster_answers_hat(monster);
         } else if nethack_data::support::util::chebyshev_distance(
             self.hero.position,
@@ -417,7 +423,7 @@ impl Game {
     /// C: sounds.c:domonnoise()
     pub(super) fn monster_makes_noise(&mut self, monster: MonsterId) -> i32 {
         // Presumably nearness and sleep checks have already been made.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster).clone();
         if self.hero.deaf() {
             return ECMD_OK;
@@ -559,7 +565,7 @@ impl Game {
     /// C: sounds.c:domonnoise()
     fn monster_talk(&mut self, monster: MonsterId, sound: MonsterSound) -> Speech {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let says = |what: &str| Speech::Says(what.to_owned());
         match sound {
             MS_SHRIEK | MS_GROAN => self.animal_noise(monster, sound),
@@ -718,7 +724,7 @@ impl Game {
                 Speech::Nothing
             }
             MS_BRIBE | MS_CUSS if m.peaceful => {
-                if self.is_lawful_minion(monster) {
+                if self.monsters.is_lawful_minion(&self.catalog, monster) {
                     says("It's not too late.")
                 } else {
                     says("We're all doomed.")
@@ -857,7 +863,7 @@ impl Game {
     /// C: mplayer.c:mplayer_talk()
     fn humanoid_talk(&mut self, monster: MonsterId) -> Speech {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let says = |what: &str| Speech::Says(what.to_owned());
         if !m.peaceful {
             if self.topology.in_endgame(self.hero.level) && t.is_player_monster() {

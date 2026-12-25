@@ -335,7 +335,10 @@ impl Game {
             .as_ref()
             .is_some_and(|x| x.minion.is_some() || x.priest.is_some() || x.shopkeeper.is_some());
         m.species != PM_WIZARD_OF_YENDOR
-            && !self.monster_type_of(monster).is_rider()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_rider()
             && !has_role
             && self.hero.stuck_to != Some(monster)
             && self.hero.steed != Some(monster)
@@ -369,7 +372,7 @@ impl Game {
             {
                 continue;
             }
-            let t = self.monster_type_of(other);
+            let t = self.monsters.monster_type_of(&self.catalog, other);
             if t.symbol == S_ELEMENTAL {
                 let rank = usize::from(self.hero.is_home_elemental(&self.topology, &t));
                 best[rank].get_or_insert(other);

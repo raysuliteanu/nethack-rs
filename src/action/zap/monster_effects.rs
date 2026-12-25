@@ -104,7 +104,7 @@ impl Game {
         // zap_command() tracks the wand being zapped through current_wand.
         let tracked = self.context.loop_state.current_wand == Some(zapped);
         let creature = Creature::Monster(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let disguised_mimic = t.symbol == S_MIMIC
             && self.monsters.get(monster).appearance_kind() != APPEARANCE_NOTHING;
         let doubled =
@@ -460,7 +460,7 @@ impl Game {
         } else if kind == SPE_KNOCK {
             out.wakes = true;
             out.stops = true;
-            let size = self.monster_type_of(monster).size;
+            let size = self.monsters.monster_type_of(&self.catalog, monster).size;
             let creature = Creature::Monster(monster);
             let seen = self.can_see_monster(monster);
             if size < MZ_HUMAN && !self.is_steadfast(creature) {
@@ -481,7 +481,10 @@ impl Game {
                 self.print_message(&format!("{name} doesn't budge."));
             }
             if !self.monsters.get(monster).is_dead() {
-                let angry = !self.monster_type_of(monster).mindless();
+                let angry = !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .mindless();
                 self.wake_up(monster, angry);
                 self.abuse_pet(monster);
             }
@@ -656,7 +659,7 @@ impl Game {
     pub(in crate::action) fn report_monster_status(&mut self, monster: MonsterId) {
         let at = self.context.projectile_position;
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let mut info = String::new();
         let mut add = |yes: bool, what: &str| {
             if yes {
@@ -757,7 +760,11 @@ impl Game {
             if self.hero.has_property(WOUNDED_LEGS) {
                 // Both apply to steed instead of hero when mounted.
                 let legs = self.hero.properties[WOUNDED_LEGS].extrinsic & (W_RINGL | W_RINGR);
-                let leg = self.monster_body_part(monster, crate::monster::body_parts::LEG);
+                let leg = self.monsters.monster_body_part(
+                    &self.catalog,
+                    monster,
+                    crate::monster::body_parts::LEG,
+                );
                 let leg = if legs == W_RINGL | W_RINGR {
                     crate::object::names::grammar::plural(leg)
                 } else {
@@ -793,7 +800,7 @@ impl Game {
         how: HiddenDescription,
     ) -> String {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let (x, y) = (m.position.x, m.position.y);
         // The remembered glyph, not what is shown, which is the monster.
         let glyph = if self.level.hero_memory {
@@ -871,7 +878,7 @@ impl Game {
             self.impossible("release_hold when not held?");
             return;
         };
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.hero.swallowed {
             if t.digests() {
                 if self.hero.blind() {
@@ -961,7 +968,7 @@ impl Game {
         if self.level.traps[trap].made_by_hero {
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let luck = self.luck();
         if self.rng.luck_adjusted(10, luck) < 8 {
             let m = self.monsters.get(monster);
@@ -1063,7 +1070,7 @@ impl Game {
             }
             return false;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.hero.is_engulfing_hero(monster) && self.no_teleport_level(monster) {
             if verbosely {
                 let name = self.monster_name(monster);
@@ -1128,7 +1135,7 @@ impl Game {
                 noticed = true;
             }
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let creature = Creature::Monster(monster);
         if self.monsters.get(monster).sleeping && t.has_eyes() {
             self.monsters.get_mut(monster).sleeping = false;

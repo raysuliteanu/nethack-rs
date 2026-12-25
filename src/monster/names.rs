@@ -12,6 +12,7 @@
 //!
 //! C: do_name.c
 
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId};
 use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
@@ -78,14 +79,6 @@ pub(crate) fn species_name(monster_type: &MonsterType, female: bool) -> &'static
 }
 
 impl Game {
-    /// Monster `monster`'s type's name, for its gender.
-    /// C: do_name.c:mon_pmname()
-    /// C: do_name.c:Mgender()
-    pub(crate) fn monster_species_name(&self, monster: MonsterId) -> &'static str {
-        let m = self.monsters.get(monster);
-        species_name(&self.catalog.monster_types[m.species.index()], m.female)
-    }
-
     /// The name for monster `monster` in a message: with `article`,
     /// perhaps an `adjective`, and without what `suppress` (`SUPPRESS_*`)
     /// says to leave out. With `called`, a given name follows the type.
@@ -357,28 +350,6 @@ impl Game {
         capitalized(self.monster_name_with(monster, Article::The, Some(adjective), suppress, false))
     }
 
-    /// What to call `monster` whatever the hero knows, with where it is if it
-    /// is anywhere, and what it really is.
-    /// C: do_name.c:minimal_monnam()
-    pub(crate) fn minimal_monster_name(&self, monster: MonsterId) -> String {
-        let m = self.monsters.get(monster);
-        let name =
-            |species: Species| species_name(&self.catalog.monster_types[species.index()], m.female);
-        let manner = match (m.tameness != 0, m.peaceful) {
-            (true, _) => "tame ",
-            (false, true) => "peaceful ",
-            (false, false) => "",
-        };
-        let mut text = format!("{manner}{}", name(m.species));
-        if m.position != (Coord { x: 0, y: 0 }) {
-            text.push_str(&format!(" <{},{}>", m.position.x, m.position.y));
-        }
-        if m.shapeshifter_species != NON_PM {
-            text.push_str(&format!("{{{}}}", name(m.shapeshifter_species)));
-        }
-        text
-    }
-
     /// "a <monster>".
     /// C: do_name.c:a_monnam()
     pub(crate) fn a_monster_name(&mut self, monster: MonsterId) -> String {
@@ -561,6 +532,42 @@ impl Game {
         let names = &self.catalog.monster_types[name as usize].names;
         let name = names[gender].or(names[2]).expect("a name");
         (name.to_owned(), None)
+    }
+}
+
+impl MonsterStore {
+    /// Monster `monster`'s type's name, for its gender.
+    /// C: do_name.c:mon_pmname()
+    /// C: do_name.c:Mgender()
+    pub(crate) fn monster_species_name(
+        &self,
+        catalog: &Catalog,
+        monster: MonsterId,
+    ) -> &'static str {
+        let m = self.get(monster);
+        species_name(&catalog.monster_types[m.species.index()], m.female)
+    }
+
+    /// What to call `monster` whatever the hero knows, with where it is if it
+    /// is anywhere, and what it really is.
+    /// C: do_name.c:minimal_monnam()
+    pub(crate) fn minimal_monster_name(&self, catalog: &Catalog, monster: MonsterId) -> String {
+        let m = self.get(monster);
+        let name =
+            |species: Species| species_name(&catalog.monster_types[species.index()], m.female);
+        let manner = match (m.tameness != 0, m.peaceful) {
+            (true, _) => "tame ",
+            (false, true) => "peaceful ",
+            (false, false) => "",
+        };
+        let mut text = format!("{manner}{}", name(m.species));
+        if m.position != (Coord { x: 0, y: 0 }) {
+            text.push_str(&format!(" <{},{}>", m.position.x, m.position.y));
+        }
+        if m.shapeshifter_species != NON_PM {
+            text.push_str(&format!("{{{}}}", name(m.shapeshifter_species)));
+        }
+        text
     }
 }
 

@@ -347,7 +347,7 @@ impl Game {
             self.make_known(AMULET_OF_LIFE_SAVING);
             // The amulet is visible, but the monster might not be.
             if self.can_see_monster(monster) {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let how = if t.has_attack_type(AT_EXPL) || t.has_attack_type(AT_BOOM) {
                     "reconstitutes!"
                 } else {
@@ -395,7 +395,7 @@ impl Game {
         {
             return false;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // This only happens if shapeshifted.
         let insubstantial = t.noncorporeal() || t.amorphous();
         let special_death = self.context.death_state.body_destroyed || insubstantial;
@@ -520,7 +520,7 @@ impl Game {
             return;
         }
         // Save this for m_detach().
-        let old_type = self.monster_type_of(monster);
+        let old_type = self.monsters.monster_type_of(&self.catalog, monster);
         // Restore chameleon, lycanthropes to true form at death.
         let m = self.monsters.get(monster);
         let true_form = if m.shapeshifter_species >= LOW_PM {
@@ -791,7 +791,7 @@ impl Game {
     /// disintegration, as in C; so it stays an `i32`.
     /// C: mon.c:monkilled()
     pub(crate) fn monster_killed(&mut self, monster: MonsterId, weapon: Option<&str>, how: i32) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let seen = if m.worm_number != 0 {
             self.worm_known(monster)
@@ -872,7 +872,7 @@ impl Game {
         }
         if due_to_death {
             // Dead quest nemesis or leader.
-            let sound = self.monster_type_of(monster).sound;
+            let sound = self.monsters.monster_type_of(&self.catalog, monster).sound;
             if sound == MS_NEMESIS {
                 self.quest_nemesis_dies(x, y);
             }
@@ -943,7 +943,7 @@ impl Game {
         if self.hero.stuck_to != Some(monster) {
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let was_swallowed = self.hero.swallowed;
         self.set_hero_stuck_to(None);
         if was_swallowed {
@@ -1000,7 +1000,11 @@ impl Game {
             );
         }
         if !no_message {
-            let verb = if self.monster_type_of(monster).nonliving() {
+            let verb = if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .nonliving()
+            {
                 "destroy"
             } else {
                 "kill"
@@ -1360,7 +1364,7 @@ impl Game {
     /// Golem `monster` hardens into a stone golem instead of a statue.
     /// C: mon.c:mon_to_stone()
     pub(crate) fn golem_turns_to_stone(&mut self, monster: MonsterId) {
-        if self.monster_type_of(monster).symbol != S_GOLEM {
+        if self.monsters.monster_type_of(&self.catalog, monster).symbol != S_GOLEM {
             let name = self.a_monster_name(monster);
             self.impossible(&format!("Can't polystone {name}!"));
             return;
@@ -1373,7 +1377,7 @@ impl Game {
         let changed = self.change_shape(monster, Some(PM_STONE_GOLEM), false, false);
         if self.can_see_monster(monster) {
             if changed {
-                let what = an(self.monster_species_name(monster));
+                let what = an(self.monsters.monster_species_name(&self.catalog, monster));
                 self.print_message(&format!("Now it's {what}."));
             } else {
                 self.print_message("... and returns to normal.");
@@ -1396,7 +1400,7 @@ impl Game {
             {
                 return true;
             }
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             // This only happens if shapeshifted.
             let name = self.monster_name_with(
                 monster,
@@ -1474,7 +1478,8 @@ impl Game {
             .flags
             .intersects(G_GENOD);
         if self
-            .monster_type_of(monster)
+            .monsters
+            .monster_type_of(&self.catalog, monster)
             .polymorphs_when_stoned(genocided)
         {
             self.golem_turns_to_stone(monster);

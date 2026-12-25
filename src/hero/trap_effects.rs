@@ -360,7 +360,7 @@ impl Game {
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
             let name = crate::object::names::grammar::possessive(&name);
-            let foot = self.monster_body_part(steed, FOOT);
+            let foot = self.monsters.monster_body_part(&self.catalog, steed, FOOT);
             self.print_message(&format!("{whose} bear trap closes on {name} {foot}!"));
             if self.missile_hits_monster(0, steed, None, damage, false) {
                 self.free_hero_from_trap(true); // Steed died, hero not trapped.
@@ -898,7 +898,11 @@ impl Game {
                 return;
             }
             self.monsters.get_mut(steed).trapped = false;
-            if self.monster_type_of(steed).is_strong() {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, steed)
+                .is_strong()
+            {
                 strength = 17;
             }
             tells = false; // That gave the messages.
@@ -1510,7 +1514,7 @@ impl Game {
         m.undetected = false;
         m.sleeping = false;
         let (tame, peaceful) = (m.tameness != 0, m.peaceful);
-        if self.monster_type_of(monster).symbol == S_PIERCER {
+        if self.monsters.monster_type_of(&self.catalog, monster).symbol == S_PIERCER {
             self.piercer_drops_on_hero(monster, at);
         } else if tame {
             let name = self.a_monster_name_upper(monster);

@@ -186,9 +186,16 @@ impl Game {
             // Barrier between you and the floor.
             if self.flags.verbose {
                 let mut whom = self.monster_name(engulfer);
-                if self.monster_type_of(engulfer).digests() {
-                    let stomach =
-                        self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, engulfer)
+                    .digests()
+                {
+                    let stomach = self.monsters.monster_body_part(
+                        &self.catalog,
+                        engulfer,
+                        crate::monster::body_parts::STOMACH,
+                    );
                     whom = format!(
                         "{} {stomach}",
                         crate::object::names::grammar::possessive(&whom)
@@ -795,7 +802,7 @@ impl Game {
 
     /// C: do.c:flooreffects(), for a monster trapped under boulder `boulder`
     fn boulder_falls_on_monster(&mut self, boulder: ObjectId, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.passes_walls() || t.throws_rocks() {
             return;
         }

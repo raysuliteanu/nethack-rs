@@ -102,7 +102,11 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(crate) fn monster_can_see_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.hero.invisible() || self.monster_type_of(monster).perceives())
+        (!self.hero.invisible()
+            || self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .perceives())
             && !self.underwater()
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
@@ -112,7 +116,7 @@ impl Game {
     pub(crate) fn creature_type(&self, creature: Creature) -> MonsterType {
         match creature {
             Creature::Hero => self.catalog.monster_types[self.hero.current_species.index()],
-            Creature::Monster(id) => self.monster_type_of(id),
+            Creature::Monster(id) => self.monsters.monster_type_of(&self.catalog, id),
         }
     }
 
@@ -551,8 +555,8 @@ impl Game {
     /// The most damage `attacker` could take back from attacking `defender`.
     /// C: mondata.c:max_passive_dmg()
     pub(super) fn max_passive_damage(&self, defender: MonsterId, attacker: MonsterId) -> i32 {
-        let attacker_type = self.monster_type_of(attacker);
-        let defender_type = self.monster_type_of(defender);
+        let attacker_type = self.monsters.monster_type_of(&self.catalog, attacker);
+        let defender_type = self.monsters.monster_type_of(&self.catalog, defender);
         let attacks = attacker_type
             .attacks
             .iter()

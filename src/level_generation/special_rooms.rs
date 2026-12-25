@@ -404,7 +404,9 @@ impl Game {
         if self.rng.below(2) != 0
             && let Some(robe) = self.monsters.which_armor(&self.objects, priest, W_ARMC)
         {
-            if self.hero.alignment.kind == self.monster_alignment_type(priest) {
+            if self.hero.alignment.kind
+                == self.monsters.monster_alignment_type(&self.catalog, priest)
+            {
                 self.uncurse(robe);
             } else {
                 self.curse(robe);

@@ -1785,7 +1785,7 @@ impl crate::game::Game {
             && self.hero.swallowed
             && self.hero.hero_at(x, y)
         {
-            let t = self.monster_type_of(engulfer);
+            let t = self.monsters.monster_type_of(&self.catalog, engulfer);
             if t.is_animal() {
                 return if t.digests() { "maw" } else { "husk" };
             }

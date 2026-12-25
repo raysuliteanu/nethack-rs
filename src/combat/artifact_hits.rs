@@ -312,7 +312,7 @@ impl Game {
         }
         if bodiless {
             let whose = crate::object::names::grammar::possessive(&self.monster_name(m));
-            let neck = self.monster_body_part(m, NECK);
+            let neck = self.monsters.monster_body_part(&self.catalog, m, NECK);
             self.print_message(&format!("{blade} slices through {whose} {neck}."));
             return Some(true);
         }
@@ -601,7 +601,11 @@ impl Game {
         if self.monsters.get(m).species == PM_CLAY_GOLEM {
             self.monsters.get_mut(m).hit_points = 1; // It will die.
         }
-        if hit.attacker == Some(Creature::Hero) && self.monster_type_of(m).has_attack_type(AT_MAGC)
+        if hit.attacker == Some(Creature::Hero)
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, m)
+                .has_attack_type(AT_MAGC)
         {
             let hero = &mut self.hero;
             hero.max_energy += 1;

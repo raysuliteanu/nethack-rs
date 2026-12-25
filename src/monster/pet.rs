@@ -232,7 +232,12 @@ impl Game {
         let (x, y, is_pet) = (m.position.x, m.position.y, m.tameness != 0);
         self.update_location(x, y);
         // Must wield weapon immediately since pets will otherwise drop it.
-        if is_pet && self.monster_type_of(monster).has_attack_type(AT_WEAP) {
+        if is_pet
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_attack_type(AT_WEAP)
+        {
             self.monsters.get_mut(monster).weapon_check = crate::monster::movement::NEED_HTH_WEAPON;
             self.monster_wields_item(monster);
         }
@@ -244,7 +249,10 @@ impl Game {
     /// C: dog.c:initedog()
     pub(crate) fn init_pet_memory(&mut self, monster: MonsterId, everything: bool) {
         let min_hungry_time = self.clock.moves + 1000;
-        let domestic = self.monster_type_of(monster).is_domestic();
+        let domestic = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_domestic();
         let min_tameness = if domestic { 10 } else { 5 };
         let m = self.monsters.get_mut(monster);
         m.tameness = m.tameness.max(min_tameness);
@@ -282,7 +290,9 @@ impl Game {
         if self.hero.first_breach(|c| &mut c.pets) && self.program.state.in_move_loop {
             let (his, what) = (
                 self.flags.hero_his(),
-                crate::object::names::grammar::an(self.monster_species_name(monster)),
+                crate::object::names::grammar::an(
+                    self.monsters.monster_species_name(&self.catalog, monster),
+                ),
             );
             let text = format!("obtained {his} first pet ({what})");
             self.live_log(crate::command::chronicle::LOG_CONDUCT, &text);
@@ -298,7 +308,10 @@ impl Game {
             return;
         }
         let m = self.monsters.get(monster);
-        let mut species = self.monster_type_of(monster).species_index_of();
+        let mut species = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .species_index_of();
         if m.appearance_kind() == APPEARANCE_MONSTER && !self.senses_monster(monster) {
             species = Species(m.appearance as i16);
         }
@@ -328,7 +341,11 @@ impl Game {
             // Tourists earn points for the first instance of each type.
             if self.hero_extras.role.species == PM_TOURIST
                 && !is_starting_pet
-                && species == self.monster_type_of(monster).species_index_of()
+                && species
+                    == self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .species_index_of()
             {
                 let photographed = self.monsters.get(monster).clone();
                 let points = self.experience_for_kill(&photographed, 0);

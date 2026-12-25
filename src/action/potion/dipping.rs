@@ -151,7 +151,11 @@ impl Game {
             }
             _ if self.hero.levitation() => self.report_floating_above(into),
             _ if self.hero.steed.is_some_and(|steed| {
-                !self.monster_type_of(steed).is_swimmer() && self.hero.rides_unskilled()
+                !self
+                    .monsters
+                    .monster_type_of(&self.catalog, steed)
+                    .is_swimmer()
+                    && self.hero.rides_unskilled()
             }) =>
             {
                 self.rider_cant_reach(); // Not skilled enough to reach.

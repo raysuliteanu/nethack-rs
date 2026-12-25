@@ -1107,7 +1107,11 @@ impl Game {
         } else {
             let name = self.shopkeeper_name_upper(shopkeeper);
             let angrily = if angry { "angrily " } else { "" };
-            let how = if self.monster_type_of(shopkeeper).has_no_limbs() {
+            let how = if self
+                .monsters
+                .monster_type_of(&self.catalog, shopkeeper)
+                .has_no_limbs()
+            {
                 "motions to"
             } else {
                 "points out"
@@ -1224,10 +1228,12 @@ impl Game {
             if count > 1 {
                 if self.display.vision.can_see_location(x, y) && !quit && !quiet {
                     let mut shakes = String::new();
-                    let t = self.monster_type_of(shopkeeper);
+                    let t = self.monsters.monster_type_of(&self.catalog, shopkeeper);
                     if t.has_head() && self.rng.below(2) == 0 {
                         let his = self.shopkeeper_his(shopkeeper);
-                        let head = self.monster_body_part(shopkeeper, HEAD);
+                        let head = self
+                            .monsters
+                            .monster_body_part(&self.catalog, shopkeeper, HEAD);
                         shakes = format!(", shakes {his} {head},");
                     }
                     let name = self.shopkeeper_name_upper(shopkeeper);
@@ -1462,7 +1468,9 @@ impl Game {
                 |g| g.shopkeeper_name_upper(shopkeeper),
                 |g| g.shopkeeper_his(shopkeeper),
             );
-            let head = self.monster_body_part(shopkeeper, HEAD);
+            let head = self
+                .monsters
+                .monster_body_part(&self.catalog, shopkeeper, HEAD);
             self.print_message(&format!("{name} shakes {his} {head} in refusal."));
         }
         true
@@ -2001,7 +2009,7 @@ impl Game {
             .find(|&o| self.objects.get(o).class != COIN_CLASS)?;
         (self.is_costly_spot(x, y)
             && !self.monsters.is_angry(shopkeeper)
-            && !self.is_mute(shopkeeper))
+            && !self.monsters.is_mute(&self.catalog, shopkeeper))
         .then_some(object)
     }
 

@@ -108,7 +108,7 @@ impl Game {
     pub(crate) fn hero_attacks(&mut self, monster: MonsterId) -> bool {
         // This section of code provides protection against accidentally hitting
         // peaceful (like '@') and tame (like 'd') monsters.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         if self.is_safe_monster(monster)
@@ -308,7 +308,7 @@ impl Game {
         let glyph = self.glyph_at(at.x, at.y);
         let warned = crate::interface::pick_position::glyph_is_warning(glyph);
         let marked = crate::display::glyph_is_invisible(glyph);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let (undetected, fleeing) = (m.undetected, m.fleeing);
@@ -439,7 +439,7 @@ impl Game {
         let (x, y, fleeing) = (m.position.x, m.position.y, m.fleeing);
         if self.hero.stuck_to.is_none()
             && !fleeing
-            && self.monster_type_of(monster).has_damage_type(AD_STCK)
+            && self.monsters.monster_type_of(&self.catalog, monster).has_damage_type(AD_STCK)
             // Must be adjacent; attack via polearm could be from farther away.
             && self.monster_next_to_hero(monster)
         {
@@ -520,7 +520,7 @@ impl Game {
                 crate::monster::names::EXACT_NAME,
                 true,
             )
-        } else if self.monster_type_of(monster).symbol == S_MIMIC
+        } else if self.monsters.monster_type_of(&self.catalog, monster).symbol == S_MIMIC
             && matches!(shape, APPEARANCE_OBJECT | APPEARANCE_FURNITURE)
             && (m.sleeping || m.frozen_timeout != 0)
         {
@@ -553,7 +553,10 @@ impl Game {
         let flees = m.fleeing && !m.deserves_retaliation;
         if self.hero_extras.role.species == PM_KNIGHT
             && self.hero.alignment.kind == LAWFUL
-            && !self.monster_type_of(monster).is_undead()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_undead()
             && (helpless || flees)
         {
             self.you("caitiff!");
@@ -770,7 +773,12 @@ impl Game {
             }
         }
         let elven = self.hero_counts_as(PM_ELF, nethack_data::tables::MonsterType::is_elf);
-        if self.monster_type_of(monster).is_orc() && elven {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_orc()
+            && elven
+        {
             bonus += 1;
         }
         // Encumbrance: If a lot of luggage, your to hit is adjusted.
@@ -1055,7 +1063,12 @@ impl Game {
         let m = self.monsters.get(monster);
         let is_priest = m.is_priest;
         let anger_guards = m.peaceful
-            && (is_priest || m.is_shopkeeper || self.monster_type_of(monster).is_watch());
+            && (is_priest
+                || m.is_shopkeeper
+                || self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .is_watch());
         let alive = self.resolve_blow(monster, object, kind, die_roll);
         if is_priest && self.rng.below(2) == 0 {
             self.god_strikes_for_priest(monster);
@@ -1093,7 +1106,7 @@ impl Game {
             } else {
                 0
             },
-            target: self.monster_type_of(monster),
+            target: self.monsters.monster_type_of(&self.catalog, monster),
             uses_skill: false,
             trains_skill: false,
             silver_rings: 0,
@@ -1479,7 +1492,7 @@ impl Game {
     /// Whether the hero can strike `monster` from behind.
     /// C: uhitm.c:backstabbable()
     fn can_backstab(&self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         !t.amorphous()
             && !t.is_whirly()
@@ -1944,7 +1957,11 @@ impl Game {
                     what = crate::object::names::grammar::capitalized(an(&one));
                 }
                 if blow.target.has_eyes() && Species(blow.target.index as i16) != PM_FLOATING_EYE {
-                    let face = self.monster_body_part(monster, crate::monster::body_parts::FACE);
+                    let face = self.monsters.monster_body_part(
+                        &self.catalog,
+                        monster,
+                        crate::monster::body_parts::FACE,
+                    );
                     whom = format!("{} {face}", possessive(&whom));
                 }
                 let splashes = crate::object::names::grammar::verb_tense(Some(&what), "splash");
@@ -2065,7 +2082,7 @@ impl Game {
         }
         blow.reported = true;
         // In case potion effect causes transformation.
-        blow.target = self.monster_type_of(monster);
+        blow.target = self.monsters.monster_type_of(&self.catalog, monster);
         blow.damage = i32::from(blow.target.index != i32::from(PM_SHADE.0));
     }
 
@@ -2095,7 +2112,10 @@ impl Game {
         let luck = self.luck();
         let breaks = roll == 0
             && self.rng.luck_adjusted(50, luck) == 50 - 1
-            && !self.monster_type_of(monster).unsolid()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .unsolid()
             && !self
                 .objects
                 .object_resists(&self.catalog, &mut self.rng, object, 0, 100);
@@ -2152,7 +2172,7 @@ impl Game {
         let (dx, dy) = (self.hero.dx, self.hero.dy);
         self.monster_hurtles(monster, dx, dy, 1);
         // It might have been pushed into a polymorph trap.
-        blow.target = self.monster_type_of(monster);
+        blow.target = self.monsters.monster_type_of(&self.catalog, monster);
         self.monsters.get(monster).is_dead()
     }
 
@@ -2165,7 +2185,11 @@ impl Game {
         {
             if self.can_spot_monster(monster) {
                 let name = self.monster_name_upper(monster);
-                let staggers = plural(self.monster_type_of(monster).stagger("stagger"));
+                let staggers = plural(
+                    self.monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .stagger("stagger"),
+                );
                 self.print_message(&format!("{name} {staggers} from your powerful strike!"));
             }
             blow.reported = true;
@@ -2360,7 +2384,7 @@ impl Game {
         kind: AttackKind,
         weapon_destroyed: bool,
     ) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let Some(passive) = t.attacks.iter().find(|a| a.kind == AT_NONE) else {
             return; // No passive attacks.
         };

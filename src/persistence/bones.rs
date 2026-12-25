@@ -125,7 +125,7 @@ impl Game {
                     continue;
                 };
                 // This doesn't do any checks on otmp's class or the like.
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if t.likes_gold() || t.likes_gems() || t.likes_objects() || t.likes_magic() {
                     count += 1;
                     if self.rng.below(count) == 0 {
@@ -158,7 +158,7 @@ impl Game {
             self.extract_object(object);
             // When turning into green slime, all gear remains held; other
             // types "arise from the dead" and do aggressively "let go".
-            if monster.is_none_or(|m| self.monster_type_of(m).is_undead()) {
+            if monster.is_none_or(|m| self.monsters.monster_type_of(&self.catalog, m).is_undead()) {
                 self.object_no_longer_held(object);
             }
             let smothers = container.is_some() || self.objects.artifact_light(object);
@@ -323,7 +323,7 @@ impl Game {
             if m.is_dead() {
                 continue;
             }
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if m.is_wizard
                 || m.species == PM_MEDUSA
                 || t.sound == MS_NEMESIS
@@ -364,7 +364,7 @@ impl Game {
             // Turning into slime isn't rising--keep hold of the inventory.
             self.drop_upon_death(Some(monster), None, x, y);
             // `monster` may now be wearing a mummy wrapping.
-            if self.monster_type_of(monster).symbol == S_MUMMY
+            if self.monsters.monster_type_of(&self.catalog, monster).symbol == S_MUMMY
                 && self
                     .monsters
                     .monster_carries(&self.objects, monster, MUMMY_WRAPPING)

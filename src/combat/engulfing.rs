@@ -66,7 +66,10 @@ impl Game {
     pub(crate) fn engulfer_digests_food(&mut self, engulfer: MonsterId, object: ObjectId) -> bool {
         let o = self.objects.get(object);
         let (kind, species) = (o.kind, Species(o.corpse_species as i16));
-        if !self.monster_type_of(engulfer).digests()
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, engulfer)
+            .digests()
             || !(o.globby
                 || matches!(
                     kind,
@@ -103,7 +106,7 @@ impl Game {
 
     /// C: mhitu.c:expels()
     fn report_expulsion(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.digests() {
             self.you("get regurgitated!");
         } else if t.enfolds() {
@@ -187,7 +190,11 @@ impl Game {
                         damage = 0;
                     }
                 } else {
-                    let how = if self.monster_type_of(monster).enfolds() {
+                    let how = if self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .enfolds()
+                    {
                         "being squashed"
                     } else {
                         "pummeled with debris"
@@ -267,7 +274,7 @@ impl Game {
         if !self.hero.swallowed {
             return; // Life-saving has already expelled swallowed hero.
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let hero = self.creature_type(Creature::Hero);
         if hero.touch_petrifies() && !self.resists_stoning(Creature::Monster(monster)) {
             let name = self.monster_name_upper(monster);
@@ -330,7 +337,7 @@ impl Game {
             .place_monster(&mut self.level, monster, hero.x, hero.y);
         self.set_hero_stuck_to(Some(monster));
         self.update_location(hero.x, hero.y);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if let Some(steed) = self.hero.steed {
             let steed_name = self.monster_name(steed);
             let name = self.monster_name_or_someone_upper(monster);
@@ -422,7 +429,7 @@ impl Game {
             .stuck_to
             .filter(|_| self.hero.swallowed)
             .is_some_and(|m| {
-                let t = self.monster_type_of(m);
+                let t = self.monsters.monster_type_of(&self.catalog, m);
                 t.attack_for_damage_type(AT_ENGL, Some(AD_BLND)).is_some()
             })
     }
@@ -434,7 +441,7 @@ impl Game {
             return false;
         }
         let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
-        let t = self.monster_type_of(engulfer);
+        let t = self.monsters.monster_type_of(&self.catalog, engulfer);
         let Some(attack) = t.attack_for_damage_type(AT_ENGL, Some(AD_BLND)).copied() else {
             return false;
         };
@@ -676,7 +683,7 @@ impl Game {
                     self.you(&format!("meet {name} gaze."));
                     self.stop_occupation();
                     if !self.stone_makes_golem() {
-                        let t = self.monster_type_of(monster);
+                        let t = self.monsters.monster_type_of(&self.catalog, monster);
                         let killer = species_name(&t, m.female);
                         self.urgent_message("You turn to stone...");
                         self.hero_dies(Death::Petrified, Killer::By(killer));

@@ -1257,7 +1257,11 @@ impl Game {
         if self.hero.swallowed {
             let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
             let mut name = self.monster_name(engulfer);
-            if self.monster_type_of(engulfer).digests() {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, engulfer)
+                .digests()
+            {
                 name = format!(
                     "{} entrails",
                     crate::object::names::grammar::possessive(&name)
@@ -1496,7 +1500,7 @@ impl Game {
                         skip = skipping_range(&mut self.rng, range);
                     }
                 } else if let Some(swimmer) = monster.filter(|&m| {
-                    let t = self.monster_type_of(m);
+                    let t = self.monsters.monster_type_of(&self.catalog, m);
                     t.symbol == S_EEL || t.is_swimmer() || t.amphibious()
                 }) {
                     if !self.hero.blind() && self.can_spot_monster(swimmer) {
@@ -2040,7 +2044,7 @@ impl Game {
             let o = self.objects.get(object);
             (o.kind, o.class)
         };
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
 
         // Gems are for unicorns, to be thrown and not shot.
         if class == GEM_CLASS
@@ -2171,7 +2175,10 @@ impl Game {
             };
         }
         bonus += self.missile_adjustment(monster, object, true);
-        if self.monster_type_of(monster).is_orc()
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_orc()
             && self.hero_counts_as(PM_ELF, nethack_data::tables::MonsterType::is_elf)
         {
             bonus += 1;
@@ -2284,7 +2291,7 @@ impl Game {
     /// it is gone.
     /// C: dothrow.c:thitmonst()
     fn object_vanishes_into_engulfer(&mut self, monster: MonsterId, object: ObjectId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         self.wake_up(monster, true);
         let o = self.objects.get(object);
         if o.kind == CORPSE
@@ -2341,7 +2348,7 @@ impl Game {
     /// C macro: mondata.h:befriend_with_obj()
     fn befriends(&self, monster: MonsterId, object: ObjectId) -> bool {
         let o = self.objects.get(object);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if matches!(self.monsters.get(monster).species, PM_MONKEY | PM_APE) {
             return o.kind == BANANA;
         }
@@ -2427,7 +2434,12 @@ impl Game {
     /// C: dothrow.c:gem_accept()
     fn unicorn_accepts_gem(&mut self, monster: MonsterId, object: ObjectId) -> bool {
         let mut text = self.monster_name_upper(monster);
-        let same_side = i32::from(self.monster_type_of(monster).alignment).signum()
+        let same_side = i32::from(
+            self.monsters
+                .monster_type_of(&self.catalog, monster)
+                .alignment,
+        )
+        .signum()
             == i32::from(self.hero.alignment.kind).signum();
         let o = self.objects.get(object);
         let t = &self.catalog.object_types.types[o.kind.index()];

@@ -2004,7 +2004,9 @@ impl Game {
         use crate::monster::body_parts::STOMACH;
         let verb = if self.hero.blind() { "feel" } else { "see" };
         let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-        let stomach = self.monster_body_part(engulfer, STOMACH);
+        let stomach = self
+            .monsters
+            .monster_body_part(&self.catalog, engulfer, STOMACH);
         let place = format!("{whose} {stomach}");
         let look = if self.hero.blind() {
             "try"

@@ -101,7 +101,7 @@ impl Game {
     /// `monster` warns the hero, if it is a watchman who can.
     /// C: fountain.c:watchman_warn_fountain()
     fn watchman_warns_of_fountain(&mut self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         if !t.is_watch()
             || !self.display.vision.could_see(m.position.x, m.position.y)
@@ -117,10 +117,12 @@ impl Game {
         }
         let his = self.monster_his(monster);
         let how = if t.has_no_limbs() {
-            let head = self.monster_body_part(monster, HEAD);
+            let head = self
+                .monsters
+                .monster_body_part(&self.catalog, monster, HEAD);
             format!("shakes {his} {head}")
         } else {
-            let arm = self.monster_body_part(monster, ARM);
+            let arm = self.monsters.monster_body_part(&self.catalog, monster, ARM);
             let arms = String::from_utf8_lossy(&make_plural(arm.as_bytes())).into_owned();
             format!("waves {his} {arms}")
         };

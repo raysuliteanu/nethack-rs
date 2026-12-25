@@ -19,6 +19,7 @@ use crate::dungeon::level::Level;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{is_floor_triggered, is_hole, is_pit};
+use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -53,21 +54,6 @@ pub(crate) const FAILEDUNTRAP: u32 = 0x40;
 pub(crate) const HURTLING: u32 = 0x80;
 
 impl Game {
-    /// Whether monster `monster` is in the air over a trap.
-    /// C: trap.c:check_in_air(), for a monster
-    fn is_over_trap(&self, monster: MonsterId, flags: u32) -> bool {
-        let t = self.monster_type_of(monster);
-        let plunged = flags & (TOOKPLUNGE | VIASITTING) != 0;
-        flags & HURTLING != 0 || t.is_floater() || (t.is_flyer() && !plunged)
-    }
-
-    /// Whether monster `monster` gets out of pits with ease.
-    /// C: trap.c:m_easy_escape_pit()
-    fn escapes_pits_easily(&self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
-        t.index == i32::from(PM_PIT_FIEND.0) || t.size >= MZ_HUGE
-    }
-
     /// Monster `monster` has come to a position, or tries to leave the trap
     /// that holds it there.
     /// C: trap.c:mintrap()
@@ -89,7 +75,11 @@ impl Game {
         // Monster has seen such a trap before.
         let m = self.monsters.get(monster);
         let knows = m.monster_knows_traps(kind)
-            || (kind == HOLE && !self.monster_type_of(monster).mindless());
+            || (kind == HOLE
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .mindless());
         if self.level.is_fixed_teleport_trap(trap) {
             flags |= FORCETRAP;
             forced = true;
@@ -98,7 +88,8 @@ impl Game {
         let inescapable = self.hero.steed == Some(monster)
             || (self.sokoban_rules() && (is_pit(kind) || is_hole(kind)) && !by_hero);
         if !inescapable && !forced {
-            if is_floor_triggered(kind) && self.is_over_trap(monster, flags) {
+            if is_floor_triggered(kind) && self.monsters.is_over_trap(&self.catalog, monster, flags)
+            {
                 return TrapResult::Finished;
             }
             if knows && self.rng.below(4) != 0 && flags & FORCEBUNGLE == 0 {
@@ -146,7 +137,7 @@ impl Game {
             // able to see the trap it's in too.
             self.see_trap(trap);
         }
-        let easily = self.escapes_pits_easily(monster);
+        let easily = self.monsters.escapes_pits_easily(&self.catalog, monster);
         if self.rng.below(40) == 0 || (is_pit(kind) && easily) {
             if self.level.object_kind_at(&self.objects, BOULDER, x, y) && is_pit(kind) {
                 if self.rng.below(2) == 0 {
@@ -174,7 +165,11 @@ impl Game {
                 }
                 self.monsters.get_mut(monster).trapped = false;
             }
-        } else if self.monster_type_of(monster).metallivorous() {
+        } else if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .metallivorous()
+        {
             let seen = self.can_see_monster(monster);
             if kind == BEAR_TRAP {
                 if seen {
@@ -202,6 +197,23 @@ impl Game {
         } else {
             TrapResult::Finished
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` is in the air over a trap.
+    /// C: trap.c:check_in_air(), for a monster
+    fn is_over_trap(&self, catalog: &Catalog, monster: MonsterId, flags: u32) -> bool {
+        let t = self.monster_type_of(catalog, monster);
+        let plunged = flags & (TOOKPLUNGE | VIASITTING) != 0;
+        flags & HURTLING != 0 || t.is_floater() || (t.is_flyer() && !plunged)
+    }
+
+    /// Whether monster `monster` gets out of pits with ease.
+    /// C: trap.c:m_easy_escape_pit()
+    fn escapes_pits_easily(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        let t = self.monster_type_of(catalog, monster);
+        t.index == i32::from(PM_PIT_FIEND.0) || t.size >= MZ_HUGE
     }
 }
 
@@ -434,7 +446,10 @@ impl Game {
                     self.objects.material(&self.catalog, missile),
                     GEMSTONE | MINERAL
                 ) && self.objects.get(missile).class != RING_CLASS
-            }) && self.monster_type_of(monster).passes_rocks();
+            }) && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .passes_rocks();
             if let Some(missile) = missile.filter(|_| seen) {
                 let name = self.monster_name_upper(monster);
                 let what = self.full_object_name(missile);
@@ -494,7 +509,11 @@ impl Game {
                     &format!("A board beneath {name} squeaks {note} loudly."),
                 );
                 self.see_trap(trap);
-            } else if !self.monster_type_of(monster).mindless() {
+            } else if !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .mindless()
+            {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(
                     Some(monster),
@@ -529,7 +548,7 @@ impl Game {
         trap: usize,
         flags: u32,
     ) -> TrapResult {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let in_sight = self.sees_monster_in_trap(monster);
         let forced = flags & (FORCETRAP | FAILEDUNTRAP) != 0;
         if t.size > MZ_SMALL
@@ -567,7 +586,10 @@ impl Game {
     fn gas_trap_affects_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
         if !self.resists_sleep(Creature::Monster(monster))
-            && !self.monster_type_of(monster).breathless()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .breathless()
             && !self.monsters.get(monster).is_helpless()
         {
             let turns = self.rng.roll(25);
@@ -586,7 +608,7 @@ impl Game {
     /// C: trap.c:trapeffect_rust_trap()
     fn rust_trap_hits_monster(&mut self, monster: MonsterId, trap: usize) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if in_sight {
             self.see_trap(trap);
         }
@@ -595,12 +617,14 @@ impl Game {
             let name = self.monster_name(monster);
             let line = match place {
                 0 => {
-                    let head = self.monster_body_part(monster, HEAD);
+                    let head = self
+                        .monsters
+                        .monster_body_part(&self.catalog, monster, HEAD);
                     format!("{GUSH_OF_WATER} {name} on the {head}!")
                 }
                 1 | 2 => {
                     let side = if place == 1 { "left" } else { "right" };
-                    let arm = self.monster_body_part(monster, ARM);
+                    let arm = self.monsters.monster_body_part(&self.catalog, monster, ARM);
                     format!("{GUSH_OF_WATER} {name}'s {side} {arm}!")
                 }
                 _ => format!("{GUSH_OF_WATER} {name}!"),
@@ -689,7 +713,7 @@ impl Game {
         flags: u32,
     ) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let forced = flags & FORCETRAP != 0;
         let sokoban = self.sokoban_rules();
         let inescapable = forced || (sokoban && !self.level.traps[trap].made_by_hero);
@@ -738,7 +762,8 @@ impl Game {
     /// ceiling or is too long a worm.
     fn is_not_grounded(&self, monster: MonsterId) -> bool {
         !self
-            .monster_type_of(monster)
+            .monsters
+            .monster_type_of(&self.catalog, monster)
             .grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
                 && self.monsters.count_worm_segments(&self.level, monster) > 5)
@@ -760,7 +785,9 @@ impl Game {
         let in_sight = self.sees_monster_in_trap(monster);
         let forced = flags & FORCETRAP != 0;
         let sokoban = self.sokoban_rules();
-        if self.is_not_grounded(monster) || self.monster_type_of(monster).size >= MZ_HUGE {
+        if self.is_not_grounded(monster)
+            || self.monsters.monster_type_of(&self.catalog, monster).size >= MZ_HUGE
+        {
             if forced && !sokoban {
                 if in_sight {
                     self.see_trap(trap);
@@ -904,12 +931,16 @@ impl Game {
             MAGIC_PORTAL => {
                 if self.topology.in_endgame(here)
                     && (self.monsters.monster_has_amulet(&self.objects, monster)
-                        || self
-                            .hero
-                            .is_home_elemental(&self.topology, &self.monster_type_of(monster))
+                        || self.hero.is_home_elemental(
+                            &self.topology,
+                            &self.monsters.monster_type_of(&self.catalog, monster),
+                        )
                         || self.rng.below(7) != 0)
                 {
-                    if in_sight && self.monster_type_of(monster).symbol != S_ELEMENTAL {
+                    if in_sight
+                        && self.monsters.monster_type_of(&self.catalog, monster).symbol
+                            != S_ELEMENTAL
+                    {
                         let name = self.monster_name_upper(monster);
                         self.print_monster_message(
                             Some(monster),
@@ -967,7 +998,10 @@ impl Game {
             self.see_trap(trap);
         }
         if matches!(kind, MAGIC_PORTAL | LEVEL_TELEP)
-            && !self.monster_type_of(monster).control_teleport()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .control_teleport()
         {
             self.monsters.get_mut(monster).confused = true;
         }
@@ -978,7 +1012,7 @@ impl Game {
     /// C: trap.c:trapeffect_web()
     fn web_catches_monster(&mut self, monster: MonsterId, trap: usize, flags: u32) -> TrapResult {
         let in_sight = self.sees_monster_in_trap(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.webmaker() || self.web_destroyed_by_monster(monster, trap, in_sight) {
             return TrapResult::Finished;
         }
@@ -1046,7 +1080,7 @@ impl Game {
     /// dissolve.
     /// C: trap.c:mu_maybe_destroy_web()
     fn web_destroyed_by_monster(&mut self, monster: MonsterId, trap: usize, message: bool) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !(t.amorphous()
             || t.is_whirly()
             || t.flaming()
@@ -1097,7 +1131,7 @@ impl Game {
         let m = self.monsters.get(monster);
         let (x, y, weapon, inventory) = (m.position.x, m.position.y, m.weapon, m.inventory);
         let see_it = self.display.vision.can_see_location(x, y);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !self.resists_magic(Creature::Monster(monster)) {
             // Lose spell energy.
             if !self.monsters.get(monster).cancelled
@@ -1161,13 +1195,18 @@ impl Game {
         self.see_trap(trap); // Before messages.
         if in_sight {
             let name = self.monster_name(monster);
-            let what = if self.monster_type_of(monster).has_no_limbs()
+            let what = if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_no_limbs()
                 || self.monster_in_air(self.monsters.get(monster))
             {
                 name // Just "beneath <mon>".
             } else {
                 // Avoid "beneath 'rear paws'" or 'rear hooves'.
-                let foot = self.monster_body_part(monster, FOOT);
+                let foot = self
+                    .monsters
+                    .monster_body_part(&self.catalog, monster, FOOT);
                 let feet = crate::object::names::grammar::make_plural(foot.as_bytes());
                 let feet = String::from_utf8_lossy(&feet).replacen("rear ", "", 1);
                 format!("{} {feet}", possessive(&name))
@@ -1201,7 +1240,10 @@ impl Game {
         let in_sight = self.can_see_monster(monster);
         // Heavier monsters are more likely to set off a land mine; on the
         // other hand, any monster lighter than the trigger weight is immune.
-        let weight = self.monster_type_of(monster).corpse_weight as i32;
+        let weight = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .corpse_weight as i32;
         if self.rng.below(weight + 1) < TRIGGER_WEIGHT {
             return TrapResult::Finished;
         }

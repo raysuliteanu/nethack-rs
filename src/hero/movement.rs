@@ -748,7 +748,11 @@ impl Game {
             }
         }
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            let how = if self.monster_type_of(engulfer).digests() {
+            let how = if self
+                .monsters
+                .monster_type_of(&self.catalog, engulfer)
+                .digests()
+            {
                 "swallowed"
             } else {
                 "engulfed"
@@ -863,7 +867,11 @@ impl Game {
         } else if self.hero.underwater {
             self.spot_effects(true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            if self.monster_type_of(engulfer).is_animal() {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, engulfer)
+                .is_animal()
+            {
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
                 self.you(&format!("float away from the {surface}."));
@@ -879,7 +887,7 @@ impl Game {
             self.you("start to float in the air!");
         }
         if let Some(steed) = self.hero.steed {
-            let t = self.monster_type_of(steed);
+            let t = self.monsters.monster_type_of(&self.catalog, steed);
             if !t.is_floater() && !t.is_flyer() {
                 if self.hero.levitates_at_will() {
                     let name = self.monster_name_upper(steed);
@@ -974,10 +982,11 @@ impl Game {
             .topology
             .is_special(self.hero.level)
             .is_some_and(|l| l.definition.name == "air");
-        let steed_carries = self
-            .hero
-            .steed
-            .is_some_and(|steed| self.monster_type_of(steed).is_strong());
+        let steed_carries = self.hero.steed.is_some_and(|steed| {
+            self.monsters
+                .monster_type_of(&self.catalog, steed)
+                .is_strong()
+        });
         if levitation || on_air || steed_carries {
             carrying_capacity = MAX_CARR_CAP;
         } else {
@@ -1092,7 +1101,7 @@ impl Game {
             }
             self.self_touch_as("As you fall, you");
         } else if self.hero.steed.is_some_and(|steed| {
-            let t = self.monster_type_of(steed);
+            let t = self.monsters.monster_type_of(&self.catalog, steed);
             t.is_floater() || t.is_flyer()
         }) {
             self.you("settle more firmly in the saddle.");

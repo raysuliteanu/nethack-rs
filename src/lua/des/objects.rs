@@ -430,7 +430,7 @@ fn create_object(
         // A monster's custom inventory.
         game.remove_object(object);
         if game.objects.get(object).kind == nethack_data::tables::ids::SADDLE
-            && game.can_saddle(carrier)
+            && game.monsters.can_saddle(&game.catalog, carrier)
         {
             game.put_saddle_on_monster(Some(object), carrier);
         } else if game.monster_pick_up(carrier, object) {

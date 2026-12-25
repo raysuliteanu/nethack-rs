@@ -454,7 +454,7 @@ impl Game {
             ""
         };
         let mut text = format!("{tail}{mood}{name}");
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.hero.stuck_to == Some(monster) {
             text += if self.hero.swallowed || self.options.instance_flags.saved_swallowed {
                 if t.digests() {
@@ -540,7 +540,7 @@ impl Game {
                 "paranoid delusion".to_owned()
             } else {
                 let warned = &self.context.action.warning_type;
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let kinds = (warned.object | warned.polymorphed) & t.flags2;
                 let whom = if kinds.intersects(M2_HUMAN) {
                     "human"

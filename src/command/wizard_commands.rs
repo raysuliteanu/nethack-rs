@@ -650,7 +650,10 @@ impl Game {
             (false, false) => Some("unseen"),
         };
         let name = self.monster_name_with(monster, article, adjective, suppress, false);
-        let nonliving = self.monster_type_of(monster).nonliving();
+        let nonliving = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .nonliving();
         if !self.options.instance_flags.menu_requested {
             // Normal case: hero is credited/blamed.
             let verb = if nonliving { "destroy" } else { "kill" };
@@ -1015,7 +1018,7 @@ impl Game {
             self.set_malign(monster);
         }
         if request.saddled
-            && self.can_saddle(monster)
+            && self.monsters.can_saddle(&self.catalog, monster)
             && self
                 .monsters
                 .which_armor(&self.objects, monster, W_SADDLE)
@@ -1024,7 +1027,7 @@ impl Game {
             self.put_saddle_on_monster(None, monster);
         }
         if request.hidden {
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let covered = self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_some();
             if (t.is_hider() && t.symbol != S_MIMIC)
                 || (t.hides_under() && covered)
@@ -1151,7 +1154,10 @@ impl Game {
             (m.believed_hero_position.x, m.believed_hero_position.y, m.id)
         });
         for (_, id) in travelers {
-            let mut line = format!("  {}", self.minimal_monster_name(id));
+            let mut line = format!(
+                "  {}",
+                self.monsters.minimal_monster_name(&self.catalog, id)
+            );
             if let Some(name) = self.monsters.monster_given_name(id) {
                 line.push_str(&format!(" named {name}"));
             }

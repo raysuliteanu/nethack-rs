@@ -21,7 +21,7 @@ impl Game {
     /// Gives an armed monster its weapons (and some its armor).
     /// C: makemon.c:m_initweap()
     pub(super) fn give_monster_weapons(&mut self, monster: MonsterId) {
-        let monster_type = self.monster_type_of(monster);
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let species = monster_type.species_index_of();
         if self.topology.is_named(self.hero.level, "rogue") {
             return;
@@ -613,7 +613,7 @@ impl Game {
     /// Gives a new monster its other starting items.
     /// C: makemon.c:m_initinv()
     pub(super) fn give_monster_inventory(&mut self, monster: MonsterId) {
-        let monster_type = self.monster_type_of(monster);
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
         let species = monster_type.species_index_of();
         if self.topology.is_named(self.hero.level, "rogue") {
             return;

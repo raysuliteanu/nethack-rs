@@ -72,11 +72,11 @@ impl Game {
             }
         } else if you.is_vampire() || self.hero_is_shifted_vampire() {
             return self.change_shape_as_vampire();
-        } else if let Some(steed) = self
-            .hero
-            .steed
-            .filter(|&steed| self.monster_type_of(steed).can_breathe())
-        {
+        } else if let Some(steed) = self.hero.steed.filter(|&steed| {
+            self.monsters
+                .monster_type_of(&self.catalog, steed)
+                .can_breathe()
+        }) {
             self.pet_attacks_from_afar(steed, true);
             return ECMD_TIME;
         } else if self.hero.hero_polymorphed() {
@@ -214,7 +214,7 @@ impl Game {
     fn spin_web_inside(&mut self, engulfer: crate::game::MonsterId) {
         let name = self.monster_name(engulfer);
         self.you(&format!("release web fluid inside {name}."));
-        let t = self.monster_type_of(engulfer);
+        let t = self.monsters.monster_type_of(&self.catalog, engulfer);
         if t.is_animal() {
             self.expel_hero(engulfer, true);
         } else if t.is_whirly() {
@@ -331,7 +331,7 @@ impl Game {
             }
             looked += 1;
             let m = self.monsters.get(monster);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if self.hero.invisible() && !t.perceives() {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} seems not to notice your gaze."));
@@ -421,7 +421,11 @@ impl Game {
                 self.you(&format!("stiffen momentarily under {whose} gaze."));
             } else {
                 self.you(&format!("are frozen by {whose} gaze!"));
-                let sides = self.monster_type_of(monster).attacks[0].dice_sides;
+                let sides = self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .attacks[0]
+                    .dice_sides;
                 let turns = if self.hero.experience_level > 6 || self.rng.below(4) != 0 {
                     -self.rng.dice(level + 1, sides.into())
                 } else {
@@ -472,7 +476,11 @@ impl Game {
         if self.hero.stuck_to.is_some()
             || (self.hero.trap_turns != 0 && (self.hero.trap_type != TT_PIT || on_ceiling))
         {
-            let how = match self.hero.stuck_to.map(|m| self.monster_type_of(m)) {
+            let how = match self
+                .hero
+                .stuck_to
+                .map(|m| self.monsters.monster_type_of(&self.catalog, m))
+            {
                 None => "trapped",
                 Some(t) if self.hero.swallowed => {
                     if t.digests() {
@@ -605,7 +613,7 @@ impl Game {
         self.print_message("A wave of psychic energy pours out.");
         for monster in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(monster);
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if m.is_dead()
                 || self.hero.distance_to_hero(m.position.x, m.position.y) > BOLT_LIM * BOLT_LIM
                 || m.peaceful

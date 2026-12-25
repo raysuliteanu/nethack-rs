@@ -122,7 +122,7 @@ impl Game {
         // Unique monsters have their own specific names or titles.
         // Shopkeepers, temple priests and other minions use alternate name
         // formatting routines which ignore any user-supplied name.
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let is_remnant = m.extensions.as_ref().is_some_and(|x| x.remnant.is_some());
         let title = crate::object::names::grammar::capitalized(name.clone());
@@ -181,7 +181,7 @@ impl Game {
         given: &str,
     ) -> bool {
         let title = crate::object::names::grammar::capitalized(name.to_owned());
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if given.is_empty() {
             // Attempt to erase existing name.
             let what = if self.monsters.monster_given_name(monster).is_some()

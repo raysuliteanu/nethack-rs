@@ -437,7 +437,9 @@ impl Game {
                         .extensions
                         .as_ref()
                         .and_then(|x| x.given_name.as_deref());
-                    self.monster_type_of(m).is_player_monster()
+                    self.monsters
+                        .monster_type_of(&self.catalog, m)
+                        .is_player_monster()
                         && given.unwrap_or_default().starts_with(name)
                 });
             if !used {
@@ -450,7 +452,7 @@ impl Game {
     /// The name and title of player monster `monster`, whose sex it settles.
     /// C: mplayer.c:get_mplname()
     fn player_monster_name(&mut self, monster: MonsterId) -> String {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let female = t.is_female();
         let name = match self.unused_developer_name() {
             None if female => "Eve",

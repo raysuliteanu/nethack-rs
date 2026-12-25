@@ -213,7 +213,12 @@ impl Game {
             // to boulder or furniture; if any small or medium monster is
             // present, or an unseen big one, use the boulder or furniture if
             // available, otherwise attack.
-            if self.monster_type_of(monster).is_big() && self.can_spot_monster(monster) {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_big()
+                && self.can_spot_monster(monster)
+            {
                 anchor = Some(self.monster_name(monster));
             }
             if anchor.is_none() {
@@ -327,7 +332,10 @@ impl Game {
         let mut pulls = proficient != 0 && (!self.hero.fumbling() || self.rng.below(10) == 0);
         let mut hand = String::new();
         if pulls {
-            hand = self.monster_body_part(monster, HAND).to_owned();
+            hand = self
+                .monsters
+                .monster_body_part(&self.catalog, monster, HAND)
+                .to_owned();
             if self.objects.bimanual(&self.catalog, weapon) {
                 hand = plural(&hand);
             }
@@ -535,7 +543,7 @@ impl Game {
         self.context.projectile_position = at;
         let m = self.monsters.get(monster);
         self.context.not_on_head = m.position != (Coord { x: at.x, y: at.y });
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let pulled_to = if t.is_very_small() && self.rng.below(4) == 0 {
             let hero = self.hero.position;
             self.nearby_position(hero, NON_PM)

@@ -216,7 +216,8 @@ impl Game {
     /// C: wizard.c:other_mon_has_arti()
     fn go_after_prize(&mut self, monster: MonsterId, prize: Prize) -> Option<Strategy> {
         if !self
-            .monster_type_of(monster)
+            .monsters
+            .monster_type_of(&self.catalog, monster)
             .flags3
             .intersects(prize.flag())
         {
@@ -261,7 +262,10 @@ impl Game {
         let m = self.monsters.get(monster);
         // A shopkeeper or priest polymorphed into a master lich should not
         // teleport to the stairs to heal.
-        if !self.monster_type_of(monster).is_covetous()
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_covetous()
             || (m.is_shopkeeper && self.in_own_shop(monster))
             || (m.is_priest && self.in_own_temple(monster))
         {
@@ -633,10 +637,14 @@ impl Game {
                 let malediction = MALEDICTIONS[malediction as usize];
                 self.verbalize(&format!("{malediction} {insult}!"));
             }
-        } else if self.is_lawful_minion(monster) && !renegade {
+        } else if self.monsters.is_lawful_minion(&self.catalog, monster) && !renegade {
             self.show_common_text("angel_cuss");
         } else {
-            let odds = if self.monster_type_of(monster).is_minion() {
+            let odds = if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_minion()
+            {
                 100
             } else {
                 5

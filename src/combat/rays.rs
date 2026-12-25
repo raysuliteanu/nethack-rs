@@ -30,6 +30,7 @@ use crate::display::{DISP_BEAM, DISP_CHANGE, DISP_END, zap_direction_glyph};
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::end_of_game::{Death, Killer};
+use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -520,7 +521,12 @@ impl Game {
         let could_move = self.monsters.get(monster).can_move;
         let damage = self.ray_damages_monster(monster, ray);
         let species = self.monsters.get(monster).species;
-        if self.monster_type_of(monster).is_rider() && ray.kind.abs() == DISINTEGRATION {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_rider()
+            && ray.kind.abs() == DISINTEGRATION
+        {
             if self.can_see_monster(monster) {
                 let what = self.hero.flash_text(&mut self.rng, flash);
                 self.report_missile(&what, monster, "hit", ".");
@@ -560,8 +566,11 @@ impl Game {
             _ if self.monsters.get(monster).is_dead() => {
                 if by_hero {
                     // Highly flammable monsters leave no corpse.
-                    let burns =
-                        damage_type == ZT_FIRE && self.monster_type_of(monster).completely_burns();
+                    let burns = damage_type == ZT_FIRE
+                        && self
+                            .monsters
+                            .monster_type_of(&self.catalog, monster)
+                            .completely_burns();
                     let flags = crate::monster::death::XKILL_GIVEMSG
                         | if burns {
                             crate::monster::death::XKILL_NOCORPSE
@@ -669,7 +678,7 @@ impl Game {
                 self.put_monster_to_sleep(monster, turns, Some(class));
             }
             ZT_DEATH if ray.kind.abs() != DISINTEGRATION => {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let m = self.monsters.get(monster);
                 if m.species == PM_DEATH {
                     let most = m.max_hit_points;
@@ -827,31 +836,6 @@ impl Game {
         } else {
             self.monster_killed(monster, None, -i32::from(AD_RBRE.0));
         }
-    }
-
-    /// How the story tells of `what` that monster `monster` did to the hero,
-    /// with `verb` for what it did.
-    /// C: mcastu.c:death_inflicted_by()
-    pub(crate) fn death_by_monster(&self, what: &str, verb: &str, monster: MonsterId) -> String {
-        let m = self.monsters.get(monster);
-        let shown = self.catalog.monster_types[m.species.index()];
-        let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
-            self.catalog.monster_types[m.shapeshifter_species.index()]
-        } else {
-            shown
-        };
-        let unique = the_unique_monster(&shown);
-        let mut name = species_name(&real, m.female).to_owned();
-        if !real.type_is_proper_name() && !unique {
-            name = an(&name);
-        }
-        let the = if unique { "the " } else { "" };
-        let mut story = format!("{what} {verb} by {the}{name}");
-        if real.index != shown.index {
-            let shown = an(species_name(&shown, m.female));
-            story.push_str(&format!(" imitating {shown}"));
-        }
-        story
     }
 
     /// The hero's breath `attack` hits the hero.
@@ -1013,7 +997,9 @@ impl Game {
             _ => "exhaled",
         };
         let story = match ray.shooter {
-            Some(shooter) => self.death_by_monster(what, verb, shooter),
+            Some(shooter) => self
+                .monsters
+                .death_by_monster(&self.catalog, what, verb, shooter),
             None if ray.kind < 0 => what.to_owned(),
             None => {
                 let him = if self.flags.female { "her" } else { "him" };
@@ -1565,7 +1551,7 @@ impl Game {
             }
             (WAN_UNDEAD_TURNING, Some(target)) => {
                 let mut wake = self.unturn_dead(Some(target)) != 0;
-                let t = self.monster_type_of(target);
+                let t = self.monsters.monster_type_of(&self.catalog, target);
                 if t.is_undead() || self.monsters.get(target).is_vampire_shapeshifter() {
                     wake = true;
                     reveals = true;
@@ -1754,6 +1740,39 @@ impl Game {
             self.make_known(kind);
         }
         true
+    }
+}
+
+impl MonsterStore {
+    /// How the story tells of `what` that monster `monster` did to the hero,
+    /// with `verb` for what it did.
+    /// C: mcastu.c:death_inflicted_by()
+    pub(crate) fn death_by_monster(
+        &self,
+        catalog: &Catalog,
+        what: &str,
+        verb: &str,
+        monster: MonsterId,
+    ) -> String {
+        let m = self.get(monster);
+        let shown = catalog.monster_types[m.species.index()];
+        let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
+            catalog.monster_types[m.shapeshifter_species.index()]
+        } else {
+            shown
+        };
+        let unique = the_unique_monster(&shown);
+        let mut name = species_name(&real, m.female).to_owned();
+        if !real.type_is_proper_name() && !unique {
+            name = an(&name);
+        }
+        let the = if unique { "the " } else { "" };
+        let mut story = format!("{what} {verb} by {the}{name}");
+        if real.index != shown.index {
+            let shown = an(species_name(&shown, m.female));
+            story.push_str(&format!(" imitating {shown}"));
+        }
+        story
     }
 }
 

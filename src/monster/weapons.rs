@@ -182,21 +182,13 @@ impl Game {
         None
     }
 
-    /// Whether monster `monster` has the hands for weapons of type `kind`
-    /// and does not mind their silver.
-    fn can_handle_weapon_kind(&self, monster: MonsterId, kind: ObjectTypeId, strong: bool) -> bool {
-        let t = &self.catalog.object_types.types[kind.index()];
-        (strong || !t.big)
-            && (t.material != SILVER || !self.monsters.monster_hates_silver_of(monster))
-    }
-
     /// What monster `monster` would throw or shoot, and what with.
     /// C: weapon.c:select_rwep()
     fn select_ranged_weapon_and_launcher(
         &mut self,
         monster: MonsterId,
     ) -> (Option<ObjectId>, Propellor) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Cockatrice egg.
         if let Some(egg) = self.select_monster_object(monster, EGG) {
             return (Some(egg), Propellor::Hands);
@@ -233,8 +225,12 @@ impl Game {
                 // Only strong monsters can wield big (esp. long) weapons.
                 // Big weapon is basically the same as bimanual. All monsters
                 // can wield the remaining weapons.
-                if self.can_handle_weapon_kind(monster, kind, t.is_strong() && free_hands)
-                    && let Some(o) = self.select_monster_object(monster, kind)
+                if self.monsters.can_handle_weapon_kind(
+                    &self.catalog,
+                    monster,
+                    kind,
+                    t.is_strong() && free_hands,
+                ) && let Some(o) = self.select_monster_object(monster, kind)
                     && (wielded == Some(o) || !only_wielded)
                 {
                     return (Some(o), Propellor::Object(o));
@@ -248,7 +244,12 @@ impl Game {
                 && !only_wielded
                 && distance <= weapon.range
                 && in_view
-                && self.can_handle_weapon_kind(monster, weapon.kind, free_hands)
+                && self.monsters.can_handle_weapon_kind(
+                    &self.catalog,
+                    monster,
+                    weapon.kind,
+                    free_hands,
+                )
                 && let Some(o) = self.select_monster_object(monster, weapon.kind)
             {
                 return (Some(o), Propellor::Object(o));
@@ -335,7 +336,7 @@ impl Game {
     /// What monster `monster` would wield to fight hand to hand.
     /// C: weapon.c:select_hwep()
     pub(super) fn select_melee_weapon(&mut self, monster: MonsterId) -> Option<ObjectId> {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let two_hands = t.is_strong() && !m.worn_mask.contains(W_ARMS);
         let gloved = m.worn_mask.contains(W_ARMG);
@@ -366,7 +367,9 @@ impl Game {
             if kind == CORPSE && !gloved && !self.resists_stoning(Creature::Monster(monster)) {
                 continue;
             }
-            if self.can_handle_weapon_kind(monster, kind, two_hands)
+            if self
+                .monsters
+                .can_handle_weapon_kind(&self.catalog, monster, kind, two_hands)
                 && let Some(o) = self.select_monster_object(monster, kind)
             {
                 return Some(o);
@@ -392,7 +395,11 @@ impl Game {
             m.weapon_check = NEED_WEAPON;
             return;
         }
-        if !self.monster_type_of(monster).has_attack_type(AT_WEAP) {
+        if !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .has_attack_type(AT_WEAP)
+        {
             self.set_not_wielded(monster, Some(wielded));
             self.monsters.get_mut(monster).weapon_check = NO_WEAPON_WANTED;
             if self.display.vision.can_see_location(x, y) {
@@ -543,7 +550,9 @@ impl Game {
                     .objects
                     .artifact_light_description(&self.hero_extras, object);
                 let name = crate::object::names::grammar::possessive(&self.monster_name(monster));
-                let hand = self.monster_body_part(monster, HAND);
+                let hand = self
+                    .monsters
+                    .monster_body_part(&self.catalog, monster, HAND);
                 self.print_message(&format!("{what} {how} in {name} {hand}!"));
             } else if self.display.vision.can_see_location(x, y) {
                 let place = if self.monster_distance_to_hero(monster) <= 5 * 5 {
@@ -561,9 +570,12 @@ impl Game {
     /// The hand or hands that monster `monster` holds `object` in.
     fn wielding_hand(&self, monster: MonsterId, object: ObjectId) -> String {
         if self.objects.bimanual(&self.catalog, object) {
-            self.monster_body_parts(monster, HAND)
+            self.monsters
+                .monster_body_parts(&self.catalog, monster, HAND)
         } else {
-            self.monster_body_part(monster, HAND).to_owned()
+            self.monsters
+                .monster_body_part(&self.catalog, monster, HAND)
+                .to_owned()
         }
     }
 
@@ -606,6 +618,21 @@ impl Game {
             self.set_not_wielded(monster, Some(weapon));
             self.monsters.get_mut(monster).weapon_check = NEED_WEAPON;
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` has the hands for weapons of type `kind`
+    /// and does not mind their silver.
+    fn can_handle_weapon_kind(
+        &self,
+        catalog: &Catalog,
+        monster: MonsterId,
+        kind: ObjectTypeId,
+        strong: bool,
+    ) -> bool {
+        let t = &catalog.object_types.types[kind.index()];
+        (strong || !t.big) && (t.material != SILVER || !self.monster_hates_silver_of(monster))
     }
 }
 

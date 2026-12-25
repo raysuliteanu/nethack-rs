@@ -2112,10 +2112,13 @@ impl Game {
                 // No feedback.
             } else if let Some(engulfer) = engulfer {
                 let name = self.monster_name_upper(engulfer);
-                let t = self.monster_type_of(engulfer);
+                let t = self.monsters.monster_type_of(&self.catalog, engulfer);
                 let how = if t.digests() {
-                    let stomach =
-                        self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
+                    let stomach = self.monsters.monster_body_part(
+                        &self.catalog,
+                        engulfer,
+                        crate::monster::body_parts::STOMACH,
+                    );
                     format!(
                         "{} {stomach} is lit.",
                         crate::object::names::grammar::possessive(&name)
@@ -2437,7 +2440,7 @@ impl Game {
         let there = self.level.monster_at_position(x, y);
         let engulfer = there.filter(|&m| self.hero.is_engulfing_hero(m));
         let victim = there.filter(|&m| {
-            let t = self.monster_type_of(m);
+            let t = self.monsters.monster_type_of(&self.catalog, m);
             !t.amorphous() && !t.passes_walls() && !t.noncorporeal() && !t.unsolid()
         });
         if victim.is_none() && engulfer.is_some() {
@@ -2459,7 +2462,11 @@ impl Game {
                 }
             } else if engulfer.is_some() {
                 let whose = crate::object::names::grammar::possessive(&self.monster_name(monster));
-                let stomach = self.monster_body_part(monster, crate::monster::body_parts::STOMACH);
+                let stomach = self.monsters.monster_body_part(
+                    &self.catalog,
+                    monster,
+                    crate::monster::body_parts::STOMACH,
+                );
                 let head = self.body_part(HEAD);
                 self.you_hear(&format!(
                     "something hit {whose} {stomach} over your {head}!"

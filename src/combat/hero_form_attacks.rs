@@ -343,8 +343,11 @@ impl Game {
             let seduces =
                 self.could_seduce(Creature::Hero, Creature::Monster(monster), Some(attack));
             if seduces != 0 {
-                let looks =
-                    self.monsters.get(monster).can_see && self.monster_type_of(monster).has_eyes();
+                let looks = self.monsters.get(monster).can_see
+                    && self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .has_eyes();
                 let how = if looks { "smile at" } else { "talk to" };
                 let manner = if seduces == 2 {
                     "engagingly"
@@ -385,7 +388,12 @@ impl Game {
         };
         let name = self.monster_name(monster);
         if self.monsters.get(monster).species == PM_SHADE && special == 0 {
-            if kind == AT_CLAW && self.monster_type_of(monster).humanoid() {
+            if kind == AT_CLAW
+                && self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .humanoid()
+            {
                 verb = "attack";
             }
             let pass = verb_tense(Some(verb), "pass");
@@ -483,7 +491,7 @@ impl Game {
         results: &[i32; NATTK],
     ) -> Strike {
         let t = self.creature_type(Creature::Hero);
-        let target = self.monster_type_of(monster);
+        let target = self.monsters.monster_type_of(&self.catalog, monster);
         let by_hand = t.hug_throttles(); // Rope golem.
         let mut unconcerned = by_hand && !self.can_be_strangled(Creature::Monster(monster));
         if target.sticks()
@@ -496,7 +504,8 @@ impl Game {
             if by_hand
                 && self.hero_extras.worn.weapon.is_some()
                 && let Some(held) = self.hero.stuck_to
-                && !(self.monster_type_of(held).sticks() || self.hero.swallowed)
+                && !(self.monsters.monster_type_of(&self.catalog, held).sticks()
+                    || self.hero.swallowed)
             {
                 self.release_held_monster();
             }
@@ -593,14 +602,14 @@ impl Game {
         }
         self.wake_up(monster, true);
         let mut result = ATTACK_MISSED;
-        let target = self.monster_type_of(monster);
+        let target = self.monsters.monster_type_of(&self.catalog, monster);
         // Can't engulf unsolid creatures.
         if target.index == i32::from(PM_SHADE.0) {
             let name = self.monster_name(monster);
             self.your(&format!("attempt to surround {name} is harmless."));
         } else if !self.grab_fails(Creature::Hero, Creature::Monster(monster), attack) {
             result = self.hero_engulfs_monster(monster, attack);
-            let symbol = self.monster_type_of(monster).symbol;
+            let symbol = self.monsters.monster_type_of(&self.catalog, monster).symbol;
             if result == ATTACK_DEFENDER_DIED
                 && matches!(symbol, S_ZOMBIE | S_MUMMY)
                 && self.rng.below(5) != 0
@@ -636,7 +645,11 @@ impl Game {
                 m.can_see = false;
             }
             (AD_HALU, Some(target))
-                if self.monster_type_of(target).has_eyes() && self.monsters.get(target).can_see =>
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, target)
+                    .has_eyes()
+                    && self.monsters.get(target).can_see =>
             {
                 let name = self.monster_name_upper(target);
                 self.print_message(&format!("{name} is affected by your flash of light!"));
@@ -703,10 +716,11 @@ impl Game {
         let (x, y, tame) = (m.position.x, m.position.y, m.tameness != 0);
         // Troll killed by Trollsbane won't auto-revive.
         if matches!(attack.kind, AT_WEAP | AT_CLAW) {
-            self.context.corpses_never_revive = self.monster_type_of(monster).symbol == S_TROLL
-                && self
-                    .hero_extras
-                    .wields_artifact(&self.objects, ART_TROLLSBANE);
+            self.context.corpses_never_revive =
+                self.monsters.monster_type_of(&self.catalog, monster).symbol == S_TROLL
+                    && self
+                        .hero_extras
+                        .wields_artifact(&self.objects, ART_TROLLSBANE);
         }
         // Dead without damage means already killed.
         if tame && !self.display.vision.can_see_location(x, y) {
@@ -773,7 +787,11 @@ impl Game {
             AD_PHYS | AD_WERE | AD_HEAL | AD_LEGS => self.form_hurts(monster, attack, hit),
             AD_STUN => {
                 if !self.hero.blind() {
-                    let staggers = plural(self.monster_type_of(monster).stagger("stagger"));
+                    let staggers = plural(
+                        self.monsters
+                            .monster_type_of(&self.catalog, monster)
+                            .stagger("stagger"),
+                    );
                     self.form_target(monster, &format!("{staggers} for a moment."));
                 }
                 self.monsters.get_mut(monster).stunned = true;
@@ -846,7 +864,10 @@ impl Game {
             AD_STCK => {
                 let barbs = self.hero.current_species == PM_BARBED_DEVIL;
                 if !self.form_attack_negated(monster, false)
-                    && !self.monster_type_of(monster).sticks()
+                    && !self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .sticks()
                     && self.monster_next_to_hero(monster)
                 {
                     self.set_hero_stuck_to(Some(monster)); // It's now stuck to you.
@@ -927,7 +948,7 @@ impl Game {
 
     /// C: uhitm.c:mhitm_ad_phys()
     fn form_hurts(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.index == i32::from(PM_SHADE.0) {
             hit.damage = 0;
         }
@@ -967,7 +988,7 @@ impl Game {
             return;
         }
         let creature = Creature::Monster(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let damage_type = attack.damage_type;
         let seen = !self.hero.blind();
         if seen {
@@ -1084,7 +1105,11 @@ impl Game {
         m.hit_points -= hit.damage;
         // Level 0 monsters die if drained.
         if m.is_dead() || level == 0 {
-            let dies = if self.monster_type_of(monster).nonliving() {
+            let dies = if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .nonliving()
+            {
                 "expires!"
             } else {
                 "dies!"
@@ -1101,7 +1126,7 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_dcay()
     /// C: uhitm.c:mhitm_ad_corr()
     fn form_wastes(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let damage_type = attack.damage_type;
         let (falls, kind) = match damage_type {
             AD_RUST => (t.completely_rusts(), ErosionType::Rust),
@@ -1203,7 +1228,7 @@ impl Game {
     /// C: uhitm.c:mhitm_ad_drin()
     /// C: eat.c:eat_brains()
     fn hero_eats_brain(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if self.context.not_on_head || !t.has_head() {
             self.form_target(monster, "doesn't seem harmed.");
             // Skip remaining attacks because they'll be just as harmless.
@@ -1292,7 +1317,7 @@ impl Game {
 
     /// C: uhitm.c:mhitm_ad_wrap()
     fn form_wraps(&mut self, monster: MonsterId, attack: &Attack, hit: &mut FormAttack) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let you = self.creature_type(Creature::Hero);
         // Salamanders and eels coil.
         let coils = you.slithy() && (you.symbol == S_SNAKE || you.symbol == S_NAGA);
@@ -1332,7 +1357,7 @@ impl Game {
                     let part = if tail_miss {
                         "tail"
                     } else {
-                        self.monster_body_part(monster, LEG)
+                        self.monsters.monster_body_part(&self.catalog, monster, LEG)
                     };
                     self.you(&format!("brush against {} {part}.", possessive(&name)));
                 }
@@ -1345,7 +1370,12 @@ impl Game {
         if self.form_attack_negated(monster, false) {
             return; // Physical damage only.
         }
-        if self.rng.below(4) != 0 || self.monster_type_of(monster).slimeproof() {
+        if self.rng.below(4) != 0
+            || self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .slimeproof()
+        {
             return;
         }
         if !self.monster_cures_slime(monster, true) && !self.monsters.get(monster).is_dead() {
@@ -1502,7 +1532,7 @@ impl Game {
             .dice(attack.dice_count.into(), attack.dice_sides.into());
         let you = self.creature_type(Creature::Hero);
         let (digests, enfolds) = (you.digests(), you.enfolds());
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let expel = if digests {
             "regurgitate"
         } else if enfolds {
@@ -1629,7 +1659,7 @@ impl Game {
         damage: i32,
     ) -> i32 {
         let creature = Creature::Monster(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let you = self.creature_type(Creature::Hero);
         match damage_type {
             AD_PHYS if self.hero.current_species == PM_FOG_CLOUD => {
@@ -1713,7 +1743,7 @@ impl Game {
     /// The hero digests swallowed `monster`.
     /// C: uhitm.c:gulpum()
     fn hero_digests_monster(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let species = Species(t.index as i16);
         // Use up amulet of life saving.
         if let Some(amulet) = self.monster_life_saver(monster) {

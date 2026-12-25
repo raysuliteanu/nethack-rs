@@ -84,7 +84,7 @@ impl Game {
     fn charm_snakes(&mut self, distance: i32) {
         for monster in self.monsters.living_monsters(&self.level) {
             if !self.monsters.is_alive(monster)
-                || self.monster_type_of(monster).symbol != S_SNAKE
+                || self.monsters.monster_type_of(&self.catalog, monster).symbol != S_SNAKE
                 || !self.monsters.get(monster).can_move
                 || self.monster_distance_to_hero(monster) >= distance
             {
@@ -122,7 +122,7 @@ impl Game {
     fn calm_nymphs(&mut self, distance: i32) {
         for monster in self.monsters.living_monsters(&self.level) {
             if self.monsters.is_alive(monster)
-                && self.monster_type_of(monster).symbol == S_NYMPH
+                && self.monsters.monster_type_of(&self.catalog, monster).symbol == S_NYMPH
                 && self.monsters.get(monster).can_move
                 && self.monster_distance_to_hero(monster) < distance
             {
@@ -204,7 +204,7 @@ impl Game {
 
     /// C: music.c:do_pit(), for `monster` there, `seen` if the place is
     fn monster_falls_into_chasm(&mut self, monster: MonsterId, seen: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.is_flyer() || t.is_clinger() {
             return;
         }
@@ -329,7 +329,7 @@ impl Game {
             if self.monsters.get(monster).undetected {
                 self.monsters.get_mut(monster).undetected = false;
                 self.update_location(x, y);
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if t.ceiling_hider() {
                     if seen(self) {
                         let name = self.a_monster_name_upper(monster);

@@ -21,7 +21,9 @@
 
 use crate::dungeon::level::{Level, Terrain};
 use crate::dungeon::teleport::RLOC_NOMSG;
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::{an, capitalized};
 use crate::object::{
@@ -134,7 +136,7 @@ impl Game {
         // level drained before finally killed; give a chance to restore some
         // levels so that trolls and Riders can't be drained to level 0 and
         // then trivially killed repeatedly.
-        let normal = self.monster_type_of(id).level;
+        let normal = self.monsters.monster_type_of(&self.catalog, id).level;
         if i32::from(self.monsters.get(id).level) < i32::from(normal) {
             let level = self.rng.roll(i32::from(normal) + 1);
             if level > i32::from(self.monsters.get(id).level) {
@@ -294,7 +296,7 @@ impl Game {
             self.objects.forget_corpse_identity(corpse);
             if self.monsters.get(monster).shapeshifter_species == PM_DOPPELGANGER {
                 self.change_shape(monster, Some(species), false, false); // To match the corpse.
-            } else if self.monster_type_of(monster).symbol == S_ZOMBIE {
+            } else if self.monsters.monster_type_of(&self.catalog, monster).symbol == S_ZOMBIE {
                 let m = self.monsters.get_mut(monster);
                 m.hit_points = 100;
                 m.max_hit_points = 100;
@@ -332,7 +334,10 @@ impl Game {
         let name = self.objects.get(corpse).given_name().map(str::to_owned);
         if let Some(name) = name
             && use_corpse_name
-            && !self.monster_type_of(monster).unique_corpse_statue()
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .unique_corpse_statue()
         {
             self.monsters.name_monster(monster, &name);
         }
@@ -602,7 +607,10 @@ impl Game {
                     self.print_message(&format!("{who} writhes out of {what}!"));
                 } else if container_place == OBJ_INVENT {
                     let what = an(&self.object_name(container));
-                    let how = self.monster_type_of(monster).locomotion("writhes");
+                    let how = self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .locomotion("writhes");
                     self.print_message(&format!("{who} {how} out of {what} in your pack!"));
                 } else if container_place == OBJ_FLOOR && sees(self, position) {
                     let what = an(&self.object_name(container));
@@ -735,23 +743,6 @@ impl Game {
         }
     }
 
-    /// The noise that hatchling `monster` makes.
-    /// C: sounds.c:cry_sound()
-    fn cry_verb(&self, monster: MonsterId) -> &'static str {
-        let t = self.monster_type_of(monster);
-        match t.sound {
-            MS_HISS => "hiss",
-            MS_ROAR | MS_GROWL => "growl",
-            MS_CHIRP => "chirp",
-            MS_BUZZ => "buzz",
-            MS_SQAWK => "screech",
-            MS_GRUNT => "grunt",
-            MS_MUMBLE => "mumble",
-            _ if t.symbol == S_EEL => "gurgle",
-            _ => "chitter",
-        }
-    }
-
     /// Egg `egg` hatches, its timer having been set for `timeout`.
     /// C: timeout.c:hatch_egg()
     pub(crate) fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
@@ -799,7 +790,8 @@ impl Game {
                     // Tame if your own egg hatches while you're on the same
                     // dungeon level, or any dragon egg which hatches while
                     // it's in your inventory.
-                    let dragon = self.monster_type_of(made).symbol == S_DRAGON;
+                    let dragon =
+                        self.monsters.monster_type_of(&self.catalog, made).symbol == S_DRAGON;
                     if ((yours && !silent) || (carried && dragon))
                         && self.tame_monster(made, None, false)
                         && carried
@@ -858,7 +850,7 @@ impl Game {
         yours: bool,
         sees_spot: bool,
     ) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let name = if sees_spot {
             let name = self.monster_exact_name(monster);
             if siblings {
@@ -880,7 +872,7 @@ impl Game {
                 if yours {
                     let whose = if siblings { "Their" } else { "Its" };
                     let cry = String::from_utf8_lossy(&nethack_data::support::util::ing_suffix(
-                        self.cry_verb(monster).as_bytes(),
+                        self.monsters.cry_verb(&self.catalog, monster).as_bytes(),
                     ))
                     .into_owned();
                     let seems = if t.is_silent() || self.hero.deaf() {
@@ -974,7 +966,7 @@ impl Game {
                 continue;
             };
             revived += 1;
-            let t = self.monster_type_of(risen);
+            let t = self.monsters.monster_type_of(&self.catalog, risen);
             if self.options.instance_flags.last_msg == PLNMSG_OBJ_GLOWS {
                 name = "It".to_owned();
                 owner.clear();
@@ -989,7 +981,10 @@ impl Game {
                 let what = if Species(t.index as i16) == species {
                     String::new()
                 } else {
-                    format!(" as {}", an(self.monster_species_name(risen)))
+                    format!(
+                        " as {}",
+                        an(self.monsters.monster_species_name(&self.catalog, risen))
+                    )
                 };
                 self.print_message(&format!("{owner}{name} suddenly {how}{what}!"));
             } else if self.can_see_monster(risen) {
@@ -1071,6 +1066,25 @@ impl Game {
     /// C: timeout.c:kill_egg()
     pub(crate) fn kill_egg(&mut self, egg: ObjectId) {
         self.stop_timer(HATCH_EGG, TimerArg::Object(egg));
+    }
+}
+
+impl MonsterStore {
+    /// The noise that hatchling `monster` makes.
+    /// C: sounds.c:cry_sound()
+    fn cry_verb(&self, catalog: &Catalog, monster: MonsterId) -> &'static str {
+        let t = self.monster_type_of(catalog, monster);
+        match t.sound {
+            MS_HISS => "hiss",
+            MS_ROAR | MS_GROWL => "growl",
+            MS_CHIRP => "chirp",
+            MS_BUZZ => "buzz",
+            MS_SQAWK => "screech",
+            MS_GRUNT => "grunt",
+            MS_MUMBLE => "mumble",
+            _ if t.symbol == S_EEL => "gurgle",
+            _ => "chitter",
+        }
     }
 }
 

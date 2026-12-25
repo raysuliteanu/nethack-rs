@@ -334,7 +334,7 @@ impl Game {
     ) -> i32 {
         let o = self.objects.get(object);
         let (kind, class, quantity, cursed) = (o.kind, o.class, o.quantity, o.cursed);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let matching = weapon.is_some_and(|w| {
             self.objects.object_skill(&self.catalog, object)
                 == -self.objects.object_skill(&self.catalog, w)
@@ -549,7 +549,7 @@ impl Game {
             self.potion_hits(creature, object, PotionSource::Other);
             return true;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let harmless = self.objects.is_stone_missile(&self.catalog, object) && t.passes_rocks();
         let mut damage = self.weapon_damage(object, creature);
         if kind == ACID_VENOM && self.resists_acid(creature) {
@@ -682,7 +682,10 @@ impl Game {
     ) {
         if report {
             let name = self.monster_name_upper(monster);
-            let destroyed = self.monster_type_of(monster).nonliving()
+            let destroyed = self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .nonliving()
                 || self.monsters.get(monster).is_vampire_shapeshifter()
                 || !self.can_spot_monster(monster);
             let how = if destroyed { "destroyed" } else { "killed" };
@@ -760,7 +763,7 @@ impl Game {
         object: ObjectId,
         notices: bool,
     ) -> i32 {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         // Size of target affects the chance of hitting.
         let mut bonus = i32::from(t.size) - i32::from(MZ_MEDIUM);
@@ -1147,7 +1150,10 @@ impl Game {
                     },
                 ))
                 .max(-4);
-                if self.monster_type_of(monster).is_elf()
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .is_elf()
                     && self.objects.object_skill(&self.catalog, missile) == -P_BOW.0
                 {
                     chance += 1;
@@ -1245,7 +1251,9 @@ impl Game {
                 if last == 0 || self.clock.moves - last > 500 {
                     let returns = self.the_object_with_verb(missile, Some("return"));
                     let whose = possessive(&self.monster_name(monster));
-                    let hand = self.monster_body_part(monster, HAND);
+                    let hand = self
+                        .monsters
+                        .monster_body_part(&self.catalog, monster, HAND);
                     self.print_message(&format!("{returns} to {whose} {hand}!"));
                     self.context.fight_state.return_reported = self.clock.moves;
                 }
@@ -1266,7 +1274,11 @@ impl Game {
                     let returns = self.the_object_with_verb(missile, Some("return"));
                     let name = self.monster_name(monster);
                     let his = self.monster_his(monster);
-                    let feet = make_plural(self.monster_body_part(monster, FOOT).as_bytes());
+                    let feet = make_plural(
+                        self.monsters
+                            .monster_body_part(&self.catalog, monster, FOOT)
+                            .as_bytes(),
+                    );
                     let feet = String::from_utf8_lossy(&feet).into_owned();
                     self.print_message(&format!(
                         "{returns} back to {name}, landing at {his} {feet}."

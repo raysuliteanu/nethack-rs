@@ -56,7 +56,8 @@ impl Game {
         }
         if let Some(steed) = self.hero.steed {
             let grounded = self
-                .monster_type_of(steed)
+                .monsters
+                .monster_type_of(&self.catalog, steed)
                 .grounded(self.topology.has_ceiling(self.hero.level));
             if !grounded {
                 // Floating or clinging steed keeps hero safe.

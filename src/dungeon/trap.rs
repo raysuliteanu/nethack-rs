@@ -246,7 +246,7 @@ impl Game {
         use crate::monster::traits::Creature;
         use nethack_data::tables::ids::*;
         let creature = Creature::Monster(monster);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let kind = i32::from(self.level.traps[trap].kind);
         if !self.sokoban_rules() && is_floor_triggered(kind) && (t.is_floater() || t.is_flyer()) {
             return true;
@@ -1369,7 +1369,12 @@ impl Game {
             self.context.projectile_position = at;
             let seen = self.display.vision.can_see_location(at.x, at.y);
             if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
-                if self.monster_type_of(monster).throws_rocks() && self.rng.below(3) != 0 {
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .throws_rocks()
+                    && self.rng.below(3) != 0
+                {
                     if seen {
                         let name = self.monster_name_upper(monster);
                         self.print_monster_message(

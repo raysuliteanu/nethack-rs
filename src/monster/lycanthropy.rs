@@ -59,7 +59,7 @@ impl Game {
     /// Once a turn, werecreature `monster` may change form.
     /// C: were.c:were_change()
     pub(super) fn maybe_change_were(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !t.is_were() {
             return;
         }
@@ -101,7 +101,7 @@ impl Game {
     /// Changes werecreature `monster` into its other form.
     /// C: were.c:new_were()
     pub(crate) fn change_were(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Don't change to the animal form when that is prevented.
         if self.hero.protected_from_shape_changers() && t.is_human() {
             return;

@@ -946,7 +946,7 @@ impl Game {
             self.monster_wear(monster, true);
             if self.rng.below(100) == 0
                 && chosen_species.is_domestic()
-                && self.can_saddle(monster)
+                && self.monsters.can_saddle(&self.catalog, monster)
                 && self
                     .monsters
                     .which_armor(&self.objects, monster, W_SADDLE)
@@ -1066,7 +1066,7 @@ impl Game {
                 continue;
             }
             let species = o.corpse_species;
-            let flags2 = self.monster_type_of(monster).flags2;
+            let flags2 = self.monsters.monster_type_of(&self.catalog, monster).flags2;
             if species == i32::from(NON_PM.0) || (flags2 & DELIVER_PM).bits() as i32 != species {
                 continue;
             }

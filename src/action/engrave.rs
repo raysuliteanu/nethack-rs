@@ -558,7 +558,7 @@ impl Game {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
         let terrain = self.level.surface_at(x, y);
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
-            let t = self.monster_type_of(engulfer);
+            let t = self.monsters.monster_type_of(&self.catalog, engulfer);
             if t.is_animal() {
                 self.print_message("What would you write?  \"Jonah was here\"?");
                 return false;

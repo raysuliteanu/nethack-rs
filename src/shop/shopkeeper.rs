@@ -20,6 +20,7 @@ use crate::dungeon::level::{D_BROKEN, D_CLOSED, Level};
 use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
+use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::body_parts::{EYE, HAND};
@@ -87,13 +88,7 @@ impl Game {
     /// Whether the hero hears `shopkeeper` speak.
     /// C macro: shk.c:muteshk()
     pub(crate) fn hears_shopkeeper(&self, shopkeeper: MonsterId) -> bool {
-        !self.hero.deaf() && !self.is_mute(shopkeeper)
-    }
-
-    /// C macro: shk.c:muteshk()
-    pub(super) fn is_mute(&self, shopkeeper: MonsterId) -> bool {
-        self.monsters.get(shopkeeper).is_helpless()
-            || self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
+        !self.hero.deaf() && !self.monsters.is_mute(&self.catalog, shopkeeper)
     }
 
     /// What shopkeeper `shopkeeper` is called.
@@ -150,7 +145,7 @@ impl Game {
         if self.hero.hallucination() {
             return GENDERS[self.rng.below(4) as usize];
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let gendered =
             t.humanoid() || t.generation_flags.intersects(G_UNIQ) || t.type_is_proper_name();
         GENDERS[if t.is_neuter() || !gendered {
@@ -323,7 +318,7 @@ impl Game {
             crate::dungeon::teleport::RLOC_NOMSG,
         ) && in_the_way
             && !self.hero.deaf()
-            && !self.is_mute(shopkeeper)
+            && !self.monsters.is_mute(&self.catalog, shopkeeper)
         {
             self.verbalize("Out of my way, scum!");
         }
@@ -397,7 +392,8 @@ impl Game {
     fn dismiss_kops(&mut self, silent: bool) {
         let mut seen = 0;
         for monster in self.monsters.monster_chain(self.level.monsters) {
-            if self.monsters.get(monster).is_dead() || self.monster_type_of(monster).symbol != S_KOP
+            if self.monsters.get(monster).is_dead()
+                || self.monsters.monster_type_of(&self.catalog, monster).symbol != S_KOP
             {
                 continue;
             }
@@ -640,7 +636,9 @@ impl Game {
                     |g| g.shopkeeper_name_upper(shopkeeper),
                     |g| g.shopkeeper_his(shopkeeper),
                 );
-                let hand = self.monster_body_part(shopkeeper, HAND);
+                let hand = self
+                    .monsters
+                    .monster_body_part(&self.catalog, shopkeeper, HAND);
                 self.print_message(&format!("{name} holds out {his} upturned {hand}."));
             }
             self.context.loop_state.dunning_time = self.clock.moves;
@@ -695,7 +693,7 @@ impl Game {
             like_thief(self);
             return;
         }
-        let t = self.monster_type_of(shopkeeper);
+        let t = self.monsters.monster_type_of(&self.catalog, shopkeeper);
         let helpless = self.monsters.get(shopkeeper).is_helpless();
         // 0: none, 1: animal, 2: speaks.
         let language = if helpless || t.is_silent() {
@@ -798,7 +796,7 @@ impl Game {
             return; // The hero has paid.
         }
         let not_upset = !shop.surcharge;
-        if left.is_empty() && !self.is_mute(shopkeeper) {
+        if left.is_empty() && !self.monsters.is_mute(&self.catalog, shopkeeper) {
             // Player just stepped onto shop-boundary (known from above logic).
             // Try to intimidate them into paying their bill.
             let player = self.hero_extras.player_name.clone();
@@ -977,7 +975,9 @@ impl Game {
             shop.customer = player;
             self.monsters.calm_shopkeeper(shopkeeper, true);
         }
-        if self.is_mute(shopkeeper) || self.monsters.shop_of(shopkeeper).following {
+        if self.monsters.is_mute(&self.catalog, shopkeeper)
+            || self.monsters.shop_of(shopkeeper).following
+        {
             return; // No dialog.
         }
         if self.hero.invisible() {
@@ -1044,7 +1044,9 @@ impl Game {
             }
         } else if surcharge {
             if hears {
-                let eye = self.monster_body_part(shopkeeper, EYE);
+                let eye = self
+                    .monsters
+                    .monster_body_part(&self.catalog, shopkeeper, EYE);
                 self.verbalize(&format!("Back again, {player}?  I've got my {eye} on you."));
             } else {
                 let whose = possessive(&self.shopkeeper_name(shopkeeper));
@@ -1167,7 +1169,11 @@ impl Game {
                 ));
             } else {
                 let name = self.shopkeeper_name_upper(shopkeeper);
-                let how = if self.monster_type_of(shopkeeper).has_eyes() {
+                let how = if self
+                    .monsters
+                    .monster_type_of(&self.catalog, shopkeeper)
+                    .has_eyes()
+                {
                     "glares at"
                 } else {
                     "is dismayed because of"
@@ -1291,7 +1297,12 @@ impl Game {
             let m = self.monsters.get(shopkeeper);
             if (here && !self.hero.has_property(PASSES_WALLS))
                 || m.position == (Coord { x, y })
-                || monster.is_some_and(|m| !self.monster_type_of(m).passes_walls())
+                || monster.is_some_and(|m| {
+                    !self
+                        .monsters
+                        .monster_type_of(&self.catalog, m)
+                        .passes_walls()
+                })
             {
                 return false;
             }
@@ -1575,8 +1586,12 @@ impl Game {
         } else {
             "door"
         };
-        if self.is_mute(shopkeeper) {
-            if self.monster_type_of(shopkeeper).sound <= MS_ANIMAL
+        if self.monsters.is_mute(&self.catalog, shopkeeper) {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, shopkeeper)
+                .sound
+                <= MS_ANIMAL
                 && !self.monsters.get(shopkeeper).is_helpless()
             {
                 self.pet_yelps(shopkeeper);
@@ -1664,7 +1679,11 @@ impl Game {
         let Some((shopkeeper, at)) = found.filter(|_| cost != 0) else {
             return;
         };
-        let animal = self.monster_type_of(shopkeeper).sound <= MS_ANIMAL;
+        let animal = self
+            .monsters
+            .monster_type_of(&self.catalog, shopkeeper)
+            .sound
+            <= MS_ANIMAL;
         self.monsters.shop_of_mut(shopkeeper).customer = self.hero_extras.player_name.clone();
         // If the shopkeeper is already on the war path, be sure it's all out.
         if self.monsters.is_angry(shopkeeper) || self.monsters.shop_of(shopkeeper).following {
@@ -1793,7 +1812,9 @@ impl Game {
                 |g| g.shopkeeper_name_upper(shopkeeper),
                 |g| g.shopkeeper_his(shopkeeper),
             );
-            let hand = self.monster_body_part(shopkeeper, HAND);
+            let hand = self
+                .monsters
+                .monster_body_part(&self.catalog, shopkeeper, HAND);
             let neck = self.body_part(crate::monster::body_parts::NECK);
             self.print_message(&format!("{name} lunges {his} {hand} toward your {neck}!"));
         }
@@ -1835,6 +1856,12 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// C macro: shk.c:muteshk()
+    pub(super) fn is_mute(&self, catalog: &Catalog, shopkeeper: MonsterId) -> bool {
+        self.get(shopkeeper).is_helpless()
+            || self.monster_type_of(catalog, shopkeeper).sound <= MS_ANIMAL
+    }
+
     /// The level's shopkeepers, or those with a bill.
     /// C: shk.c:next_shkp()
     pub(super) fn shopkeepers(&mut self, level: &Level, with_bill: bool) -> Vec<MonsterId> {

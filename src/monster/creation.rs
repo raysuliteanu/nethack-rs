@@ -230,9 +230,9 @@ impl Game {
             return None;
         }
         let object = self.make_object(object_type, true, false);
-        let monster_type = self.monster_type_of(monster);
-        let lawful_minion =
-            monster_type.is_minion() && self.monster_alignment_type(monster) == A_LAWFUL;
+        let monster_type = self.monsters.monster_type_of(&self.catalog, monster);
+        let lawful_minion = monster_type.is_minion()
+            && self.monsters.monster_alignment_type(&self.catalog, monster) == A_LAWFUL;
         if monster_type.symbol == S_DEMON {
             if self.objects.get(object).blessed {
                 self.curse(object);

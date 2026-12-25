@@ -22,6 +22,7 @@ use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
 use crate::object::names::grammar::capitalized;
 use crate::object::names::grammar::possessive;
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::GenerationFlags;
@@ -221,7 +222,11 @@ impl Game {
         if species == NON_PM {
             return true;
         }
-        if self.accept_new_form(monster, species).is_none() {
+        if self
+            .monsters
+            .accept_new_form(&self.catalog, monster, species)
+            .is_none()
+        {
             return false;
         }
         if self.is_special_monster(monster) {
@@ -430,52 +435,6 @@ impl Game {
         species
     }
 
-    /// Monster type `species` if shapechanger `monster` may take that form.
-    /// C: mon.c:accept_newcham_form()
-    fn accept_new_form(&self, monster: MonsterId, species: Species) -> Option<Species> {
-        if species == NON_PM || self.catalog.genocided(species) {
-            return None;
-        }
-        let monster_kind = &self.catalog.monster_types[species.index()];
-        if monster_kind.is_placeholder() {
-            return None;
-        }
-        if monster_kind.is_player_monster() {
-            return Some(species);
-        }
-        let shifter_species = self.monsters.get(monster).shapeshifter_species;
-        if monster_kind.is_shapeshifter()
-            && (0..NUMMONS).contains(&shifter_species.0)
-            && shifter_species == species
-        {
-            return Some(species);
-        }
-        monster_kind.can_polymorph_into().then_some(species)
-    }
-
-    /// Changes monster `monster`'s gender to suit form `monster_kind`, or sometimes at
-    /// random.
-    /// C: mon.c:mgender_from_permonst()
-    fn gender_from_species(&mut self, monster: MonsterId, monster_kind: Species) {
-        let monster_type = self.catalog.monster_types[monster_kind.index()];
-        let shifter_species = self.monsters.get(monster).shapeshifter_species;
-        let vampshifter = matches!(
-            shifter_species,
-            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
-        );
-        if monster_type.is_male() {
-            self.monsters.get_mut(monster).female = false;
-        } else if monster_type.is_female() {
-            self.monsters.get_mut(monster).female = true;
-        } else if !monster_type.is_neuter()
-            && self.rng.below(10) == 0
-            && !(monster_type.is_vampire() || vampshifter)
-        {
-            let m = self.monsters.get_mut(monster);
-            m.female = !m.female;
-        }
-    }
-
     /// Gives monster `monster` the form `species`, or a random one it may take;
     /// true if it changed. Says so if `message`. `by_polymorph` is for a wand
     /// or spell, which must not then affect what the monster drops.
@@ -489,7 +448,7 @@ impl Game {
     ) -> bool {
         let mut message = message;
         let could_spot = self.can_spot_monster(monster);
-        let old = self.monster_type_of(monster);
+        let old = self.monsters.monster_type_of(&self.catalog, monster);
         let old_species = self.monsters.get(monster).species;
         let protected = self.hero.protected_from_shape_changers();
         // Riders are immune to polymorph and green slime (but apparent Rider
@@ -537,7 +496,8 @@ impl Game {
         if new_species == old_species {
             return false; // Still the same monster.
         }
-        self.gender_from_species(monster, new_species);
+        self.monsters
+            .gender_from_species(&self.catalog, &mut self.rng, monster, new_species);
         // An adventurer in the endgame, named "Foo the Bar", loses the title.
         if self.topology.in_endgame(self.hero.level)
             && old.is_player_monster()
@@ -671,7 +631,9 @@ impl Game {
         let rogue = self.hero.hero_on_rogue_level(&self.topology);
         for tries_left in (1..=20).rev() {
             let candidate = self.select_new_form(monster);
-            let form = self.accept_new_form(monster, candidate);
+            let form = self
+                .monsters
+                .accept_new_form(&self.catalog, monster, candidate);
             // For the first several tries we require upper-case on the rogue
             // level.
             let form = form.filter(|&f| {
@@ -901,7 +863,7 @@ impl Game {
             // or if we're a fog cloud at full hp, maybe pick a different
             // shape. If we're not already shifted and in good health, maybe
             // shift.
-            if self.monster_type_of(monster).symbol != S_VAMPIRE {
+            if self.monsters.monster_type_of(&self.catalog, monster).symbol != S_VAMPIRE {
                 if m.hit_points <= (m.max_hit_points + 5) / 6
                     && self.rng.below(4) != 0
                     && (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0)
@@ -921,7 +883,10 @@ impl Game {
                     }
                 }
                 if change
-                    && self.monster_type_of(monster).amorphous()
+                    && self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .amorphous()
                     && self.level.closed_door(m.position.x, m.position.y)
                     && let Some(at) =
                         self.nearby_position(m.position, form.expect("a form was chosen"))
@@ -937,7 +902,7 @@ impl Game {
         }
         if change && self.change_shape(monster, form, true, false) {
             // For vampshift, override the 10% chance for sex change.
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let m = self.monsters.get_mut(monster);
             if m.is_vampire_shapeshifter() && !t.is_male() && !t.is_female() && !t.is_neuter() {
                 m.female = was_female;
@@ -961,7 +926,10 @@ impl Game {
     /// The cloak of monster `monster`, unless it is a mummy wrapping, which
     /// adapts to small and very big sizes.
     fn ill_fitting_cloak(&self, monster: MonsterId) -> Option<ObjectId> {
-        let wrapping_allowed = self.monster_type_of(monster).wrapping_allowed();
+        let wrapping_allowed = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .wrapping_allowed();
         self.monsters
             .which_armor(&self.objects, monster, W_ARMC)
             .filter(|&o| self.objects.get(o).kind != MUMMY_WRAPPING || !wrapping_allowed)
@@ -970,7 +938,7 @@ impl Game {
     /// Monster `monster`, in a new form, loses the armor that no longer fits.
     /// C: worn.c:mon_break_armor()
     pub(super) fn monster_breaks_armor(&mut self, monster: MonsterId, by_polymorph: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         let seen = self.display.vision.can_see_location(x, y);
@@ -1106,7 +1074,7 @@ impl Game {
             }
             self.monster_loses_armor(monster, boots, by_polymorph);
         }
-        if !self.can_saddle(monster)
+        if !self.monsters.can_saddle(&self.catalog, monster)
             && let Some(saddle) = self.monsters.which_armor(&self.objects, monster, W_SADDLE)
         {
             self.monster_loses_armor(monster, saddle, by_polymorph);
@@ -1115,18 +1083,21 @@ impl Game {
             }
         }
         if self.hero.steed == Some(monster)
-            && (!self.can_saddle(monster) || !self.can_ride(monster))
+            && (!self.monsters.can_saddle(&self.catalog, monster) || !self.can_ride(monster))
         {
             let name = self.monster_name(monster);
             self.you(&format!("can no longer ride {name}."));
-            if self.monster_type_of(monster).touch_petrifies()
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .touch_petrifies()
                 && !self.resists_stoning(crate::monster::traits::Creature::Hero)
             {
                 let luck = self.luck();
                 if self.rng.luck_adjusted(3, luck) != 0 {
                     let name = self.monster_name(monster);
                     self.you(&format!("touch {name}."));
-                    let species = self.monster_species_name(monster);
+                    let species = self.monsters.monster_species_name(&self.catalog, monster);
                     let cause =
                         format!("falling off {}", crate::object::names::grammar::an(species));
                     self.petrify_hero(&cause);
@@ -1138,6 +1109,63 @@ impl Game {
 }
 
 impl MonsterStore {
+    /// Monster type `species` if shapechanger `monster` may take that form.
+    /// C: mon.c:accept_newcham_form()
+    fn accept_new_form(
+        &self,
+        catalog: &Catalog,
+        monster: MonsterId,
+        species: Species,
+    ) -> Option<Species> {
+        if species == NON_PM || catalog.genocided(species) {
+            return None;
+        }
+        let monster_kind = &catalog.monster_types[species.index()];
+        if monster_kind.is_placeholder() {
+            return None;
+        }
+        if monster_kind.is_player_monster() {
+            return Some(species);
+        }
+        let shifter_species = self.get(monster).shapeshifter_species;
+        if monster_kind.is_shapeshifter()
+            && (0..NUMMONS).contains(&shifter_species.0)
+            && shifter_species == species
+        {
+            return Some(species);
+        }
+        monster_kind.can_polymorph_into().then_some(species)
+    }
+
+    /// Changes monster `monster`'s gender to suit form `monster_kind`, or sometimes at
+    /// random.
+    /// C: mon.c:mgender_from_permonst()
+    fn gender_from_species(
+        &mut self,
+        catalog: &Catalog,
+        rng: &mut GameRng,
+        monster: MonsterId,
+        monster_kind: Species,
+    ) {
+        let monster_type = catalog.monster_types[monster_kind.index()];
+        let shifter_species = self.get(monster).shapeshifter_species;
+        let vampshifter = matches!(
+            shifter_species,
+            PM_VAMPIRE | PM_VAMPIRE_LEADER | PM_VLAD_THE_IMPALER
+        );
+        if monster_type.is_male() {
+            self.get_mut(monster).female = false;
+        } else if monster_type.is_female() {
+            self.get_mut(monster).female = true;
+        } else if !monster_type.is_neuter()
+            && rng.below(10) == 0
+            && !(monster_type.is_vampire() || vampshifter)
+        {
+            let m = self.get_mut(monster);
+            m.female = !m.female;
+        }
+    }
+
     /// Whether monster `monster` carries an item of the endgame quest.
     /// C: wizard.c:mon_has_special()
     pub(super) fn monster_has_special_item(

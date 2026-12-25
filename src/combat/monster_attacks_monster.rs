@@ -1,6 +1,6 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from mhitm.c, uhitm.c, mhitu.c, mondata.c
-// and muse.c. The Git history records each change and its date.
+// from 2026. This file is derived from mhitm.c, uhitm.c, mhitu.c, muse.c and
+// mondata.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2011.
@@ -318,7 +318,7 @@ impl Game {
         }
         let (a, d) = (self.monsters.get(aggressor), self.monsters.get(defender));
         let (from_x, from_y, to_x, to_y) = (a.position.x, a.position.y, d.position.x, d.position.y);
-        let a_type = self.monster_type_of(aggressor);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         if self.level.monster_at_position(from_x, from_y) != Some(aggressor)
             || self.level.monster_at_position(to_x, to_y) != Some(defender)
         {
@@ -358,14 +358,17 @@ impl Game {
         };
         // Didn't have to check for this in attack code, since touching is how
         // displacement works.
-        if self.monster_type_of(defender).touch_petrifies()
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, defender)
+            .touch_petrifies()
             && !self.resists_stoning(Creature::Monster(aggressor))
             && self
                 .monsters
                 .which_armor(&self.objects, aggressor, W_ARMG)
                 .is_none()
         {
-            if self.golem_when_stoned(aggressor) {
+            if self.monsters.golem_when_stoned(&self.catalog, aggressor) {
                 self.golem_turns_to_stone(aggressor);
                 return ATTACK_HIT; // No damage during the polymorph.
             }
@@ -438,16 +441,6 @@ impl Game {
         self.you(&format!(
             "have a {feeling} feeling for a moment, then it passes."
         ));
-    }
-
-    /// Whether monster `monster` turns into a stone golem instead of a statue.
-    /// C: mondata.c:poly_when_stoned()
-    pub(super) fn golem_when_stoned(&self, monster: MonsterId) -> bool {
-        let genocided = self.catalog.monster_vitals[PM_STONE_GOLEM.index()]
-            .flags
-            .intersects(G_GENOD);
-        self.monster_type_of(monster)
-            .polymorphs_when_stoned(genocided)
     }
 
     /// Attack number `index` of `aggressor` on `defender`, as it is in this
@@ -592,8 +585,8 @@ impl Game {
         if a.is_helpless() {
             return ATTACK_MISSED; // Mike@genat.
         }
-        let a_type = self.monster_type_of(aggressor);
-        let d_type = self.monster_type_of(defender);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
+        let d_type = self.monsters.monster_type_of(&self.catalog, defender);
         // Grid bugs cannot attack at an angle.
         if a_type.index == i32::from(PM_GRID_BUG.0)
             && a.position.x != d.position.x
@@ -715,7 +708,7 @@ impl Game {
     /// C: mhitm.c:mattackm()
     fn notice_hidden_monster(&mut self, monster: MonsterId) {
         if self.unaware() {
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let unique = t.generation_flags.intersects(G_UNIQ);
             let article = if unique { Article::The } else { Article::None };
             let name = self.monster_name_with(monster, article, None, SUPPRESS_NAME, false);
@@ -821,7 +814,10 @@ impl Game {
                     self.monster_misses_monster(aggressor, defender, attack);
                     return made(ATTACK_MISSED, false, true, weapon);
                 }
-                if self.monster_type_of(defender).unsolid()
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, defender)
+                    .unsolid()
                     && self.grab_fails(Creature::Monster(aggressor), target, attack)
                 {
                     return made(ATTACK_MISSED, false, true, weapon);
@@ -863,7 +859,9 @@ impl Game {
                 made(result, exploded, exploded, None)
             }
             AT_ENGL => {
-                if self.monster_type_of(defender).index == i32::from(PM_SHADE.0) {
+                if self.monsters.monster_type_of(&self.catalog, defender).index
+                    == i32::from(PM_SHADE.0)
+                {
                     // No silver teeth...
                     if self.context.fight_state.visible {
                         let (name, other) = self.in_call_order(
@@ -1085,7 +1083,7 @@ impl Game {
         name: &str,
     ) {
         let mut other = self.monster_name_or_itself(defender, aggressor);
-        let t = self.monster_type_of(defender);
+        let t = self.monsters.monster_type_of(&self.catalog, defender);
         if !t.noncorporeal() && !t.amorphous() {
             // Note: mon_nam_too returns a modifiable buffer; so does s_suffix.
             other = if defender != aggressor {
@@ -1117,7 +1115,11 @@ impl Game {
         let blind_archon = archon && !a.can_see;
         // Bring target out of hiding even if hero doesn't see it happen.
         let d = self.monsters.get(defender);
-        if self.monster_type_of(defender).symbol == S_MIMIC
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, defender)
+            .symbol
+            == S_MIMIC
             && d.appearance_kind() != APPEARANCE_NOTHING
         {
             self.reveal_mimic(defender);
@@ -1150,7 +1152,11 @@ impl Game {
         if a.cancelled
             || !d_sees
             || blinded
-            || (a.invisible && !self.monster_type_of(defender).perceives())
+            || (a.invisible
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, defender)
+                    .perceives())
             || d_sleeping
         {
             if visible && self.can_spot_monster(defender) {
@@ -1169,7 +1175,12 @@ impl Game {
                 }
                 return ATTACK_MISSED;
             }
-            if d_invisible && !self.monster_type_of(aggressor).perceives() {
+            if d_invisible
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, aggressor)
+                    .perceives()
+            {
                 if self.can_see_monster(aggressor) {
                     let name = self.monster_name_upper(aggressor);
                     let his = self.monster_his(aggressor);
@@ -1259,7 +1270,7 @@ impl Game {
         if !self.can_engulf(Creature::Monster(aggressor), Creature::Monster(defender)) {
             return ATTACK_MISSED;
         }
-        let a_type = self.monster_type_of(aggressor);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         let visible = self.context.fight_state.visible;
         if visible {
             let verb = if a_type.digests() {
@@ -1453,8 +1464,8 @@ impl Game {
         weapon: Option<ObjectId>,
         die_roll: i32,
     ) -> i32 {
-        let a_type = self.monster_type_of(aggressor);
-        let d_type = self.monster_type_of(defender);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
+        let d_type = self.monsters.monster_type_of(&self.catalog, defender);
         let kind = attack.kind;
         let damage_type = attack.damage_type;
         let damage = self
@@ -1477,7 +1488,7 @@ impl Game {
             }
             if protector.is_empty() || (protector != WornSlots::all() && !worn.contains(protector))
             {
-                if self.golem_when_stoned(aggressor) {
+                if self.monsters.golem_when_stoned(&self.catalog, aggressor) {
                     self.golem_turns_to_stone(aggressor);
                     return ATTACK_HIT; // No damage during the polymorph.
                 }
@@ -1589,7 +1600,7 @@ impl Game {
         if class.is_some()
             && !m.sleeping
             && m.frozen_timeout == 0
-            && self.monster_type_of(monster).symbol == S_MIMIC
+            && self.monsters.monster_type_of(&self.catalog, monster).symbol == S_MIMIC
             && !matches!(m.appearance_kind(), APPEARANCE_NOTHING | APPEARANCE_MONSTER)
         {
             // Mimics show themselves.
@@ -1698,8 +1709,8 @@ impl Game {
         weapon: Option<ObjectId>,
     ) -> i32 {
         let creature = Creature::Monster(aggressor);
-        let d_type = self.monster_type_of(defender);
-        let a_type = self.monster_type_of(aggressor);
+        let d_type = self.monsters.monster_type_of(&self.catalog, defender);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         let result = died | if hit { ATTACK_HIT } else { ATTACK_MISSED };
         let Some(passive) = d_type.attacks.iter().find(|a| a.kind == AT_NONE) else {
             return result; // No passive attacks.
@@ -1852,7 +1863,7 @@ impl Game {
         result: i32,
     ) -> i32 {
         let mut turns = damage.min(127);
-        let a_type = self.monster_type_of(aggressor);
+        let a_type = self.monsters.monster_type_of(&self.catalog, aggressor);
         if self.monsters.get(defender).species == PM_FLOATING_EYE {
             if self.rng.below(4) == 0 {
                 turns = 127;
@@ -1917,7 +1928,7 @@ impl Game {
         let (perceives, other_gender) = match defender {
             Creature::Hero => (self.hero.has_property(SEE_INVIS), self.hero_form_gender()),
             Creature::Monster(d) => (
-                self.monster_type_of(d).perceives(),
+                self.monsters.monster_type_of(&self.catalog, d).perceives(),
                 self.monsters.get(d).gender(&self.catalog.monster_types),
             ),
         };
@@ -1947,6 +1958,18 @@ impl Game {
         } else {
             0
         }
+    }
+}
+
+impl MonsterStore {
+    /// Whether monster `monster` turns into a stone golem instead of a statue.
+    /// C: mondata.c:poly_when_stoned()
+    pub(super) fn golem_when_stoned(&self, catalog: &Catalog, monster: MonsterId) -> bool {
+        let genocided = catalog.monster_vitals[PM_STONE_GOLEM.index()]
+            .flags
+            .intersects(G_GENOD);
+        self.monster_type_of(catalog, monster)
+            .polymorphs_when_stoned(genocided)
     }
 }
 

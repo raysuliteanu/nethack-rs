@@ -459,7 +459,11 @@ impl Game {
             // Holding monster is next to hero rather than beneath, but hero is
             // in no condition to actually sit at has/her own spot.
             let name = self.monster_name_upper(holder);
-            if self.monster_type_of(holder).humanoid() {
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, holder)
+                .humanoid()
+            {
                 let his = self.monster_his(holder);
                 self.print_message(&format!("{name} won't offer {his} lap."));
             } else {

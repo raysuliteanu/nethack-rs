@@ -210,7 +210,7 @@ impl Game {
                 time = i32::from(object_type.delay);
                 nutrition = i32::from(object_type.nutrition);
             }
-            nutrition *= match self.monster_type_of(monster).size {
+            nutrition *= match self.monsters.monster_type_of(&self.catalog, monster).size {
                 MZ_TINY => 8,
                 MZ_SMALL => 6,
                 MZ_LARGE => 4,
@@ -312,12 +312,21 @@ impl Game {
                 // Call distant_name() for possible side-effects even if the
                 // result won't be printed.
                 let what = self.distant_name(object, Game::full_object_name);
-                let name = if devour && !self.monster_type_of(monster).tunnels() {
+                let name = if devour
+                    && !self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .tunnels()
+                {
                     self.monster_name_never_it_never_your_upper(monster)
                 } else {
                     self.monster_name_never_it_upper(monster)
                 };
-                let line = if self.monster_type_of(monster).tunnels() {
+                let line = if self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .tunnels()
+                {
                     format!("{name} digs in.")
                 } else {
                     format!("{name} {verb} {what}.")
@@ -417,7 +426,7 @@ impl Game {
         if moves <= memory.hungry_time + PET_WEAK {
             return false;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !t.carnivorous() && !t.herbivorous() {
             // But not too high; it might polymorph.
             self.monsters
@@ -528,7 +537,10 @@ impl Game {
             self.extract_object(object);
             self.update_location(x, y);
             self.monster_pick_up(monster, object);
-            if self.monster_type_of(monster).has_attack_type(AT_WEAP)
+            if self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_attack_type(AT_WEAP)
                 && self.monsters.get(monster).weapon_check == NEED_WEAPON
             {
                 self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
@@ -742,7 +754,10 @@ impl Game {
     ) -> Option<Creature> {
         let m = self.monsters.get(monster);
         let (mut x, mut y) = (m.position.x, m.position.y);
-        let perceives = self.monster_type_of(monster).perceives();
+        let perceives = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .perceives();
         for _ in 0..max_distance {
             x += dx;
             y += dy;
@@ -777,7 +792,10 @@ impl Game {
         let dx = sign_of(i32::from(t.position.x - m.position.x)) as i16;
         let dy = sign_of(i32::from(t.position.y - m.position.y)) as i16;
         let (mut x, mut y) = (t.position.x, t.position.y);
-        let perceives = self.monster_type_of(monster).perceives();
+        let perceives = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .perceives();
         for _ in chebyshev_distance(t.position, m.position)..=max_distance {
             x += dx;
             y += dy;
@@ -795,7 +813,10 @@ impl Game {
                     if !p.invisible || perceives {
                         return true;
                     }
-                } else if matches!(self.monster_type_of(pal).sound, MS_LEADER | MS_GUARDIAN) {
+                } else if matches!(
+                    self.monsters.monster_type_of(&self.catalog, pal).sound,
+                    MS_LEADER | MS_GUARDIAN
+                ) {
                     return true; // Quest leaders and guardians are always seen.
                 }
             }
@@ -817,7 +838,7 @@ impl Game {
                 return -3000;
             };
             let t = self.monsters.get(target_id).clone();
-            let target_type = self.monster_type_of(target_id);
+            let target_type = self.monsters.monster_type_of(&self.catalog, target_id);
             let faith = |m: &crate::monster::Monster| {
                 let x = m.extensions.as_ref();
                 if m.is_minion {
@@ -876,7 +897,9 @@ impl Game {
             // For strength purposes, a vampshifter in weak form (vampire bat,
             // fog cloud, maybe wolf) will attack as if in vampire form.
             let mut strength = level;
-            if m.is_vampire_shapeshifter() && self.monster_type_of(monster).symbol != S_VAMPIRE {
+            if m.is_vampire_shapeshifter()
+                && self.monsters.monster_type_of(&self.catalog, monster).symbol != S_VAMPIRE
+            {
                 strength =
                     i32::from(self.catalog.monster_types[m.shapeshifter_species.index()].level);
                 // Actual vampire level would range from 1.0*mlvl to
@@ -991,7 +1014,11 @@ impl Game {
                     // Can monster see? If it can, it can retaliate even if the
                     // pet is invisible, since it'll see the direction from
                     // which the ranged attack came.
-                    if self.monsters.get(target).can_see && self.monster_type_of(target).has_eyes()
+                    if self.monsters.get(target).can_see
+                        && self
+                            .monsters
+                            .monster_type_of(&self.catalog, target)
+                            .has_eyes()
                     {
                         let m = self.monsters.get(monster);
                         self.context.projectile_position = m.position;
@@ -1018,8 +1045,8 @@ impl Game {
     fn pet_shuns_enemy(&mut self, monster: MonsterId, other: MonsterId) -> bool {
         let m = self.monsters.get(monster).clone();
         let o = self.monsters.get(other).clone();
-        let other_type = self.monster_type_of(other);
-        let t = self.monster_type_of(monster);
+        let other_type = self.monsters.monster_type_of(&self.catalog, other);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Weight the pet's strength by how healthy it is:
         // level -1 at 20%, level +3 at 100%.
         let balk = i32::from(m.level) + 5 * m.hit_points / m.max_hit_points - 2;
@@ -1391,7 +1418,7 @@ impl Game {
                 Some(object) => self.distant_name(object, Game::full_object_name),
                 None => "something".to_owned(),
             };
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             let name = self.monster_name_never_it_upper(monster);
             let verb = verb_tense(None, t.locomotion("step"));
             let onto = if t.is_flyer() || t.is_floater() {
@@ -1461,7 +1488,7 @@ impl Game {
     /// Whether monster `monster` can reach things at (`x`, `y`).
     /// C: dogmove.c:could_reach_item()
     pub(super) fn could_reach_item(&self, monster: MonsterId, x: i16, y: i16) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         (!self.is_pool(x, y) || t.is_swimmer())
             && (!self.level.is_lava(x, y) || t.likes_lava())
             && (!self.level.object_kind_at(&self.objects, BOULDER, x, y) || t.throws_rocks())
@@ -1486,7 +1513,7 @@ impl Game {
         if !is_on_map(x, y) {
             return false; // Should not happen.
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let rogue_level = self.topology.is_named(self.hero.level, "rogue");
         let distance = distance_squared(
             Coord { x, y },
@@ -1529,7 +1556,7 @@ impl Game {
     /// what it ate.
     /// C: dogmove.c:finish_meating()
     pub(crate) fn finish_monster_meal(&mut self, monster: MonsterId) {
-        let mimic = self.monster_type_of(monster).symbol == S_MIMIC;
+        let mimic = self.monsters.monster_type_of(&self.catalog, monster).symbol == S_MIMIC;
         let m = self.monsters.get_mut(monster);
         m.eating_timeout = 0;
         if m.appearance_kind() != APPEARANCE_NOTHING && !mimic {

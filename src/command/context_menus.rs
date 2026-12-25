@@ -355,7 +355,7 @@ impl Game {
                     SpotAction::RemoveSaddle,
                     &format!("Remove saddle from {name}"),
                 );
-            } else if self.can_saddle(monster)
+            } else if self.monsters.can_saddle(&self.catalog, monster)
                 && self.hero_extras.carrying(&self.objects, SADDLE).is_some()
             {
                 let name = self.monster_name(monster);

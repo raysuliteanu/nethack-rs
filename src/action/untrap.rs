@@ -461,7 +461,7 @@ impl Game {
             "too heavy"
         };
         self.print_message(&format!("{name} is {how} for you to lift."));
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         if !self.level.traps[trap].made_by_hero
             && !m.peaceful
@@ -503,11 +503,14 @@ impl Game {
             return true;
         }
         // Is it a cockatrice?...
-        if self.monster_type_of(monster).touch_petrifies()
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .touch_petrifies()
             && self.hero_extras.worn.gloves.is_none()
             && !self.resists_stoning(Creature::Hero)
         {
-            let species = self.monster_species_name(monster);
+            let species = self.monsters.monster_species_name(&self.catalog, monster);
             let hands = plural(self.body_part(HAND));
             self.you(&format!(
                 "grab the trapped {species} using your bare {hands}."
@@ -542,7 +545,10 @@ impl Game {
             }
         }
         // Is the monster too heavy?
-        let mut weight = self.monster_type_of(monster).corpse_weight as i32;
+        let mut weight = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .corpse_weight as i32;
         if !self.can_lift_out(monster, trap, weight, false) {
             return true;
         }

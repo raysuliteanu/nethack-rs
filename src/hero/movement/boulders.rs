@@ -207,7 +207,11 @@ impl Game {
         let in_pit = self.monsters.get(monster).trapped
             && trap
                 .is_some_and(|t| crate::dungeon::trap::is_pit(i32::from(self.level.traps[t].kind)));
-        !self.monster_type_of(monster).noncorporeal() && !in_pit
+        !self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .noncorporeal()
+            && !in_pit
     }
 
     /// C: hack.c:moverock_core()

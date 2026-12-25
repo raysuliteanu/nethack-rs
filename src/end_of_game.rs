@@ -264,7 +264,7 @@ impl Game {
     /// C: shknam.c:shkname_is_pname()
     fn killer_name(&mut self, monster: MonsterId) -> (String, bool) {
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let real = if (LOW_PM.0..NUMMONS).contains(&m.shapeshifter_species.0) {
             self.catalog.monster_types[m.shapeshifter_species.index()]
         } else {
@@ -371,7 +371,7 @@ impl Game {
         });
         self.window.mark_synch(); // Flush buffered screen output.
         let m = self.monsters.get(monster).clone();
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let (name, unique) = self.killer_name(monster);
         // Might need to fix up multi_reason if the monster caused the reason:
         // "killed by a ghoul, while paralyzed".

@@ -173,7 +173,13 @@ impl Game {
                 let name = self.shopkeeper_name(shopkeeper);
                 let what = self.object_name(new_weapon);
                 // A shopkeeper who could not say it looks it.
-                if !self.hero.deaf() && self.monster_type_of(shopkeeper).sound > MS_ANIMAL {
+                if !self.hero.deaf()
+                    && self
+                        .monsters
+                        .monster_type_of(&self.catalog, shopkeeper)
+                        .sound
+                        > MS_ANIMAL
+                {
                     self.print_message(&format!("{name} says \"You be careful with my {what}!\""));
                 } else {
                     let his = self.monster_his(shopkeeper);

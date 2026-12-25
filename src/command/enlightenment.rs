@@ -454,7 +454,11 @@ impl Game {
         }
         if let Some(holder) = self.hero.stuck_to {
             info.push_str(if self.hero.swallowed {
-                if self.monster_type_of(holder).digests() {
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, holder)
+                    .digests()
+                {
                     ", being digested by "
                 } else {
                     ", engulfed by "
@@ -1141,7 +1145,7 @@ impl Game {
                 name = "an unseen creature".to_owned();
             }
             if self.hero.swallowed {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let how = if t.digests() { "swallowed" } else { "engulfed" };
                 let digestion = if !t.has_damage_type(AD_DGST) {
                     ""
@@ -1180,7 +1184,7 @@ impl Game {
         if legs.intrinsic != 0 || !legs.extrinsic.is_empty() {
             let part = crate::monster::body_parts::LEG;
             let leg = match self.hero.steed {
-                Some(steed) => self.monster_body_part(steed, part),
+                Some(steed) => self.monsters.monster_body_part(&self.catalog, steed, part),
                 None => self.body_part(part),
             };
             // When mounted, Wounded_legs applies to steed rather than to hero.

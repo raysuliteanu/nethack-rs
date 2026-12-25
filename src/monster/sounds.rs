@@ -10,7 +10,9 @@
 //!
 //! C: sounds.c
 
+use crate::game::Catalog;
 use crate::game::{Game, MonsterId};
+use crate::monster::MonsterStore;
 use crate::object::names::grammar::verb_tense;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
@@ -29,26 +31,6 @@ const HALLUCINATED_SOUNDS: [&str; 35] = [
 ];
 
 impl Game {
-    /// The verb for monster `monster`'s angry noise.
-    /// C: sounds.c:growl_sound()
-    pub(crate) fn growl_verb(&self, monster: MonsterId) -> &'static str {
-        match self.monster_type_of(monster).sound {
-            MS_MEW | MS_HISS => "hiss",
-            MS_BARK | MS_GROWL => "growl",
-            MS_ROAR => "roar",
-            MS_BELLOW => "bellow",
-            MS_BUZZ => "buzz",
-            MS_SQEEK => "squeal",
-            MS_SQAWK => "screech",
-            MS_NEIGH => "neigh",
-            MS_WAIL => "wail",
-            MS_GROAN => "groan",
-            MS_MOO => "low",
-            MS_SILENT => "commotion",
-            _ => "scream",
-        }
-    }
-
     /// Monster `monster` makes a noise that wakes others, up to `reach` times
     /// its type's level away.
     fn monster_makes_sound(&mut self, monster: MonsterId, verb: &str, mark: char, reach: i32) {
@@ -66,7 +48,7 @@ impl Game {
     }
 
     fn wake_monsters_around(&mut self, monster: MonsterId, reach: i32) {
-        let level = i32::from(self.monster_type_of(monster).level);
+        let level = i32::from(self.monsters.monster_type_of(&self.catalog, monster).level);
         let m = self.monsters.get(monster);
         let (x, y) = (m.position.x, m.position.y);
         self.wake_monsters_near(x, y, level * reach);
@@ -76,7 +58,7 @@ impl Game {
     /// C: sounds.c:growl()
     pub(crate) fn monster_growls(&mut self, monster: MonsterId) {
         if self.monsters.get(monster).is_helpless()
-            || self.monster_type_of(monster).sound == MS_SILENT
+            || self.monsters.monster_type_of(&self.catalog, monster).sound == MS_SILENT
         {
             return;
         }
@@ -84,7 +66,7 @@ impl Game {
         let verb = if self.hero.hallucination() {
             hallucinated_sound(&mut self.rng)
         } else {
-            self.growl_verb(monster)
+            self.monsters.growl_verb(&self.catalog, monster)
         };
         if self.can_see_monster(monster) || !self.hero.deaf() {
             let name = self.monster_name_upper(monster);
@@ -101,7 +83,7 @@ impl Game {
     /// Pet `monster` cries out, having been hurt.
     /// C: sounds.c:yelp()
     pub(crate) fn pet_yelps(&mut self, monster: MonsterId) {
-        let sound = self.monster_type_of(monster).sound;
+        let sound = self.monsters.monster_type_of(&self.catalog, monster).sound;
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
         }
@@ -125,7 +107,7 @@ impl Game {
     /// Pet `monster` whimpers, in distress.
     /// C: sounds.c:whimper()
     pub(crate) fn pet_whimpers(&mut self, monster: MonsterId) {
-        let sound = self.monster_type_of(monster).sound;
+        let sound = self.monsters.monster_type_of(&self.catalog, monster).sound;
         if self.monsters.get(monster).is_helpless() || sound == MS_SILENT {
             return;
         }
@@ -172,6 +154,28 @@ impl Game {
             _ => false,
         };
         gasps.then(|| EXCLAMATIONS[self.rng.below(EXCLAMATIONS.len() as i32) as usize])
+    }
+}
+
+impl MonsterStore {
+    /// The verb for monster `monster`'s angry noise.
+    /// C: sounds.c:growl_sound()
+    pub(crate) fn growl_verb(&self, catalog: &Catalog, monster: MonsterId) -> &'static str {
+        match self.monster_type_of(catalog, monster).sound {
+            MS_MEW | MS_HISS => "hiss",
+            MS_BARK | MS_GROWL => "growl",
+            MS_ROAR => "roar",
+            MS_BELLOW => "bellow",
+            MS_BUZZ => "buzz",
+            MS_SQEEK => "squeal",
+            MS_SQAWK => "screech",
+            MS_NEIGH => "neigh",
+            MS_WAIL => "wail",
+            MS_GROAN => "groan",
+            MS_MOO => "low",
+            MS_SILENT => "commotion",
+            _ => "scream",
+        }
     }
 }
 

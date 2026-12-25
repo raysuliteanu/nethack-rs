@@ -266,7 +266,7 @@ impl Game {
         if cancelled {
             return;
         }
-        let t = self.monster_type_of(d);
+        let t = self.monsters.monster_type_of(&self.catalog, d);
         let falls_apart = match damage_type {
             AD_RUST => t.completely_rusts(),
             AD_DCAY => t.completely_rots(),
@@ -324,7 +324,7 @@ impl Game {
     /// Drains a monster's energy, so that it cannot use its magic for a while.
     /// C: mhitm.c:xdrainenergym()
     pub(super) fn drain_monster_energy(&mut self, monster: MonsterId, message: bool) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Limit draining.
         if self.monsters.get(monster).special_attack_timeout < 20
             && (t.has_attack_type(AT_MAGC) || t.has_attack_type(AT_BREA))
@@ -390,7 +390,7 @@ impl Game {
     /// Elemental damage shared by fire, cold and electricity; false if it ends
     /// here.
     fn attack_fire_burns_away(&mut self, aggressor: MonsterId, d: MonsterId) -> Option<bool> {
-        let t = self.monster_type_of(d);
+        let t = self.monsters.monster_type_of(&self.catalog, d);
         if !t.completely_burns() {
             return None;
         }
@@ -665,8 +665,11 @@ impl Game {
         let Creature::Monster(d) = defender else {
             self.report_hit(aggressor, attack);
             // Leprechauns don't steal from their own kind.
-            let same =
-                self.creature_type(defender).symbol == self.monster_type_of(aggressor).symbol;
+            let same = self.creature_type(defender).symbol
+                == self
+                    .monsters
+                    .monster_type_of(&self.catalog, aggressor)
+                    .symbol;
             if !same && !cancelled {
                 self.monster_steals_gold(aggressor);
             }
@@ -863,7 +866,7 @@ impl Game {
         };
         self.monsters.get_mut(d).cancelled = true; // Cancelled regardless of lifesave.
         self.monsters.stop_waiting(d);
-        let t = self.monster_type_of(d);
+        let t = self.monsters.monster_type_of(&self.catalog, d);
         if t.is_were() && t.symbol != S_HUMAN {
             self.change_were(d);
         }
@@ -972,7 +975,7 @@ impl Game {
             self.attack_eats_hero_brain(aggressor, attack, result);
             return;
         };
-        if self.context.not_on_head || !self.monster_type_of(d).has_head() {
+        if self.context.not_on_head || !self.monsters.monster_type_of(&self.catalog, d).has_head() {
             if self.context.fight_state.visible && self.can_spot_monster(d) {
                 self.report_monster(d, "doesn't seem harmed.");
             }
@@ -1122,7 +1125,7 @@ impl Game {
         defender: MonsterId,
         damage: &mut i32,
     ) -> i32 {
-        let t = self.monster_type_of(defender);
+        let t = self.monsters.monster_type_of(&self.catalog, defender);
         let extra = self.rng.roll(10);
         // Previous tentacle attack might have triggered fatal passive
         // counterattack.
@@ -1212,7 +1215,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        let t = self.monster_type_of(aggressor);
+        let t = self.monsters.monster_type_of(&self.catalog, aggressor);
         let a = self.monsters.get(aggressor);
         let (cancelled, x, y) = (a.cancelled, a.position.x, a.position.y);
         if let Creature::Monster(d) = defender {
@@ -1428,7 +1431,7 @@ impl Game {
             } else if self.hero.properties[SLIMED].intrinsic == 0 {
                 self.you("don't feel very well.");
                 self.make_slimed(10, None);
-                let species = self.monster_type_of(aggressor);
+                let species = self.monsters.monster_type_of(&self.catalog, aggressor);
                 let female = self.monsters.get(aggressor).female;
                 let killer = crate::monster::names::species_name(&species, female);
                 self.context
@@ -1441,7 +1444,7 @@ impl Game {
         if negated {
             return; // Physical damage only.
         }
-        if self.rng.below(4) == 0 && !self.monster_type_of(d).slimeproof() {
+        if self.rng.below(4) == 0 && !self.monsters.monster_type_of(&self.catalog, d).slimeproof() {
             if !self.monster_cures_slime(d, false) && !self.monsters.get(d).is_dead() {
                 let seen = self.sees_fighter(d);
                 self.change_shape(d, Some(PM_GREEN_SLIME), seen, false);
@@ -1676,7 +1679,7 @@ impl Game {
     ) {
         if let Creature::Monster(d) = defender
             && !self.monsters.get(aggressor).cancelled
-            && self.monster_type_of(d).has_eyes()
+            && self.monsters.monster_type_of(&self.catalog, d).has_eyes()
             && self.monsters.get(d).can_see
         {
             if self.sees_fighter(d) {
@@ -1704,7 +1707,7 @@ impl Game {
     ) {
         // May die from the acid if it eats a stone-curing corpse.
         if !self.monster_cures_stoning(defender, false) {
-            if self.golem_when_stoned(defender) {
+            if self.monsters.golem_when_stoned(&self.catalog, defender) {
                 self.golem_turns_to_stone(defender);
                 result.damage = 0;
                 return;
@@ -1905,7 +1908,12 @@ impl Game {
             result.damage = 0;
             return;
         }
-        if kind == AT_KICK && self.monster_type_of(defender).thick_skinned() {
+        if kind == AT_KICK
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, defender)
+                .thick_skinned()
+        {
             // [no 'kicking boots' check needed; monsters with kick attacks
             // can't wear boots and monsters that wear boots don't kick].
             result.damage = 0;
@@ -2182,7 +2190,10 @@ impl Game {
             return;
         }
         if self.can_see_monster(d) {
-            let verb = self.monster_type_of(d).stagger("stagger");
+            let verb = self
+                .monsters
+                .monster_type_of(&self.catalog, d)
+                .stagger("stagger");
             let verb = crate::object::names::grammar::verb_tense(None, verb);
             self.report_monster(d, &format!("{verb} for a moment."));
         }
@@ -2218,7 +2229,12 @@ impl Game {
         // very good at considering height--most short monsters still _can_
         // attack you when you're flying or mounted.
         let above = self.hero.steed.is_some() || self.hero.levitation() || self.flying();
-        if above && !self.monster_type_of(aggressor).is_flyer() {
+        if above
+            && !self
+                .monsters
+                .monster_type_of(&self.catalog, aggressor)
+                .is_flyer()
+        {
             self.print_message(&format!("{name} tries to reach your {side_name} {leg}!"));
             result.damage = 0;
             return;
@@ -2265,7 +2281,7 @@ impl Game {
             result.damage = 0;
             return;
         };
-        let t = self.monster_type_of(d);
+        let t = self.monsters.monster_type_of(&self.catalog, d);
         // Eating a Rider or its corpse is fatal.
         if t.is_rider() {
             if self.sees_fighter(aggressor) {
@@ -2384,7 +2400,7 @@ impl Game {
         attack: &Attack,
         result: &mut AttackResult,
     ) {
-        let t = self.monster_type_of(aggressor);
+        let t = self.monsters.monster_type_of(&self.catalog, aggressor);
         let cancelled = self.monsters.get(aggressor).cancelled;
         let Creature::Monster(d) = defender else {
             if t.is_animal() {
@@ -2571,7 +2587,7 @@ impl Game {
                 self.flying() || self.hero.levitation(),
             ),
             Creature::Monster(m) => {
-                let t = self.monster_type_of(m);
+                let t = self.monsters.monster_type_of(&self.catalog, m);
                 (self.monsters.get(m).weapon, t.is_flyer() || t.is_floater())
             }
         };

@@ -322,7 +322,10 @@ impl Game {
         let monster = self.level.monster_at_position(x, y);
         // Eels are forced out of hiding.
         if let Some(monster) = monster
-            && self.monster_type_of(monster).is_swimmer()
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_swimmer()
         {
             self.monsters.get_mut(monster).undetected = false;
         }
@@ -429,7 +432,10 @@ impl Game {
                 }
             }
         } else if let Some(monster) = self.level.monster_at_position(x, y)
-            && self.monster_type_of(monster).is_swimmer()
+            && self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .is_swimmer()
             && self.monsters.get(monster).undetected
         {
             // Eels are forced out of hiding.

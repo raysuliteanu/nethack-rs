@@ -1443,7 +1443,7 @@ impl Game {
     /// C: apply.c:fig_transform()
     fn tell_of_figurine(&mut self, object: ObjectId, monster: MonsterId, visible: bool) -> bool {
         let name = crate::object::names::grammar::an(&self.monster_exact_name(monster));
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let mimic = t.symbol == nethack_data::tables::ids::S_MIMIC;
         let mut hidden = (m.invisible && !self.hero.see_invisible())
@@ -1575,7 +1575,10 @@ impl Game {
             // A hiding monster may be exposed.
             if let Some(monster) = self.level.monster_at_position(x, y)
                 && self.level.objects_at[crate::dungeon::level::cell_index(x, y)].is_none()
-                && self.monster_type_of(monster).hides_under()
+                && self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .hides_under()
             {
                 self.monsters.get_mut(monster).undetected = false;
             }

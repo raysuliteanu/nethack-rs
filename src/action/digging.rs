@@ -954,7 +954,10 @@ impl Game {
             }
             // Make sure crucial monsters survive.
             if let Some(monster) = self.level.monster_at_position(x, y)
-                && !self.monster_type_of(monster).passes_walls()
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .passes_walls()
             {
                 self.relocate_monster_with(monster, crate::dungeon::teleport::RLOC_NOMSG);
             }
@@ -1014,7 +1017,7 @@ impl Game {
                 .find(|&id| {
                     let m = self.monsters.get(id);
                     !m.is_dead()
-                        && self.monster_type_of(id).is_watch()
+                        && self.monsters.monster_type_of(&self.catalog, id).is_watch()
                         && m.can_see
                         && self.monster_can_see_hero(id)
                         && m.peaceful
@@ -1706,7 +1709,7 @@ impl Game {
                     self.pickup(1); // Something unearthed; detects pit.
                 }
             } else if let Some(monster) = self.level.monster_at_position(x, y) {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if t.is_flyer() || t.is_floater() {
                     if self.can_see_monster(monster) {
                         let who = self.monster_name_upper(monster);
@@ -1920,7 +1923,7 @@ impl Game {
 
     /// C: dig.c:digactualhole(), for a monster at the hole
     fn monster_falls_into_dug_hole(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !t.grounded(self.topology.has_ceiling(self.hero.level))
             || (self.monsters.get(monster).worm_number != 0
                 && self.monsters.count_worm_segments(&self.level, monster) > 5)
@@ -2154,13 +2157,16 @@ impl Game {
         let hero_level = self.hero.level;
         if self.hero.swallowed {
             let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
-            let t = self.monster_type_of(engulfer);
+            let t = self.monsters.monster_type_of(&self.catalog, engulfer);
             if !t.is_whirly() {
                 if t.digests() {
                     let whose =
                         crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-                    let stomach =
-                        self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
+                    let stomach = self.monsters.monster_body_part(
+                        &self.catalog,
+                        engulfer,
+                        crate::monster::body_parts::STOMACH,
+                    );
                     self.you(&format!("pierce {whose} {stomach} wall!"));
                 }
                 let unique = t.generation_flags.intersects(G_UNIQ);

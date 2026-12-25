@@ -164,7 +164,7 @@ impl Game {
         if t.passes_walls() {
             flags |= ALLOW_ROCK | ALLOW_WALL;
         }
-        if t.throws_rocks() || self.can_break_boulder(monster) {
+        if t.throws_rocks() || self.monsters.can_break_boulder(&self.catalog, monster) {
             flags |= ALLOW_ROCK;
         }
         if can_tunnel {
@@ -550,8 +550,8 @@ impl Game {
             }
         }
         let (at, terrain) = (
-            self.monster_type_of(attacker),
-            self.monster_type_of(defender),
+            self.monsters.monster_type_of(&self.catalog, attacker),
+            self.monsters.monster_type_of(&self.catalog, defender),
         );
         if self.makes_zombies(Creature::Monster(attacker))
             && crate::object::creation::zombie_form(&terrain) != i32::from(NON_PM.0)
@@ -591,8 +591,8 @@ impl Game {
     fn monster_displacement(&self, attacker: MonsterId, defender: MonsterId) -> StepPermissions {
         let (a, d) = (self.monsters.get(attacker), self.monsters.get(defender));
         let (at, terrain) = (
-            self.monster_type_of(attacker),
-            self.monster_type_of(defender),
+            self.monsters.monster_type_of(&self.catalog, attacker),
+            self.monsters.monster_type_of(&self.catalog, defender),
         );
         let displaces = at.is_displacer()
             && (!terrain.is_displacer() || a.level > d.level)

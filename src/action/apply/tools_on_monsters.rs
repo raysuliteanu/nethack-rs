@@ -144,7 +144,7 @@ impl Game {
                 continue; // Still close enough.
             }
             let too_far = self.hero.hero_is_farther_than(at.x, at.y, 5);
-            let t = self.monster_type_of(pet);
+            let t = self.monsters.monster_type_of(&self.catalog, pet);
             if self.objects.get(leash).cursed && !t.breathless() {
                 let dies = too_far || {
                     let loss = self.rng.roll(2);
@@ -262,7 +262,7 @@ impl Game {
             let is = if on == 0 { "cannot be" } else { "is not" };
             self.print_message(&format!("{name} {is} leashed!"));
         } else if on == 0 {
-            let t = self.monster_type_of(monster);
+            let t = self.monsters.monster_type_of(&self.catalog, monster);
             if self.monsters.get(monster).leashed {
                 let name = if spotted {
                     self.monster_name_called(monster)
@@ -536,7 +536,12 @@ impl Game {
             if let Some(monster) = self.level.monster_at_position(x, y) {
                 let m = self.monsters.get(monster);
                 self.context.not_on_head = m.position != (Coord { x, y });
-                if !m.invisible || self.monster_type_of(monster).perceives() {
+                if !m.invisible
+                    || self
+                        .monsters
+                        .monster_type_of(&self.catalog, monster)
+                        .perceives()
+                {
                     return Some(monster);
                 }
             }
@@ -555,7 +560,7 @@ impl Game {
         let Some(monster) = self.first_monster_in_line() else {
             return;
         };
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !t.has_eyes() || self.context.not_on_head {
             return;
         }

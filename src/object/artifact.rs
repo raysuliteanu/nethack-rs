@@ -18,6 +18,7 @@ use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{A_NONE, Catalog, Game, ObjectId};
+use crate::monster::MonsterStore;
 use crate::object::ObjectStore;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::DamageType;
@@ -594,32 +595,6 @@ impl Game {
         }
     }
 
-    /// Whether artifact `artifact` is made to harm monsters like `monster`.
-    /// C: artifact.c:bane_applies()
-    /// C: artifact.c:spec_applies()
-    fn bane_applies_to_monster(
-        &self,
-        artifact: &Artifact,
-        monster: crate::game::MonsterId,
-    ) -> bool {
-        use nethack_data::tables::ids::*;
-        let effects = artifact.special_effects;
-        let t = self.monster_type_of(monster);
-        if effects.contains(SPFX_DMONS) {
-            t.index as u64 == artifact.target
-        } else if effects.contains(SPFX_DCLAS) {
-            t.symbol as u64 == artifact.target
-        } else if effects.contains(SPFX_DFLAG1) {
-            t.flags1.bits() & artifact.target != 0
-        } else if effects.contains(SPFX_DFLAG2) {
-            t.flags2.bits() & artifact.target != 0
-        } else if effects.contains(SPFX_DALIGN) {
-            t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
-        } else {
-            false
-        }
-    }
-
     /// The hero tries to hold `object`, which may hurt them if it is an
     /// artifact.
     /// C: artifact.c:touch_artifact()
@@ -735,7 +710,7 @@ impl Game {
         let artifact = self.objects.artifact_entry(&self.catalog, object);
         // All quest artifacts are self-willed.
         let self_willed = artifact.special_effects.contains(SPFX_INTEL);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // Special monsters trying to take the Amulet, invocation tools or
         // quest item can touch anything except `spec_applies' artifacts.
         let (mut bad_class, mut bad_alignment) = (false, false);
@@ -749,8 +724,39 @@ impl Game {
         }
         // Weapons which attack specific categories of monsters are bad for
         // them even if their alignments happen to match.
-        bad_alignment |= self.bane_applies_to_monster(artifact, monster);
+        bad_alignment |= self
+            .monsters
+            .bane_applies_to_monster(&self.catalog, artifact, monster);
         !(bad_alignment || (bad_class && self_willed))
+    }
+}
+
+impl MonsterStore {
+    /// Whether artifact `artifact` is made to harm monsters like `monster`.
+    /// C: artifact.c:bane_applies()
+    /// C: artifact.c:spec_applies()
+    fn bane_applies_to_monster(
+        &self,
+        catalog: &Catalog,
+        artifact: &Artifact,
+        monster: crate::game::MonsterId,
+    ) -> bool {
+        use nethack_data::tables::ids::*;
+        let effects = artifact.special_effects;
+        let t = self.monster_type_of(catalog, monster);
+        if effects.contains(SPFX_DMONS) {
+            t.index as u64 == artifact.target
+        } else if effects.contains(SPFX_DCLAS) {
+            t.symbol as u64 == artifact.target
+        } else if effects.contains(SPFX_DFLAG1) {
+            t.flags1.bits() & artifact.target != 0
+        } else if effects.contains(SPFX_DFLAG2) {
+            t.flags2.bits() & artifact.target != 0
+        } else if effects.contains(SPFX_DALIGN) {
+            t.alignment == A_NONE || t.alignment.signum() != artifact.alignment
+        } else {
+            false
+        }
     }
 }
 

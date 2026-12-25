@@ -62,7 +62,7 @@ impl Game {
                     (
                         Creature::Monster(steed),
                         crate::object::names::grammar::possessive(&name),
-                        self.monster_body_part(steed, FOOT),
+                        self.monsters.monster_body_part(&self.catalog, steed, FOOT),
                     )
                 }
                 None => (Creature::Hero, "your".to_owned(), self.body_part(FOOT)),
@@ -170,7 +170,12 @@ impl Game {
         // Maybe the thief polymorphed into something without a steal attack,
         // or perhaps while stealing hero's suit the thief took away amulet of
         // life saving.
-        if !near || !self.monster_type_of(monster).has_damage_type(AD_SITM) {
+        if !near
+            || !self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .has_damage_type(AD_SITM)
+        {
             return;
         }
         self.take_stolen_off_bill(object);
@@ -373,7 +378,10 @@ impl Game {
     /// Monster `monster` steals something from the hero.
     /// C: steal.c:steal()
     pub(super) fn monster_steals(&mut self, monster: MonsterId) -> Theft {
-        let monkey = self.monster_type_of(monster).is_animal();
+        let monkey = self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .is_animal();
         let seen = self.can_spot_monster(monster);
         let hero = self.hero.position;
         // The following is true if successful on first of two attacks.
@@ -419,7 +427,10 @@ impl Game {
                 return Theft::Stays; // Already being given.
             }
             let boulder = self.objects.get(loot).kind == BOULDER
-                && !self.monster_type_of(monster).throws_rocks();
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .throws_rocks();
             if !boulder {
                 break loot;
             }
@@ -487,7 +498,7 @@ impl Game {
         // If we just gave a message about removing a worn item and there have
         // been no intervening messages, shorten '<mon> stole <item>' message.
         if self.options.instance_flags.last_msg == PLNMSG_MON_TAKES_OFF_ITEM
-            && self.monster_type_of(monster).symbol == S_NYMPH
+            && self.monsters.monster_type_of(&self.catalog, monster).symbol == S_NYMPH
         {
             name = "She".to_owned();
         }
@@ -609,7 +620,12 @@ impl Game {
         self.monster_pick_up(monster, target);
         let who = self.monster_name_or_someone_upper(monster);
         self.print_message(&format!("{who} steals {what}!"));
-        if self.monster_type_of(monster).can_teleport() && !self.teleport_restricted(monster) {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .can_teleport()
+            && !self.teleport_restricted(monster)
+        {
             self.relocate_monster_with(monster, crate::dungeon::teleport::RLOC_MSG);
         }
         self.encumbrance_message();
@@ -714,7 +730,7 @@ impl Game {
     /// `name`'s attack steals from the hero, and the thief runs off with it.
     /// C: uhitm.c:mhitm_ad_sedu()
     pub(super) fn thief_runs_off(&mut self, monster: MonsterId, what: Option<String>) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if !t.is_animal() {
             self.thief_vanishes(monster);
         } else if let Some(what) = what

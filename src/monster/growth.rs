@@ -286,7 +286,10 @@ impl Game {
         let clone = self.monsters.insert(copy);
         self.level.monsters = Some(clone);
         self.monsters.place_monster(&mut self.level, clone, x, y);
-        let light = self.monster_type_of(clone).emits_light();
+        let light = self
+            .monsters
+            .monster_type_of(&self.catalog, clone)
+            .emits_light();
         if light != 0 {
             self.new_light_source(
                 x,

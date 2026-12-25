@@ -113,7 +113,11 @@ impl Game {
             // Sleep for N turns uses mtmp->mfrozen, but so does paralysis so
             // we leave mfrozen monsters alone.
             self.wake_message(id, false);
-            let unique = self.monster_type_of(id).generation_flags.intersects(G_UNIQ);
+            let unique = self
+                .monsters
+                .monster_type_of(&self.catalog, id)
+                .generation_flags
+                .intersects(G_UNIQ);
             let m = self.monsters.get_mut(id);
             m.sleeping = false;
             // Wake indeterminate sleep.
@@ -193,7 +197,13 @@ impl Game {
             self.adjust_alignment(-1); // Attacking peaceful monsters is bad.
         }
         let m = self.monsters.get(monster);
-        if self.monster_type_of(monster).humanoid() || m.is_shopkeeper || m.is_guard {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .humanoid()
+            || m.is_shopkeeper
+            || m.is_guard
+        {
             if self.display.vision.could_see(m.position.x, m.position.y) {
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} gets angry!"));
@@ -377,7 +387,10 @@ impl Game {
         let (mut count, mut near, mut seen, mut slept) = (0, 0, 0, 0);
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            if m.is_dead() || !self.monster_type_of(id).is_watch() || !m.peaceful {
+            if m.is_dead()
+                || !self.monsters.monster_type_of(&self.catalog, id).is_watch()
+                || !m.peaceful
+            {
                 continue;
             }
             count += 1;
@@ -434,7 +447,10 @@ impl Game {
     pub(crate) fn pacify_guards(&mut self) {
         for id in self.monsters.monster_chain(self.level.monsters) {
             let m = self.monsters.get(id);
-            if !m.is_dead() && !m.is_off_map() && self.monster_type_of(id).is_watch() {
+            if !m.is_dead()
+                && !m.is_off_map()
+                && self.monsters.monster_type_of(&self.catalog, id).is_watch()
+            {
                 self.monsters.get_mut(id).peaceful = true;
             }
         }
@@ -449,7 +465,7 @@ impl Game {
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         let hero = self.hero.position;
         let adjacent = (x - hero.x).abs() <= 1 && (y - hero.y).abs() <= 1;
-        if self.monster_type_of(monster).sound == MS_SHRIEK && adjacent {
+        if self.monsters.monster_type_of(&self.catalog, monster).sound == MS_SHRIEK && adjacent {
             if !self.hero.deaf() {
                 let name = self.monster_name_upper(monster);
                 self.print_message(&format!("{name} shrieks."));
@@ -473,7 +489,8 @@ impl Game {
         }
         if species == PM_MEDUSA && self.display.vision.could_see(x, y) {
             let gaze = self
-                .monster_type_of(monster)
+                .monsters
+                .monster_type_of(&self.catalog, monster)
                 .attacks
                 .into_iter()
                 .find(|a| a.kind == AT_GAZE);

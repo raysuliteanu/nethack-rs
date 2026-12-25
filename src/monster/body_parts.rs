@@ -8,7 +8,9 @@
 //! The names of body parts for each kind of monster, and the hero's.
 //! C: polyself.c
 
+use crate::game::Catalog;
 use crate::game::{Game, Hero};
+use crate::monster::MonsterStore;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
 
@@ -22,15 +24,18 @@ impl Game {
             part,
         )
     }
+}
 
+impl MonsterStore {
     /// The name of monster `monster`'s body part `part`.
     /// C: polyself.c:mbodypart()
     pub(crate) fn monster_body_part(
         &self,
+        catalog: &Catalog,
         monster: crate::game::MonsterId,
         part: usize,
     ) -> &'static str {
-        body_part_of(&self.monster_type_of(monster), part)
+        body_part_of(&self.monster_type_of(catalog, monster), part)
     }
 }
 

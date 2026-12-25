@@ -251,7 +251,7 @@ impl Game {
         if m.sleeping {
             self.wake_monsters_near(x, y, 1);
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         // The Wiz, Medusa and the quest nemeses aren't even made peaceful.
         if self.monsters.get(monster).is_wizard
             || species == PM_MEDUSA
@@ -406,7 +406,11 @@ impl Game {
         if is_worm {
             self.see_worm_segments(monster);
         }
-        if self.monster_type_of(monster).has_attack_type(AT_WEAP) {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, monster)
+            .has_attack_type(AT_WEAP)
+        {
             self.monsters.get_mut(monster).weapon_check = NEED_HTH_WEAPON;
             self.monster_wields_item(monster);
         }
@@ -448,7 +452,11 @@ impl Game {
                 && self.creature_type(Creature::Hero).has_eyes()
             {
                 let name = self.monster_name_upper(monster);
-                let line = if self.monster_type_of(monster).has_eyes() {
+                let line = if self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .has_eyes()
+                {
                     let how = if self.monsters.get(monster).peaceful {
                         "seems unable"
                     } else {

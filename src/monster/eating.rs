@@ -15,6 +15,7 @@ use crate::dungeon::level::{ROWNO, RoomKind};
 use crate::game::Catalog;
 use crate::game::Context;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::monster::MonsterStore;
 use crate::monster::movement::MonsterMeal;
 use crate::monster::traits::Creature;
 use crate::object::ObjectStore;
@@ -109,7 +110,10 @@ impl Game {
         }
         if grows {
             let level = i32::from(self.monsters.get(monster).level);
-            if !is_pet || level < i32::from(self.monster_type_of(monster).level) + 15 {
+            if !is_pet
+                || level
+                    < i32::from(self.monsters.monster_type_of(&self.catalog, monster).level) + 15
+            {
                 self.grow_up_monster(monster, None);
             }
         }
@@ -118,7 +122,8 @@ impl Game {
                 .flags
                 .intersects(G_GENOD);
             if self
-                .monster_type_of(monster)
+                .monsters
+                .monster_type_of(&self.catalog, monster)
                 .polymorphs_when_stoned(genocided)
             {
                 self.golem_turns_to_stone(monster);
@@ -220,7 +225,11 @@ impl Game {
         };
         let bit = crate::object::worn::resistance_to_monster_resistance(property);
         // Don't give message if it already had this property intrinsically.
-        let innate = u16::from(self.monster_type_of(monster).resists);
+        let innate = u16::from(
+            self.monsters
+                .monster_type_of(&self.catalog, monster)
+                .resists,
+        );
         let had = (innate | self.monsters.get(monster).intrinsics) & bit != 0;
         self.monsters.get_mut(monster).intrinsics |= bit;
         if !had && self.can_see_monster(monster) {
@@ -367,7 +376,7 @@ impl Game {
                 || (self.objects.get(object).poisoned() && !self.resists_poison(creature))
                 || (self.objects.is_petrifying_food(&self.catalog, object) && !self.resists_stoning(creature))
                 || (kind == GLOB_OF_GREEN_SLIME
-                    && !self.monster_type_of(monster).slimeproof())
+                    && !self.monsters.monster_type_of(&self.catalog, monster).slimeproof())
             {
                 // Engulf.
                 engulfed += 1;
@@ -543,7 +552,7 @@ impl Game {
             }
             let o = self.objects.get(object);
             if o.kind == CORPSE
-                && self.monster_type_of(monster).symbol != S_NYMPH
+                && self.monsters.monster_type_of(&self.catalog, monster).symbol != S_NYMPH
                 // Let a handful of corpse types thru to can_carry().
                 && !self.objects.species_of_corpse(&self.catalog, object).touch_petrifies()
                 && o.corpse_species != i32::from(PM_LIZARD.0)
@@ -597,27 +606,6 @@ impl Game {
             .sum()
     }
 
-    /// The most that monster `monster` can carry.
-    /// C: mon.c:max_mon_load()
-    pub(super) fn monster_max_load(&self, monster: MonsterId) -> i32 {
-        let t = self.monster_type_of(monster);
-        // Base monster carrying capacity is equal to human maximum carrying
-        // capacity, or half human maximum if not strong. (For a polymorphed
-        // player, the value used would be the non-polymorphed carrying
-        // capacity instead of max/half max).
-        let mut load = if t.corpse_weight == 0 {
-            MAX_CARRYING_CAPACITY * i64::from(t.size) / i64::from(MZ_HUMAN)
-        } else if !t.is_strong() || t.corpse_weight > HUMAN_WEIGHT {
-            MAX_CARRYING_CAPACITY * i64::from(t.corpse_weight) / i64::from(HUMAN_WEIGHT)
-        } else {
-            MAX_CARRYING_CAPACITY // Strong monsters w/ cwt <= WT_HUMAN.
-        };
-        if !t.is_strong() {
-            load /= 2;
-        }
-        load.max(1) as i32
-    }
-
     /// Whether touching `object` does not harm monster `monster`.
     /// C: mon.c:can_touch_safely()
     pub(super) fn can_touch_safely(&mut self, monster: MonsterId, object: ObjectId) -> bool {
@@ -635,7 +623,11 @@ impl Game {
         }
         if self.objects.material(&self.catalog, object) == SILVER
             && self.monsters.get(monster).hates_silver()
-            && (o.kind != BELL_OF_OPENING || !self.monster_type_of(monster).is_covetous())
+            && (o.kind != BELL_OF_OPENING
+                || !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .is_covetous())
         {
             return false;
         }
@@ -646,7 +638,7 @@ impl Game {
     /// C: mon.c:can_carry()
     pub(crate) fn monster_can_carry(&mut self, monster: MonsterId, object: ObjectId) -> i32 {
         const LARGEST_INT: i32 = 32767;
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.cant_pick_up() || !self.can_touch_safely(monster, object) {
             return 0;
         }
@@ -689,7 +681,9 @@ impl Game {
         if t.symbol == S_NYMPH {
             return if class == ROCK_CLASS { 0 } else { quantity };
         }
-        if self.monster_load(monster) + weight > self.monster_max_load(monster) {
+        if self.monster_load(monster) + weight
+            > self.monsters.monster_max_load(&self.catalog, monster)
+        {
             return 0;
         }
         quantity
@@ -700,7 +694,7 @@ impl Game {
     /// C: hack.c:cant_squeeze_thru(), for a monster
     pub(super) fn monster_cant_squeeze_through(&self, monster: MonsterId) -> bool {
         const TOO_MUCH_FOR_DIAGONAL: i32 = 600;
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.passes_walls() {
             return false;
         }
@@ -803,10 +797,38 @@ impl Game {
             self.update_location(x, y);
         }
     }
+}
+
+impl MonsterStore {
+    /// The most that monster `monster` can carry.
+    /// C: mon.c:max_mon_load()
+    pub(super) fn monster_max_load(&self, catalog: &Catalog, monster: MonsterId) -> i32 {
+        let t = self.monster_type_of(catalog, monster);
+        // Base monster carrying capacity is equal to human maximum carrying
+        // capacity, or half human maximum if not strong. (For a polymorphed
+        // player, the value used would be the non-polymorphed carrying
+        // capacity instead of max/half max).
+        let mut load = if t.corpse_weight == 0 {
+            MAX_CARRYING_CAPACITY * i64::from(t.size) / i64::from(MZ_HUMAN)
+        } else if !t.is_strong() || t.corpse_weight > HUMAN_WEIGHT {
+            MAX_CARRYING_CAPACITY * i64::from(t.corpse_weight) / i64::from(HUMAN_WEIGHT)
+        } else {
+            MAX_CARRYING_CAPACITY // Strong monsters w/ cwt <= WT_HUMAN.
+        };
+        if !t.is_strong() {
+            load /= 2;
+        }
+        load.max(1) as i32
+    }
 
     /// The name of monster `monster`'s body part `part`, in the plural.
-    pub(super) fn monster_body_parts(&self, monster: MonsterId, part: usize) -> String {
-        let part = self.monster_body_part(monster, part);
+    pub(super) fn monster_body_parts(
+        &self,
+        catalog: &Catalog,
+        monster: MonsterId,
+        part: usize,
+    ) -> String {
+        let part = self.monster_body_part(catalog, monster, part);
         String::from_utf8_lossy(&make_plural(part.as_bytes())).into_owned()
     }
 }

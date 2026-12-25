@@ -78,7 +78,11 @@ impl Game {
                     self.monster_drop_special_objects(monster); // Drop Amulet.
                 } else if self.stays_behind(monster) {
                     if leashed {
-                        let whose = if !self.monster_type_of(monster).humanoid() {
+                        let whose = if !self
+                            .monsters
+                            .monster_type_of(&self.catalog, monster)
+                            .humanoid()
+                        {
                             "Its"
                         } else if self.monsters.get(monster).female {
                             "Her"
@@ -479,7 +483,7 @@ impl Game {
         }
         // Check to see if it would have died as a pet; if so, go wild instead of
         // dying the next time we call dog_move().
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if (t.carnivorous() || t.herbivorous())
             && let Some(hungry) = self
                 .monsters
@@ -547,7 +551,7 @@ impl Game {
                     crate::monster::shapechange::shapeshifter_of(m.species).unwrap_or(NON_PM);
             }
             let (x, y, sleeping) = (m.position.x, m.position.y, m.sleeping);
-            if sleeping && self.monster_type_of(monster).symbol == S_MIMIC {
+            if sleeping && self.monsters.monster_type_of(&self.catalog, monster).symbol == S_MIMIC {
                 self.set_mimic_appearance(monster);
                 self.update_location(x, y);
             }
@@ -573,7 +577,7 @@ impl Game {
             let (x, y) = (m.position.x, m.position.y);
             self.update_location(x, y);
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.is_were() && t.symbol != S_HUMAN {
             self.change_were(monster);
         }
@@ -641,7 +645,12 @@ impl Game {
             if self.monsters.get(monster).worm_number != 0 {
                 self.level.place_worm_segments(&self.monsters, monster);
             }
-            if undetected && self.monster_type_of(monster).hides_under() {
+            if undetected
+                && self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .hides_under()
+            {
                 self.hide_under(monster);
             }
             if !passing_through {
@@ -659,7 +668,7 @@ impl Game {
             // Its attitude is to the new character; shopkeepers will reset
             // based on name.
             if !self.monsters.get(monster).is_shopkeeper {
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 let same_alignment = self.hero.alignment.kind.signum() == t.alignment.signum();
                 let peaceful = (t.is_unicorn() && same_alignment) || self.peace_minded(&t);
                 self.monsters.get_mut(monster).peaceful = peaceful;

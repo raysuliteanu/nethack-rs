@@ -351,7 +351,8 @@ impl Game {
             && !self.hero.stuck_to.is_some_and(|engulfer| {
                 self.hero.swallowed
                     && self
-                        .monster_type_of(engulfer)
+                        .monsters
+                        .monster_type_of(&self.catalog, engulfer)
                         .attack_for_damage_type(AT_ENGL, Some(AD_BLND))
                         .is_some()
             })
@@ -949,7 +950,9 @@ impl Game {
             // Barrier between you and the floor.
             let drops = verb_tense(Some(what), "drop");
             let whose = possessive(&self.monster_name(engulfer));
-            let stomach = self.monster_body_part(engulfer, STOMACH);
+            let stomach = self
+                .monsters
+                .monster_body_part(&self.catalog, engulfer, STOMACH);
             self.print_message(&format!("{what} {drops} into {whose} {stomach}."));
         } else {
             let how = verb_tense(Some(what), if blind { "land" } else { "appear" });
@@ -2637,7 +2640,13 @@ impl Game {
                     self.monsters.get_mut(demon).strategy &= !STRAT_APPEARMSG;
                 }
                 self.you(&format!("have summoned {name}!"));
-                if own.signum() == self.monster_type_of(demon).alignment.signum() {
+                if own.signum()
+                    == self
+                        .monsters
+                        .monster_type_of(&self.catalog, demon)
+                        .alignment
+                        .signum()
+                {
                     self.monsters.get_mut(demon).peaceful = true;
                 }
                 self.you("are terrified, and unable to move.");
@@ -2747,7 +2756,7 @@ impl Game {
         {
             return;
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let level = self.hero.experience_level;
         if m.peaceful
             || !(t.is_undead() || m.is_vampire_shapeshifter() || (t.is_demon() && level > 30 / 2))

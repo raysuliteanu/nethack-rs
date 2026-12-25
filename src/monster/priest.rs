@@ -72,7 +72,12 @@ impl Game {
         let (mut what, code) = if hallucinating {
             self.random_monster_name_and_code()
         } else {
-            (self.monster_species_name(monster).to_owned(), None)
+            (
+                self.monsters
+                    .monster_species_name(&self.catalog, monster)
+                    .to_owned(),
+                None,
+            )
         };
         if !is_priest && !is_minion {
             return what;
@@ -82,7 +87,7 @@ impl Game {
             what = if hallucinating {
                 "poohbah"
             } else if !aligned_priest && !high_priest {
-                self.monster_species_name(monster)
+                self.monsters.monster_species_name(&self.catalog, monster)
             } else if female {
                 "priestess"
             } else {
@@ -131,7 +136,7 @@ impl Game {
             || self.monster_next_to_hero(monster)
             || self.program.state.game_over
         {
-            let alignment = self.monster_alignment_type(monster);
+            let alignment = self.monsters.monster_alignment_type(&self.catalog, monster);
             name.push_str(" of ");
             name.push_str(&self.hero_extras.god_name_perhaps_hallucinated(
                 &mut self.rng,
@@ -145,7 +150,7 @@ impl Game {
     /// Whether priest or minion `monster` serves the hero's alignment.
     /// C: priest.c:p_coaligned()
     pub(crate) fn is_coaligned(&self, monster: MonsterId) -> bool {
-        self.hero.alignment.kind == self.monster_alignment_type(monster)
+        self.hero.alignment.kind == self.monsters.monster_alignment_type(&self.catalog, monster)
     }
 
     /// Whether priest `priest` is in the temple it tends, shrine or not.
@@ -198,7 +203,7 @@ impl Game {
     /// Whether the hero's sanctuary keeps monster `monster` away.
     /// C: priest.c:in_your_sanctuary(), given a monster
     pub(super) fn monster_in_hero_sanctuary(&self, monster: MonsterId) -> bool {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.is_minion() || t.is_rider() {
             return false;
         }
@@ -972,11 +977,17 @@ impl Game {
         self.level
             .monster_in_own_temple(&self.hero, self.monsters.get(priest))
     }
+}
 
+impl MonsterStore {
     /// A monster's alignment, its minion alignment if it is one.
     /// C: priest.c:mon_aligntyp()
-    pub(crate) fn monster_alignment_type(&self, monster: crate::game::MonsterId) -> i8 {
-        let m = self.monster(monster);
+    pub(crate) fn monster_alignment_type(
+        &self,
+        catalog: &Catalog,
+        monster: crate::game::MonsterId,
+    ) -> i8 {
+        let m = self.get(monster);
         let extra = m.extensions.as_ref();
         let alignment = if m.is_priest {
             extra
@@ -989,7 +1000,7 @@ impl Game {
                 .expect("a minion has EMIN")
                 .alignment
         } else {
-            self.catalog.monster_types[m.species.index()].alignment
+            catalog.monster_types[m.species.index()].alignment
         };
         if alignment == crate::game::A_NONE {
             crate::game::A_NONE

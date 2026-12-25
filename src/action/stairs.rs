@@ -81,7 +81,11 @@ impl Game {
         }
         let how = if !self.hero.swallowed {
             "being held"
-        } else if self.monster_type_of(holder).digests() {
+        } else if self
+            .monsters
+            .monster_type_of(&self.catalog, holder)
+            .digests()
+        {
             "swallowed"
         } else {
             "engulfed"

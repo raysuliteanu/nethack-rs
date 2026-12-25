@@ -238,7 +238,7 @@ impl Game {
                 !g.can_spot_monster(m) || it.undetected || it.appearance_kind() != 0
             });
             if let Some(monster) = hidden {
-                let t = g.monster_type_of(monster);
+                let t = g.monsters.monster_type_of(&g.catalog, monster);
                 let m = g.monsters.get(monster);
                 let (mimics, undetected) = (m.appearance_kind() != 0, m.undetected);
                 let hides = t.is_hider() || t.hides_under() || t.symbol == S_EEL;

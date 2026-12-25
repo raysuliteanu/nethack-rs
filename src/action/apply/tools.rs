@@ -755,7 +755,8 @@ impl Game {
     /// C: apply.c:use_stethoscope()
     pub(super) fn use_stethoscope(&mut self, object: ObjectId) -> i32 {
         let engulfer = self.hero.stuck_to.filter(|_| self.hero.swallowed);
-        let interferes = engulfer.filter(|&m| self.monster_type_of(m).is_whirly());
+        let interferes =
+            engulfer.filter(|&m| self.monsters.monster_type_of(&self.catalog, m).is_whirly());
         let odds = if self.hero_extras.role.species == PM_HEALER {
             10
         } else {
@@ -1033,7 +1034,11 @@ impl Game {
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             if hero_sees_it {
                 let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-                let stomach = self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
+                let stomach = self.monsters.monster_body_part(
+                    &self.catalog,
+                    engulfer,
+                    crate::monster::body_parts::STOMACH,
+                );
                 self.you(&format!("reflect {whose} {stomach}."));
             }
         } else if self.underwater() {
@@ -1103,7 +1108,11 @@ impl Game {
             self.zap_yourself(object, true);
         } else if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
-            let stomach = self.monster_body_part(engulfer, crate::monster::body_parts::STOMACH);
+            let stomach = self.monsters.monster_body_part(
+                &self.catalog,
+                engulfer,
+                crate::monster::body_parts::STOMACH,
+            );
             self.you(&format!("take a picture of {whose} {stomach}."));
         } else if dz != 0 {
             let what = if dz > 0 {
@@ -1450,11 +1459,17 @@ impl Game {
         } else if self.hero.stunned() {
             Some("while stunned")
         } else if let Some(engulfer) = engulfer {
-            Some(if self.monster_type_of(engulfer).digests() {
-                "while swallowed"
-            } else {
-                "while engulfed"
-            })
+            Some(
+                if self
+                    .monsters
+                    .monster_type_of(&self.catalog, engulfer)
+                    .digests()
+                {
+                    "while swallowed"
+                } else {
+                    "while engulfed"
+                },
+            )
         } else if self.underwater() {
             Some("underwater")
         } else if self.hero.levitation() {

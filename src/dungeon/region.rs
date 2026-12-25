@@ -587,7 +587,7 @@ impl Game {
         use crate::monster::positions::PoisonGasEffect;
         use crate::monster::traits::Creature;
         use nethack_data::tables::ids::{AD_DRST, PM_FOG_CLOUD};
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.position.x, m.position.y, m.species);
         let region = &mut self.level.regions[cloud_region];

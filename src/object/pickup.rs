@@ -192,7 +192,11 @@ impl Game {
         if self.monsters.get(engulfer).inventory.is_some() {
             return true;
         }
-        if self.monster_type_of(engulfer).digests() {
+        if self
+            .monsters
+            .monster_type_of(&self.catalog, engulfer)
+            .digests()
+        {
             let whose = crate::object::names::grammar::possessive(&self.monster_name(engulfer));
             self.you(&format!("pick up {whose} tongue."));
             self.print_message("But it's kind of slimy, so you drop it.");
@@ -867,7 +871,11 @@ impl Game {
                 .stuck_to
                 .expect("a swallowed hero has an engulfer");
             if flags.in_inventory_order && !objects.is_empty() {
-                let how = if self.monster_type_of(engulfer).digests() {
+                let how = if self
+                    .monsters
+                    .monster_type_of(&self.catalog, engulfer)
+                    .digests()
+                {
                     "Swallowed"
                 } else {
                     "Engulfed"

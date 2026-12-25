@@ -119,7 +119,7 @@ impl Game {
                 }
             }
         }
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         if t.is_hider() {
             if self.hide_again(monster) {
                 return false;
@@ -178,7 +178,7 @@ impl Game {
     fn one_monster_distress(&mut self, monster: MonsterId) {
         // Must check non-moving monsters once a turn in case they managed to
         // end up in water or lava.
-        if self.monster_type_of(monster).speed == 0 {
+        if self.monsters.monster_type_of(&self.catalog, monster).speed == 0 {
             if self.display.vision.full_recalc {
                 self.recalculate_vision(0);
             }
@@ -219,7 +219,12 @@ impl Game {
     /// on with its meal.
     /// C: monmove.c:mon_regen()
     fn regenerate_monster(&mut self, monster: MonsterId, digest_meal: bool) {
-        if self.clock.moves % 20 == 0 || self.monster_type_of(monster).regenerates() {
+        if self.clock.moves % 20 == 0
+            || self
+                .monsters
+                .monster_type_of(&self.catalog, monster)
+                .regenerates()
+        {
             self.monsters.heal_monster(monster, 1, 0);
         }
         let m = self.monsters.get_mut(monster);
@@ -244,7 +249,7 @@ impl Game {
         old: Option<nethack_data::tables::MonsterType>,
     ) -> bool {
         use crate::monster::{CANDROWN_VS_LIQUID, NONFLYER_VS_LIQUID};
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let position = self.monsters.get(monster).position;
         let (x, y) = (position.x, position.y);
         let mut changed = false;
@@ -314,7 +319,7 @@ impl Game {
     fn monster_in_liquid_core(&mut self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
         let (x, y, species) = (m.position.x, m.position.y, m.species);
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let creature = Creature::Monster(monster);
         let water_wall = self.level.is_water_wall(x, y);
         let water_level = self.topology.is_named(self.hero.level, "water");
@@ -416,7 +421,12 @@ impl Game {
             }
             // Life-saved, or changed into something that survives.
             let m = self.monsters.get(monster).clone();
-            if !self.monster_in_air(&m) && !self.monster_type_of(monster).likes_lava() {
+            if !self.monster_in_air(&m)
+                && !self
+                    .monsters
+                    .monster_type_of(&self.catalog, monster)
+                    .likes_lava()
+            {
                 self.fire_damage_chain(m.inventory, false, false, m.position);
                 if !self.relocate_monster_with(monster, RLOC_MSG) {
                     self.deal_with_overcrowding(monster);
@@ -532,7 +542,7 @@ impl Game {
     /// could not see it.
     /// C: mon.c:hide_monst()
     pub(super) fn hide_monster(&mut self, monster: MonsterId) {
-        let t = self.monster_type_of(monster);
+        let t = self.monsters.monster_type_of(&self.catalog, monster);
         let hides_under = t.hides_under() || t.symbol == S_EEL;
         let m = self.monsters.get(monster);
         if !(t.is_hider() || hides_under) || m.undetected || m.appearance_kind() != 0 {
@@ -682,7 +692,7 @@ impl Game {
                     m.appearance_kind(),
                     APPEARANCE_FURNITURE | APPEARANCE_OBJECT
                 );
-                let t = self.monster_type_of(monster);
+                let t = self.monsters.monster_type_of(&self.catalog, monster);
                 if !disguised
                     && (self.hero.hallucination() || (!m.peaceful && !t.has_no_attacks()))
                     && (!t.is_hider() || !m.undetected)
