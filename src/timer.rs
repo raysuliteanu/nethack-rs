@@ -15,6 +15,7 @@
 //! C: timeout.c
 
 use crate::display::Display;
+use crate::game::Clock;
 use crate::game::Hero;
 use crate::game::{Game, LevelExtras, MonsterId, ObjectId};
 use crate::hero::attributes::TIMEOUT;
@@ -243,26 +244,21 @@ impl LevelExtras {
             .find(|t| t.function_index == index_of_function && t.argument == arg)
             .map_or(0, |t| t.timeout)
     }
-}
 
-impl Game {
     /// How long until level timer `function_index` at `at` goes off; 0
     /// if there is none.
     /// C: timeout.c:spot_time_left()
     /// C: timeout.c:spot_time_expires()
-    pub(crate) fn spot_time_left(&self, at: Coord, function_index: i16) -> i64 {
+    pub(crate) fn spot_time_left(&self, clock: &Clock, at: Coord, function_index: i16) -> i64 {
         let arg = TimerArg::Location(at);
-        self.level_extras
-            .timers
+        self.timers
             .iter()
             .find(|t| {
                 t.kind == TIMER_LEVEL && t.function_index == function_index && t.argument == arg
             })
-            .map_or(0, |t| t.timeout - self.clock.moves)
+            .map_or(0, |t| t.timeout - clock.moves)
     }
-}
 
-impl LevelExtras {
     /// Stops every level timer `function_index` at `(x, y)`. MELT_ICE_AWAY, the
     /// only level timer, has no cleanup function.
     /// C: timeout.c:spot_stop_timers()
@@ -1675,7 +1671,8 @@ impl Game {
             let (x, y) = self
                 .object_location(object)
                 .expect("begin_burn: can't get obj position");
-            self.new_light_source(
+            self.level_extras.new_light_source(
+                &mut self.display,
                 x,
                 y,
                 radius,

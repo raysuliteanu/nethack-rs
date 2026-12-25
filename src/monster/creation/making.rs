@@ -806,7 +806,8 @@ impl Game {
         if light_range > 0 {
             let m = self.monster(monster);
             let (monster_x, monster_y) = (m.position.x, m.position.y);
-            self.new_light_source(
+            self.level_extras.new_light_source(
+                &mut self.display,
                 monster_x,
                 monster_y,
                 light_range as i16,

@@ -9,6 +9,8 @@
 //! around them.
 //! C: light.c
 
+use crate::display::Display;
+use crate::game::LevelExtras;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::object::ObjectStore;
 use nethack_data::support::coord::Coord;
@@ -66,17 +68,27 @@ impl Game {
             self.impossible(&format!("del_light_source: not found type={type_}, id=0x0"));
         }
     }
+}
 
+impl LevelExtras {
     /// Adds a light of `range` at (`x`, `y`) to the front of the list.
     ///
     /// C reports an illegal range with impossible() and adds nothing.
     /// C: light.c:new_light_source()
     /// C: light.c:new_light_core()
-    pub(crate) fn new_light_source(&mut self, x: i16, y: i16, range: i16, type_: i16, id: LightId) {
+    pub(crate) fn new_light_source(
+        &mut self,
+        display: &mut Display,
+        x: i16,
+        y: i16,
+        range: i16,
+        type_: i16,
+        id: LightId,
+    ) {
         if !(0..=MAX_RADIUS).contains(&range) || range == 0 {
             return;
         }
-        self.level_extras.lights.insert(
+        self.lights.insert(
             0,
             LightSource {
                 position: Coord { x, y },
@@ -87,7 +99,7 @@ impl Game {
             },
         );
         // Make the light show up.
-        self.display.vision.full_recalc = true;
+        display.vision.full_recalc = true;
     }
 }
 

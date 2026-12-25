@@ -443,7 +443,14 @@ impl Game {
                 // A radius of 1 is undetectable.
                 let radius = new_light.max(2);
                 let (x, y) = (self.hero.position.x, self.hero.position.y);
-                self.new_light_source(x, y, radius as i16, LS_MONSTER, LightId::Hero);
+                self.level_extras.new_light_source(
+                    &mut self.display,
+                    x,
+                    y,
+                    radius as i16,
+                    LS_MONSTER,
+                    LightId::Hero,
+                );
             }
         }
     }

@@ -1279,7 +1279,11 @@ impl Game {
             return self.water_body_name(x, y);
         }
         // How soon it melts, if it does.
-        let left = self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY);
+        let left = self.level_extras.spot_time_left(
+            &self.clock,
+            Coord { x, y },
+            crate::timer::MELT_ICE_AWAY,
+        );
         let (rating, how) = match left {
             0 => (0, "solid"),
             1001.. => (1, "sturdy"),

@@ -655,7 +655,8 @@ impl Game {
         if new_light != 0 {
             let m = self.monsters.get(monster);
             let (x, y) = (m.position.x, m.position.y);
-            self.new_light_source(
+            self.level_extras.new_light_source(
+                &mut self.display,
                 x,
                 y,
                 new_light as i16,

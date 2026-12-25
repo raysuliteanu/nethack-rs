@@ -1310,7 +1310,12 @@ impl Game {
         };
         if gone {
             // Make sure there's no such timer.
-            if self.spot_time_left(Coord { x, y }, crate::timer::MELT_ICE_AWAY) != 0 {
+            if self.level_extras.spot_time_left(
+                &self.clock,
+                Coord { x, y },
+                crate::timer::MELT_ICE_AWAY,
+            ) != 0
+            {
                 self.level_extras
                     .spot_stop_timers(x, y, crate::timer::MELT_ICE_AWAY);
             }
