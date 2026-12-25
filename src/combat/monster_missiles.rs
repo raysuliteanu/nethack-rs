@@ -875,7 +875,10 @@ impl Game {
     /// C: mthrowu.c:hit_bars()
     pub(crate) fn acid_hits_bars(&mut self, x: i16, y: i16) {
         use crate::dungeon::level::W_NONDIGGABLE;
-        let cell = self.level.cell(Coord { x, y }).expect("on the map");
+        let cell = self
+            .level
+            .cell(Coord { x, y })
+            .expect("acid_hits_bars() is given bars, which are on the map");
         let dissolves = cell.door_flags & W_NONDIGGABLE == 0;
         if self.display.vision.can_see_location(x, y) && dissolves {
             self.print_message_the("iron bars are dissolved!");
@@ -1233,7 +1236,7 @@ impl Game {
     /// `missile`, thrown by monster `monster`, flies back to it.
     /// C: mthrowu.c:return_from_mtoss()
     fn missile_returns(&mut self, monster: MonsterId, mut missile: ObjectId, tethered: bool) {
-        assert!(tethered, "only tethered weapons return to monsters");
+        assert!(tethered, "returns is set only for a tethered weapon");
         let m = self.monsters.get(monster);
         let impaired = m.confused || m.stunned || m.blinded_timeout != 0;
         let (mut x, mut y) = (

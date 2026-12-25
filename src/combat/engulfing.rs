@@ -444,7 +444,10 @@ impl Game {
         if self.hero.eyes_blinded() || !self.hero.swallowed {
             return false;
         }
-        let engulfer = self.hero.stuck_to.expect("what swallowed the hero");
+        let engulfer = self
+            .hero
+            .stuck_to
+            .expect("a swallowed hero is held by the engulfer");
         let t = self.monsters.monster_type_of(&self.catalog, engulfer);
         let Some(attack) = t.attack_for_damage_type(AT_ENGL, Some(AD_BLND)).copied() else {
             return false;

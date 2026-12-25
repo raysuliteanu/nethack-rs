@@ -505,7 +505,8 @@ impl Game {
             }
             format!("{that} {name} {are}")
         } else if crate::display::glyph_is_monster(glyph) {
-            let species = crate::display::glyph_species(glyph).expect("a monster glyph");
+            let species =
+                crate::display::glyph_species(glyph).expect("glyph_is_monster() checked the glyph");
             let shown = &self.catalog.monster_types[species.index()];
             let name = crate::monster::names::species_name(shown, m.female);
             format!("Wait!  That {name} is really")
@@ -1148,7 +1149,7 @@ impl Game {
         let mut may_knock_back = false;
         let mut already_killed = false;
         if let Some(joust) = blow.joust {
-            let lance = object.expect("a lance to joust with");
+            let lance = object.expect("only a lance jousts");
             already_killed = self.joust_hits(monster, lance, joust, &mut blow);
             if joust == Joust::BreaksLance {
                 object = None;
@@ -1207,7 +1208,7 @@ impl Game {
         self.report_blow(monster, object, destroyed, &blow);
         if blow.dries {
             // Damaging non-shade with a wet towel.
-            self.dry_a_towel(object.expect("a wet towel"), -1, true);
+            self.dry_a_towel(object.expect("only a wet towel dries"), -1, true);
         }
         if blow.silver {
             self.report_silver(monster, &blow);
@@ -1219,7 +1220,9 @@ impl Game {
         // obj->opoisoned was cleared above and any message referring to
         // "poisoned <obj>" has now been given.
         if wears_off {
-            blow.name = self.object_name_with_corpse(object.expect("a poisoned object"));
+            blow.name = self.object_name_with_corpse(
+                object.expect("only a poisoned object's poison wears off"),
+            );
         }
         if resisted {
             let name = self.monster_name(monster);
@@ -2250,7 +2253,7 @@ impl Game {
         }
         let mark = exclamation(blow.damage);
         if thrown {
-            let name = self.missile_name(object.expect("a missile"));
+            let name = self.missile_name(object.expect("only an object is thrown"));
             self.report_missile(&name, monster, "hit", mark);
         } else if !self.flags.verbose {
             self.you("hit it.");

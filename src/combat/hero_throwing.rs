@@ -589,7 +589,10 @@ impl Game {
         if self.hero_extras.worn.ball == Some(object) {
             self.context.flight_is_over(true);
         } else {
-            let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero is held by the engulfer");
             self.monster_pick_up(engulfer, object); // Clears the thrown object.
             self.context.flight_is_over(false);
         }
@@ -747,7 +750,10 @@ impl Game {
                     };
                 }
             }
-            let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero is held by the engulfer");
             let m = self.monsters.get(engulfer);
             self.context.projectile_position = m.position;
             if tether.is_some() {
@@ -1261,7 +1267,10 @@ impl Game {
         self.remove_from_inventory(gold);
         let hero = self.hero.position;
         if self.hero.swallowed {
-            let engulfer = self.hero.stuck_to.expect("the hero is swallowed");
+            let engulfer = self
+                .hero
+                .stuck_to
+                .expect("a swallowed hero is held by the engulfer");
             let mut name = self.monster_name(engulfer);
             if self
                 .monsters
@@ -1696,8 +1705,8 @@ impl Game {
         let symbols = [S_boomleft, S_boomright];
         let mut shown = usize::from(!counterclockwise);
         let mut hits = (i32::from(self.objects.get(object).special) + 1).max(1);
-        let mut direction =
-            crate::command::direction_from_delta(dx, dy).expect("thrown in some direction");
+        let mut direction = crate::command::direction_from_delta(dx, dy)
+            .expect("throwing at oneself is refused, and a boomerang flies only sideways");
         let mut at = self.hero.position;
         self.context.projectile_position = at;
         let glyph = self.topology.map_symbol_glyph(&self.hero, symbols[shown]);

@@ -435,7 +435,8 @@ impl Game {
         let helmet = self.monsters.which_armor(&self.objects, monster, W_ARMH);
         if self.objects.hard_helmet(&self.catalog, helmet) {
             let whose = possessive(&self.monster_name(monster));
-            let name = self.armor_simple_name(helmet.expect("a hard helmet"));
+            let name =
+                self.armor_simple_name(helmet.expect("hard_helmet() is true only for a helmet"));
             self.your(&format!("blow glances off {whose} {name}."));
             return;
         }

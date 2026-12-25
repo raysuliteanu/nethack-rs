@@ -1820,7 +1820,8 @@ impl Game {
             result.damage = 1;
             let name = self.monster_name_upper(aggressor);
             let species = self.objects.get(weapon).corpse_species;
-            let what = self.catalog.monster_types[species as usize].names[2].expect("a name");
+            let what = self.catalog.monster_types[species as usize].names[2]
+                .expect("every monster type has a neutral name");
             self.print_monster_message(
                 Some(aggressor),
                 &format!("{name} hits you with the {what} corpse."),
@@ -2355,7 +2356,7 @@ impl Game {
             }
             self.monsters
                 .tame_pet_memory_mut(aggressor)
-                .expect("checked above")
+                .expect("the pet checked above stays tame while it eats")
                 .hungry_time += i64::from(nutrition);
         }
     }

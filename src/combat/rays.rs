@@ -455,7 +455,10 @@ impl Game {
     /// The hero's `ray` hits what has engulfed them.
     /// C: zap.c:dobuzz()
     fn ray_hits_engulfer(&mut self, ray: &Ray, flash: i32) {
-        let engulfer = self.hero.stuck_to.expect("swallowed by a monster");
+        let engulfer = self
+            .hero
+            .stuck_to
+            .expect("a swallowed hero is held by the engulfer");
         let damage = self.ray_damages_monster(engulfer, ray);
         if self.hero.stuck_to.is_none() {
             self.hero.swallowed = false;
@@ -707,14 +710,14 @@ impl Game {
                     let shield = self
                         .monsters
                         .which_armor(&self.objects, monster, W_ARMS)
-                        .expect("a shield");
+                        .expect("a monster's worn mask has W_ARMS only while it wears a shield");
                     return RayDamage::Armor(shield);
                 } else if worn.contains(W_ARM) {
                     // Destroy suit, also cloak if present.
                     let suit = self
                         .monsters
                         .which_armor(&self.objects, monster, W_ARM)
-                        .expect("a suit");
+                        .expect("a monster's worn mask has W_ARM only while it wears a suit");
                     if let Some(cloak) = self.monsters.which_armor(&self.objects, monster, W_ARMC) {
                         self.monster_uses_up(monster, cloak);
                     }
@@ -1444,7 +1447,10 @@ impl Game {
                     }
                     // If a shop door gets broken, add it to the shk's fix list
                     // (no cost to player).
-                    let door = self.level.cell(Coord { x, y }).expect("on the map");
+                    let door = self
+                        .level
+                        .cell(Coord { x, y })
+                        .expect("the beam stays on the map");
                     if door.door_flags == crate::dungeon::level::D_BROKEN
                         && self.level.shop_room_at(x, y) != 0
                     {
