@@ -751,7 +751,7 @@ pub(super) unsafe extern "C" fn des_replace_terrain(state: *mut ffi::lua_State) 
                     if [x1, y1, x2, y2] == [-1; 4] {
                         chosen.clear(true);
                     } else {
-                        let room = game.level_generation.script_current_room();
+                        let room = game.level_generation.current_room;
                         let (mut region_x1, mut region_y1, mut region_x2, mut region_y2) =
                             (x1, y1, x2, y2);
                         get_location(game, &mut region_x1, &mut region_y1, ANY_LOC, room);

@@ -295,8 +295,7 @@ pub(super) unsafe extern "C" fn des_object(state: *mut ffi::lua_State) -> c_int 
             }
             let mut object;
             loop {
-                object = match create_object(game, &o, game.level_generation.script_current_room())
-                {
+                object = match create_object(game, &o, game.level_generation.current_room) {
                     Ok(object) => object,
                     Err(message) => return raise_error(state, message),
                 };

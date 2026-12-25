@@ -155,14 +155,6 @@ impl ScriptCoord {
     }
 }
 
-impl LevelGeneration {
-    /// The room whose contents are being made, for a `get_location()` call.
-    /// C: gc.coder->croom
-    fn script_current_room(&self) -> Option<crate::dungeon::level::RoomHandle> {
-        self.current_room
-    }
-}
-
 /// C: sp_lev.c:is_ok_location()
 /// C: sp_lev.c:good_stair_loc()
 pub(crate) fn is_ok_location(game: &Game, x: i16, y: i16, humidity: i32) -> bool {

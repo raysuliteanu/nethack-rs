@@ -104,11 +104,11 @@ pub(super) unsafe extern "C" fn des_door(state: *mut ffi::lua_State) -> c_int {
                 let game = self::game(state);
                 let room = game
                     .level_generation
-                    .script_current_room()
+                    .current_room
                     .expect("des.door() without a position needs a room");
                 create_door(game, secret, door_state, position, wall, room);
             } else {
-                let room = game.level_generation.script_current_room();
+                let room = game.level_generation.current_room;
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
                 if !crate::dungeon::level::is_on_map(x, y) {
                     return raise_error(state, "door coord not ok");
@@ -266,7 +266,7 @@ pub(super) unsafe extern "C" fn des_altar(state: *mut ffi::lua_State) -> c_int {
             let alignment = table_align(state);
             let shrine = SHRINES2I[table_option(state, c"type", c"altar", &SHRINES) as usize];
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             if let Err(message) = create_altar(
                 game,
                 ScriptCoord::from_script(x, y),
@@ -440,7 +440,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         let direction = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
         let mut db_open = DBOPENS2I[table_option(state, c"state", c"random", &DBOPENS) as usize];
         let game = game(state);
-        let room = game.level_generation.script_current_room();
+        let room = game.level_generation.current_room;
         let (x, y) = location_coord(
             game,
             DRY | WET | HOT,
@@ -528,7 +528,7 @@ pub(super) unsafe extern "C" fn des_gold(state: *mut ffi::lua_State) -> c_int {
             return raise_error(state, "Wrong parameters");
         }
         let game = game(state);
-        let room = game.level_generation.script_current_room();
+        let room = game.level_generation.current_room;
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         let amount = if amount < 0 {
             i64::from(game.rng.roll(200))
@@ -777,7 +777,7 @@ pub(super) unsafe extern "C" fn des_grave(state: *mut ffi::lua_State) -> c_int {
                 .map(|t| String::from_utf8_lossy(&t).into_owned());
         }
         let game = game(state);
-        let room = game.level_generation.script_current_room();
+        let room = game.level_generation.current_room;
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         if crate::dungeon::level::is_on_map(x, y)
             && game
@@ -887,7 +887,7 @@ pub(super) unsafe extern "C" fn des_maze_walk(state: *mut ffi::lua_State) -> c_i
                 direction = MWDIRS2I[table_option(state, c"dir", c"random", &MWDIRS) as usize];
             }
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             let (mut x, mut y) =
                 location_coord(game, ANY_LOC, room, ScriptCoord::pack(script_x, script_y));
             if !crate::dungeon::level::is_on_map(x, y) {
@@ -1187,7 +1187,7 @@ unsafe fn create_stairway(state: *mut ffi::lua_State, using_ladder: bool) -> c_i
         if random {
             game.des_coder().stair_locations = true;
         }
-        let room = game.level_generation.script_current_room();
+        let room = game.level_generation.current_room;
         let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
         game.des_coder().stair_locations = false;
         if let Some(t) = game
@@ -1250,7 +1250,7 @@ pub(super) unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_i
                 EZ_TYPES2I[table_option(state, c"type", c"teleport", &EZ_TYPES) as usize];
             let [x1, y1, x2, y2] = table_region(state, c"region", false).expect("not optional");
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             let (left_x, top_y) =
                 location_coord(game, ANY_LOC | NO_LOC_WARN, room, ScriptCoord::pack(x1, y1));
             let (right_x, bottom_y) =
@@ -1320,7 +1320,7 @@ pub(super) unsafe extern "C" fn des_engraving(state: *mut ffi::lua_State) -> c_i
                 return raise_error(state, "Wrong parameters");
             }
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             let (x, y) = location_coord(game, DRY, room, ScriptCoord::from_script(x, y));
             game.make_engraving_at(x, y, &text, None, 0, engraving_type);
             if let Some(engraving) = game.level.engraving_at(x, y) {
@@ -1397,7 +1397,7 @@ pub(super) unsafe extern "C" fn des_feature(state: *mut ffi::lua_State) -> c_int
                 (ScriptCoord::pack(x, y), ANY_LOC)
             };
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             (x, y) = location_coord(game, humidity, room, coordinate);
             // As C's `sel_set_feature()`, which does not recount fountains.
             if crate::dungeon::level::is_on_map(x, y) {
@@ -1511,7 +1511,7 @@ pub(super) unsafe extern "C" fn des_terrain(state: *mut ffi::lua_State) -> c_int
                     game.selection_set_terrain(x, y, terrain_name, terrain_lit);
                 }
             } else {
-                let room = game.level_generation.script_current_room();
+                let room = game.level_generation.current_room;
                 let (x, y) = location_coord(game, ANY_LOC, room, ScriptCoord::pack(x, y));
                 if !crate::dungeon::level::is_on_map(x, y) {
                     return raise_error(state, "terrain coord not ok");
@@ -1625,7 +1625,7 @@ pub(super) unsafe extern "C" fn des_trap(state: *mut ffi::lua_State) -> c_int {
                 return raise_error(state, "Unknown trap type");
             };
             let game = game(state);
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             create_trap(
                 game,
                 trap_type,

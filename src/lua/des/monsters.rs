@@ -235,7 +235,7 @@ pub(super) unsafe extern "C" fn des_monster(state: *mut ffi::lua_State) -> c_int
                 m.class =
                     i32::from(nethack_data::tables::DEF_MONSYMS[symbol as usize].symbol as u8);
             }
-            let room = game.level_generation.script_current_room();
+            let room = game.level_generation.current_room;
             if let Err(message) = create_monster(game, &m, room) {
                 return raise_error(state, message);
             }
