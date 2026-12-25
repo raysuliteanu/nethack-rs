@@ -2377,12 +2377,23 @@ pub(crate) enum Chosen {
     Hands,
 }
 
+/// The letters a `get_object()` prompt offers.
+struct ObjectChoices {
+    /// Whether bare hands (`-`) may be chosen.
+    allow_none: bool,
+    /// The choices the prompt shows.
+    buf: Vec<u8>,
+    /// The inventory letters that suit.
+    lets: Vec<u8>,
+    /// Choices only offered when nothing better is.
+    other_letters: Vec<u8>,
+}
+
 impl Game {
     /// Asks which inventory object to `word` ("drop", "wear"...). The
     /// callback says what suits (`None` asks about bare hands); C's
     /// `GETOBJ_ALLOWCNT` and `GETOBJ_PROMPT` are `allow_count` and `prompt`.
     /// C: invent.c:getobj()
-    /// C: invent.c:silly_thing()
     /// C: cmd.c:cmdq_add_int()
     pub(crate) fn get_object(
         &mut self,
@@ -2392,119 +2403,15 @@ impl Game {
         prompt: bool,
     ) -> Option<Chosen> {
         use crate::command::QueuedCommand;
-        let suits = |g: &Game, o| {
-            matches!(
-                object_ok(g, o),
-                ObjectSuitability::Suggest | ObjectSuitability::Downplay
-            )
-        };
-        // A queued answer, perhaps after a queued count.
-        let mut queued = self.context.pop_queued_command();
-        let mut queued_count = None;
-        if let Some(QueuedCommand::Int(n)) = queued {
-            if !allow_count {
-                self.context.loop_state.canned_queue.clear();
-                return None;
-            }
-            queued_count = Some(i64::from(n));
-            queued = self.context.pop_queued_command();
-            match queued {
-                None => return None,
-                // A second count.
-                Some(QueuedCommand::Int(_)) => {
-                    self.context.loop_state.canned_queue.clear();
-                    return None;
-                }
-                _ => {}
-            }
+        if let Some(answer) = self.answer_from_queue(object_ok, allow_count) {
+            return answer;
         }
-        match queued {
-            None | Some(QueuedCommand::UserInput) => {}
-            Some(QueuedCommand::Key(key)) => {
-                let found = if key == b'-' {
-                    suits(self, None).then_some(Chosen::Hands)
-                } else {
-                    self.objects
-                        .object_chain(self.hero_extras.inventory)
-                        .into_iter()
-                        .find(|&o| {
-                            self.objects.get(o).inventory_letter as u8 == key
-                                && suits(self, Some(o))
-                        })
-                        .map(Chosen::Object)
-                };
-                if found.is_none() {
-                    self.context.loop_state.canned_queue.clear();
-                }
-                // A count the stack does not have takes all of it.
-                if let (Some(Chosen::Object(o)), Some(n)) = (found, queued_count)
-                    && n >= 1
-                    && self.objects.get(o).quantity > n
-                {
-                    return Some(Chosen::Object(self.split_chosen(o, n)));
-                }
-                return found;
-            }
-            Some(_) => {
-                self.context.loop_state.canned_queue.clear();
-                return None;
-            }
-        }
-        let mut force_prompt = prompt;
-        let mut allow_none = false;
-        let mut inaccessible = false;
-        let mut buf = Vec::new();
-        match object_ok(self, None) {
-            ObjectSuitability::Suggest => {
-                allow_none = true;
-                buf.extend(b"- ");
-            }
-            ObjectSuitability::Downplay
-            | ObjectSuitability::ExcludeInaccess
-            | ObjectSuitability::ExcludeSelectable => {
-                allow_none = true;
-            }
-            ObjectSuitability::ExcludeNoninvent => {
-                force_prompt = false;
-                inaccessible = true;
-            }
-            ObjectSuitability::Exclude => {}
-        }
-        if !self.flags.invlet_constant {
-            self.hero_extras
-                .reassign_inventory_letters(&mut self.objects);
-        }
-        let mut lets = Vec::new();
-        // Choices only offered when nothing better is.
-        let mut other_letters = Vec::new();
-        if allow_none && buf.is_empty() {
-            other_letters.push(b'-');
-        }
-        let invent = self.objects.object_chain(self.hero_extras.inventory);
-        for o in self.sort_loot(&invent, SORTLOOT_INVLET) {
-            match object_ok(self, Some(o)) {
-                ObjectSuitability::Suggest => lets.push(self.objects.get(o).inventory_letter as u8),
-                ObjectSuitability::Downplay => {
-                    force_prompt = true;
-                    other_letters.push(self.objects.get(o).inventory_letter as u8);
-                }
-                ObjectSuitability::ExcludeInaccess => inaccessible = true,
-                _ => {}
-            }
-        }
-        if lets.is_empty() && buf.last() == Some(&b' ') {
-            buf.pop();
-        }
-        if lets.is_empty() && !force_prompt && !allow_none {
-            let else_ = if inaccessible { "else " } else { "" };
-            self.you(&format!("don't have anything {else_}to {word}."));
-            return None;
-        }
-        buf.extend(if lets.len() > 5 {
-            compact_letter_ranges(&lets)
-        } else {
-            lets.clone()
-        });
+        let ObjectChoices {
+            allow_none,
+            buf,
+            lets,
+            other_letters,
+        } = self.object_choices(word, object_ok, prompt)?;
         let shown = String::from_utf8_lossy(&buf).into_owned();
         // Stashing into a container names it.
         let question = match self.context.loop_state.current_container {
@@ -2679,15 +2586,7 @@ impl Game {
             }
         };
         if object_ok(self, Some(chosen)) == ObjectSuitability::Exclude {
-            // Known fakes are silly things, too.
-            let o = self.objects.get(chosen);
-            if word == "call"
-                && (o.kind == AMULET_OF_YENDOR || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known))
-            {
-                self.print_message_the("Amulet doesn't like being called names.");
-                return None;
-            }
-            self.print_message(&format!("That is a silly thing to {word}."));
+            self.refuse_silly_thing(word, chosen);
             return None;
         }
         match count {
@@ -2695,6 +2594,163 @@ impl Game {
             Some(n) => Some(Chosen::Object(self.split_chosen(chosen, n))),
             None => Some(Chosen::Object(chosen)),
         }
+    }
+
+    /// The answer to a `get_object()` prompt waiting in the command queue,
+    /// perhaps after a count; `None` if there is none and the player is to be
+    /// asked.
+    /// C: invent.c:getobj()
+    fn answer_from_queue(
+        &mut self,
+        object_ok: fn(&Game, Option<ObjectId>) -> ObjectSuitability,
+        allow_count: bool,
+    ) -> Option<Option<Chosen>> {
+        use crate::command::QueuedCommand;
+        let suits = |g: &Game, o| {
+            matches!(
+                object_ok(g, o),
+                ObjectSuitability::Suggest | ObjectSuitability::Downplay
+            )
+        };
+        // A queued answer, perhaps after a queued count.
+        let mut queued = self.context.pop_queued_command();
+        let mut queued_count = None;
+        if let Some(QueuedCommand::Int(n)) = queued {
+            if !allow_count {
+                self.context.loop_state.canned_queue.clear();
+                return Some(None);
+            }
+            queued_count = Some(i64::from(n));
+            queued = self.context.pop_queued_command();
+            match queued {
+                None => return Some(None),
+                // A second count.
+                Some(QueuedCommand::Int(_)) => {
+                    self.context.loop_state.canned_queue.clear();
+                    return Some(None);
+                }
+                _ => {}
+            }
+        }
+        match queued {
+            None | Some(QueuedCommand::UserInput) => {}
+            Some(QueuedCommand::Key(key)) => {
+                let found = if key == b'-' {
+                    suits(self, None).then_some(Chosen::Hands)
+                } else {
+                    self.objects
+                        .object_chain(self.hero_extras.inventory)
+                        .into_iter()
+                        .find(|&o| {
+                            self.objects.get(o).inventory_letter as u8 == key
+                                && suits(self, Some(o))
+                        })
+                        .map(Chosen::Object)
+                };
+                if found.is_none() {
+                    self.context.loop_state.canned_queue.clear();
+                }
+                // A count the stack does not have takes all of it.
+                if let (Some(Chosen::Object(o)), Some(n)) = (found, queued_count)
+                    && n >= 1
+                    && self.objects.get(o).quantity > n
+                {
+                    return Some(Some(Chosen::Object(self.split_chosen(o, n))));
+                }
+                return Some(found);
+            }
+            Some(_) => {
+                self.context.loop_state.canned_queue.clear();
+                return Some(None);
+            }
+        }
+        None
+    }
+
+    /// The inventory letters a `get_object()` prompt to `word` offers; `None`,
+    /// having said so, if the hero has nothing to offer.
+    /// C: invent.c:getobj()
+    fn object_choices(
+        &mut self,
+        word: &str,
+        object_ok: fn(&Game, Option<ObjectId>) -> ObjectSuitability,
+        prompt: bool,
+    ) -> Option<ObjectChoices> {
+        let mut force_prompt = prompt;
+        let mut allow_none = false;
+        let mut inaccessible = false;
+        let mut buf = Vec::new();
+        match object_ok(self, None) {
+            ObjectSuitability::Suggest => {
+                allow_none = true;
+                buf.extend(b"- ");
+            }
+            ObjectSuitability::Downplay
+            | ObjectSuitability::ExcludeInaccess
+            | ObjectSuitability::ExcludeSelectable => {
+                allow_none = true;
+            }
+            ObjectSuitability::ExcludeNoninvent => {
+                force_prompt = false;
+                inaccessible = true;
+            }
+            ObjectSuitability::Exclude => {}
+        }
+        if !self.flags.invlet_constant {
+            self.hero_extras
+                .reassign_inventory_letters(&mut self.objects);
+        }
+        let mut lets = Vec::new();
+        // Choices only offered when nothing better is.
+        let mut other_letters = Vec::new();
+        if allow_none && buf.is_empty() {
+            other_letters.push(b'-');
+        }
+        let invent = self.objects.object_chain(self.hero_extras.inventory);
+        for o in self.sort_loot(&invent, SORTLOOT_INVLET) {
+            match object_ok(self, Some(o)) {
+                ObjectSuitability::Suggest => lets.push(self.objects.get(o).inventory_letter as u8),
+                ObjectSuitability::Downplay => {
+                    force_prompt = true;
+                    other_letters.push(self.objects.get(o).inventory_letter as u8);
+                }
+                ObjectSuitability::ExcludeInaccess => inaccessible = true,
+                _ => {}
+            }
+        }
+        if lets.is_empty() && buf.last() == Some(&b' ') {
+            buf.pop();
+        }
+        if lets.is_empty() && !force_prompt && !allow_none {
+            let else_ = if inaccessible { "else " } else { "" };
+            self.you(&format!("don't have anything {else_}to {word}."));
+            return None;
+        }
+        buf.extend(if lets.len() > 5 {
+            compact_letter_ranges(&lets)
+        } else {
+            lets.clone()
+        });
+        Some(ObjectChoices {
+            allow_none,
+            buf,
+            lets,
+            other_letters,
+        })
+    }
+
+    /// Says that `chosen` is a silly thing to `word`.
+    /// C: invent.c:silly_thing()
+    fn refuse_silly_thing(&mut self, word: &str, chosen: ObjectId) {
+        // Known fakes are silly things, too.
+        let o = self.objects.get(chosen);
+        if word == "call"
+            && (o.kind == AMULET_OF_YENDOR || (o.kind == FAKE_AMULET_OF_YENDOR && !o.known))
+        {
+            self.print_message_the("Amulet doesn't like being called names.");
+            return;
+        }
+        self.print_message(&format!("That is a silly thing to {word}."));
     }
 
     /// `count` of carried stack `object`, split off if it can be.
