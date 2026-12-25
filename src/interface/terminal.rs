@@ -152,7 +152,7 @@ struct MapView {
 }
 
 /// C: struct DisplayDesc
-pub(crate) struct TerminalWindowPort {
+pub struct TerminalWindowPort {
     output: Vec<u8>,
     capabilities: Capabilities,
     modes: Option<Modes>,
@@ -227,7 +227,7 @@ pub(crate) struct TerminalWindowPort {
 
 impl TerminalWindowPort {
     /// A port that shows the map of `map_buffer`.
-    pub(crate) fn new(map_buffer: Rc<RefCell<GlyphBuffer>>) -> Self {
+    pub fn new(map_buffer: Rc<RefCell<GlyphBuffer>>) -> Self {
         Self {
             output: Vec::new(),
             capabilities: Capabilities::default(),
@@ -1531,6 +1531,10 @@ impl WindowPort for TerminalWindowPort {
 
     fn set_reading_early_options(&mut self, reading: bool) {
         self.reading_early_options = reading;
+    }
+
+    fn has_colors(&mut self) -> bool {
+        capabilities::has_colors()
     }
 
     fn update_settings(&mut self, settings: &PortSettings) {

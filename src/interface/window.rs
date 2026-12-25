@@ -354,6 +354,11 @@ pub trait WindowPort {
     /// C: program_state.early_options
     fn set_reading_early_options(&mut self, _reading: bool) {}
 
+    /// Whether the terminal the port draws on has colors.
+    fn has_colors(&mut self) -> bool {
+        false
+    }
+
     /// What the game has to draw again now.
     fn take_redraw(&mut self) -> Redraw {
         Redraw::None

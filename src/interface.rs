@@ -17,7 +17,7 @@ pub(crate) mod menu_styles;
 pub(crate) mod message;
 pub(crate) mod pick_position;
 pub(crate) mod status_line;
-pub(crate) mod terminal;
+pub mod terminal;
 pub mod window;
 pub(crate) mod window_helpers;
 

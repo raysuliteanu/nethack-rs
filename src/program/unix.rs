@@ -74,12 +74,12 @@ impl Options {
     /// Sets a Linux console up for the game: its character set, and colors
     /// if it has them.
     /// C: unixtty.c:init_linux_cons()
-    pub(super) fn start_linux_console(&mut self) {
+    pub(super) fn start_linux_console(&mut self, has_colors: bool) {
         if LINUX_CONSOLE.load(Ordering::Relaxed) {
             // SAFETY: registers a function that only writes to the terminal.
             unsafe { libc::atexit(linux_console_map_on_at_exit) };
             linux_console_map_off();
-            if crate::interface::terminal::capabilities::has_colors() {
+            if has_colors {
                 self.instance_flags.wc_color = true;
             }
         }

@@ -19,12 +19,15 @@
 //! C: unixmain.c
 //! C: earlyarg.c
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
+use crate::display::GlyphBuffer;
 use crate::display::symbols::GraphicsSet;
 use crate::game::Game;
 use crate::hero::role::{race_from_name, role_from_name};
-use crate::interface::terminal::TerminalWindowPort;
+use crate::interface::window::WindowPort;
 use crate::program::Program;
 use nethack_data::tables::ObjectTypeId;
 
@@ -844,13 +847,18 @@ fn copy_to_paste_buffer(text: &str) {
 }
 
 /// Runs the game with the command line `arguments`, and does not return.
+/// The game's windows are those of the port that `make_port` makes for the
+/// map it is given.
 /// C: unixmain.c:main()
 /// C: allmain.c:early_init()
-pub fn run(mut arguments: Vec<String>) -> ! {
+pub fn run(
+    mut arguments: Vec<String>,
+    make_port: impl FnOnce(Rc<RefCell<GlyphBuffer>>) -> Box<dyn WindowPort>,
+) -> ! {
     let map = Default::default();
     let mut game = Game::new(0, 0);
     game.display.glyph_buffer = std::rc::Rc::clone(&map);
-    game.window = Box::new(TerminalWindowPort::new(map));
+    game.window = make_port(map);
     game.program.name = arguments.first().cloned().unwrap_or_default();
     crate::program::playground::share_files_with_group();
     game.interface.end_hook = Some(Box::new(|game: &mut Game| {
@@ -888,7 +896,8 @@ pub fn run(mut arguments: Vec<String>) -> ! {
     crate::program::unix::check_linux_console();
     game.init_options();
     game.finish_options();
-    game.options.start_linux_console();
+    let has_colors = game.window.has_colors();
+    game.options.start_linux_console(has_colors);
     if game.hero_extras.name_after_user() {
         game.hero_extras.user_name_length = game.hero_extras.player_name.len();
     }

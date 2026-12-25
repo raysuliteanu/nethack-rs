@@ -208,6 +208,7 @@ impl WindowPort for DumpLogWindows {
     forward! {
         update_settings(settings: &PortSettings);
         set_reading_early_options(reading: bool);
+        has_colors() -> bool;
         take_redraw() -> Redraw;
         take_signal() -> Option<Signal>;
         begin_prompt();
