@@ -2126,6 +2126,28 @@ mod tests {
         assert_eq!(panic_from(&save, burnt), None);
     }
 
+    /// Whether an object is lit is kept apart from the light sources; C
+    /// reports throwing a lit object that is none, and goes on.
+    #[test]
+    fn lit_objects_without_light_are_thrown_as_c_does() {
+        use nethack_data::tables::ids::OIL_LAMP;
+        let save = save_with_damaged_object(OIL_LAMP, |o| o.lit = true);
+        let thrown = |g: &mut Game| {
+            assert_eq!(
+                g.objects.get(carried(g, OIL_LAMP)).inventory_letter,
+                b'e' as i8
+            );
+            g.throw_command();
+            let reported = "transient light lit lamp is not a light source?";
+            assert!(
+                impossibilities(g).contains(reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from_typing(&save, Some(b"el"), thrown), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.

@@ -160,8 +160,21 @@ impl Game {
             .lights
             .iter()
             .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(object))
-            .map(|l| i32::from(l.range))
-            .expect("a lit object has a light source; C reports one without with impossible()");
+            .map(|l| i32::from(l.range));
+        // Only a damaged file has an object lit without a light source.
+        let Some(range) = range else {
+            let lit = if self.objects.get(object).lit {
+                "lit"
+            } else {
+                "unlit"
+            };
+            let name = self.simple_object_names(object);
+            let are = self.objects.object_tense(&self.catalog, object, "are");
+            self.impossible(&format!(
+                "transient light {lit} {name} {are} not a light source?"
+            ));
+            return;
+        };
         // Put lit candle or lamp temporarily on the map.
         self.place_object(object, x, y);
         // Full recalc; finds the light sources' places.
