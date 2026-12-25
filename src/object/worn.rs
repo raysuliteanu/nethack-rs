@@ -907,11 +907,9 @@ impl Game {
             }
         }
         while let Some(head) = heads.pop() {
-            let mut next = head;
-            while let Some(id) = next {
+            for id in self.objects.object_chain(head) {
                 let o = self.objects.get_mut(id);
                 o.bypass = false;
-                next = o.next;
                 heads.push(o.contents);
             }
         }

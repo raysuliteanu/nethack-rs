@@ -1584,15 +1584,13 @@ impl Game {
             s.max_skill = P_ISRESTRICTED.into();
             s.advance = 0;
         }
-        let mut object = self.hero_extras.inventory;
-        while let Some(o) = object {
+        for o in self.objects.object_chain(self.hero_extras.inventory) {
             if !self.objects.is_ammo(&self.catalog, o) {
                 let skill = self.objects.weapon_type(&self.catalog, Some(o));
                 if skill != P_NONE {
                     self.hero.weapon_skills[skill.index()].skill = P_BASIC.into();
                 }
             }
-            object = self.objects.get(o).next;
         }
         let skills = &mut self.hero.weapon_skills;
         if self.hero_extras.role.species == PM_HEALER || self.hero_extras.role.species == PM_MONK {
@@ -1782,15 +1780,13 @@ impl ObjectStore {
     /// Clears the no-charge marks of what container `object` holds.
     /// C: shk.c:picked_container()
     pub(crate) fn picked_container(&mut self, item: ObjectId) {
-        let mut object = self.get(item).contents;
-        while let Some(o) = object {
+        for o in self.object_chain(self.get(item).contents) {
             if self.get(o).class != COIN_CLASS {
                 self.get_mut(o).no_charge = false;
                 if self.get(o).contents.is_some() {
                     self.picked_container(o);
                 }
             }
-            object = self.get(o).next;
         }
     }
 
@@ -1798,8 +1794,7 @@ impl ObjectStore {
     /// C: shk.c:contained_gold()
     pub(crate) fn contained_gold(&self, item: ObjectId, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut object = self.get(item).contents;
-        while let Some(o) = object {
+        for o in self.object_chain(self.get(item).contents) {
             let object_info = self.get(o);
             if object_info.class == COIN_CLASS {
                 value += object_info.quantity;
@@ -1808,7 +1803,6 @@ impl ObjectStore {
             {
                 value += self.contained_gold(o, even_if_unknown);
             }
-            object = object_info.next;
         }
         value
     }

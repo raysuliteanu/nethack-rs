@@ -1402,13 +1402,11 @@ impl HeroExtras {
     /// C: vault.c:hidden_gold()
     pub(crate) fn hidden_gold(&self, objects: &ObjectStore, even_if_unknown: bool) -> i64 {
         let mut value = 0;
-        let mut object = self.inventory;
-        while let Some(o) = object {
+        for o in objects.object_chain(self.inventory) {
             let item = objects.get(o);
             if item.contents.is_some() && (item.contents_known || even_if_unknown) {
                 value += objects.contained_gold(o, even_if_unknown);
             }
-            object = item.next;
         }
         value
     }

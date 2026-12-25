@@ -796,15 +796,10 @@ impl MonsterStore {
         monster: MonsterId,
         object_type: ObjectTypeId,
     ) -> Option<ObjectId> {
-        let mut next = self.get(monster).inventory;
-        while let Some(id) = next {
-            let o = objects.get(id);
-            if o.kind == object_type {
-                return Some(id);
-            }
-            next = o.next;
-        }
-        None
+        objects
+            .object_chain(self.get(monster).inventory)
+            .into_iter()
+            .find(|&id| objects.get(id).kind == object_type)
     }
 
     /// Whether monster `monster` carries the Amulet of Yendor.

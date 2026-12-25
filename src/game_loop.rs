@@ -336,10 +336,8 @@ impl Game {
             self.context.action.random_encoding = self.rng.roll(9000);
             self.set_wear_all();
             // Nothing carried counts as just picked up any more.
-            let mut object = self.hero_extras.inventory;
-            while let Some(o) = object {
+            for o in self.objects.object_chain(self.hero_extras.inventory) {
                 self.objects.get_mut(o).previously_picked_up = false;
-                object = self.objects.get(o).next;
             }
             self.pickup(1);
             self.context.action.seer_turn = i64::from(self.rng.roll(30));

@@ -26,8 +26,7 @@ impl Game {
     /// Stepping near buried zombie corpses hurries them.
     /// C: hack.c:disturb_buried_zombies()
     pub(crate) fn disturb_buried_zombies(&mut self, x: i16, y: i16) {
-        let mut object = self.level.buried_objects;
-        while let Some(o) = object {
+        for o in self.objects.object_chain(self.level.buried_objects) {
             let item = self.objects.get(o);
             if item.kind == nethack_data::tables::ids::CORPSE
                 && item.timer_count != 0
@@ -47,7 +46,6 @@ impl Game {
                     arg,
                 );
             }
-            object = self.objects.get(o).next;
         }
     }
 

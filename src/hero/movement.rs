@@ -929,17 +929,15 @@ impl Game {
     /// C: hack.c:inv_weight()
     pub(crate) fn inventory_weight(&mut self) -> i32 {
         let mut weight = 0;
-        let mut object = self.hero_extras.inventory;
         let throws_rocks =
             self.catalog.monster_types[self.hero.current_species.index()].throws_rocks();
-        while let Some(o) = object {
+        for o in self.objects.object_chain(self.hero_extras.inventory) {
             let item = self.objects.get(o);
             if item.class == COIN_CLASS {
                 weight += ((item.quantity + 50) / 100) as i32;
             } else if item.kind != BOULDER || !throws_rocks {
                 weight += item.weight as i32;
             }
-            object = item.next;
         }
         self.hero_extras.weight_capacity = self.weight_cap();
         weight - self.hero_extras.weight_capacity

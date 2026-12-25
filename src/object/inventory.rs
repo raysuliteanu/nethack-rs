@@ -544,8 +544,10 @@ impl Game {
             && t.location == crate::object::OBJ_FLOOR
             && self.is_costly_spot(t.position.x, t.position.y);
         let mut count = 0;
-        let mut o = self.objects.get(container).contents;
-        while let Some(object) = o {
+        for object in self
+            .objects
+            .object_chain(self.objects.get(container).contents)
+        {
             let item = self.objects.get(object);
             if nested && item.contents.is_some() {
                 count += self.count_contents(object, nested, quantity, everything, newly_dropped);
@@ -553,7 +555,6 @@ impl Game {
             if everything || item.unpaid || (for_sale && !item.no_charge) {
                 count += if quantity { item.quantity } else { 1 };
             }
-            o = item.next;
         }
         count
     }
@@ -3205,15 +3206,12 @@ impl HeroExtras {
     /// The gold the hero carries.
     /// C: hack.c:money_cnt()
     pub(crate) fn money_count(&self, objects: &ObjectStore) -> i64 {
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            let item = objects.get(o);
-            if item.class == nethack_data::tables::ids::COIN_CLASS {
-                return item.quantity;
-            }
-            object = item.next;
-        }
-        0
+        objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .map(|o| objects.get(o))
+            .find(|item| item.class == nethack_data::tables::ids::COIN_CLASS)
+            .map_or(0, |item| item.quantity)
     }
 
     /// The first object of type `object_type` in the hero's inventory.
@@ -3223,14 +3221,10 @@ impl HeroExtras {
         objects: &ObjectStore,
         object_type: ObjectTypeId,
     ) -> Option<ObjectId> {
-        let mut object = self.inventory;
-        while let Some(o) = object {
-            if objects.get(o).kind == object_type {
-                return Some(o);
-            }
-            object = objects.get(o).next;
-        }
-        None
+        objects
+            .object_chain(self.inventory)
+            .into_iter()
+            .find(|&o| objects.get(o).kind == object_type)
     }
 
     /// Sorts the inventory by letter (C `inv_rank()`: the letter with
@@ -3290,8 +3284,7 @@ impl ObjectStore {
             return;
         }
         let mut in_use = [false; INVLET_BASIC as usize];
-        let mut item = hero_extras.inventory;
-        while let Some(o) = item {
+        for o in self.object_chain(hero_extras.inventory) {
             if o != object {
                 let i = i32::from(self.get(o).inventory_letter);
                 if (i32::from(b'a')..=i32::from(b'z')).contains(&i) {
@@ -3303,7 +3296,6 @@ impl ObjectStore {
                     self.get_mut(object).inventory_letter = 0;
                 }
             }
-            item = self.get(o).next;
         }
         let i = self.get(object).inventory_letter as u8;
         if i != 0 && i.is_ascii_alphabetic() {
