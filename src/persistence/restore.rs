@@ -1993,6 +1993,38 @@ mod tests {
         assert_eq!(panic_from_typing(&save, Some(b"c"), worn), None);
     }
 
+    /// What the hero calls a type is kept in the save file, also for a
+    /// scroll type with no name; C reports writing one with impossible()
+    /// and finds the marker too dry.
+    #[test]
+    fn scrolls_without_a_cost_are_reported_as_c_does() {
+        use nethack_data::tables::ids::{MAGIC_MARKER, SCR_BLANK_PAPER, SCROLL_CLASS};
+        let save = damaged_save(|g| {
+            let types = &mut g.catalog.object_types;
+            let scrolls = types.bases[SCROLL_CLASS as usize] as usize;
+            let nameless = (scrolls..).find(|&t| types.types[t].name.is_none());
+            types.called_names[nameless.expect("some scroll labels are no scroll")] =
+                Some("nameless".to_owned());
+            let marker = g.make_object(MAGIC_MARKER, false, false);
+            g.objects.get_mut(marker).special = 50;
+            g.add_to_inventory(marker);
+            let paper = g.make_object(SCR_BLANK_PAPER, false, false);
+            g.add_to_inventory(paper);
+        });
+        let written = |g: &mut Game| {
+            let letter = |g: &Game, kind| g.objects.get(carried(g, kind)).inventory_letter;
+            assert_eq!(letter(g, MAGIC_MARKER), b'e' as i8);
+            assert_eq!(letter(g, SCR_BLANK_PAPER), b'f' as i8);
+            g.apply_command();
+            assert!(impossibilities(g).contains("You can't write such a weird scroll!"));
+            assert_eq!(g.objects.get(carried(g, MAGIC_MARKER)).special, 50);
+        };
+        assert_eq!(
+            panic_from_typing(&save, Some(b"efnameless\n"), written),
+            None
+        );
+    }
+
     /// C reports a potion, scroll, wand or spellbook of another class's type
     /// with impossible() when it is used, and goes on.
     #[test]

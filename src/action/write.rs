@@ -174,7 +174,10 @@ impl Game {
         // The shopkeeper imposes a flat rate per use, not based on actual
         // charges used.
         self.charge_for_use(pen, false);
-        let base_cost = self.catalog.writing_cost(object_type);
+        let base_cost = self.catalog.writing_cost(object_type).unwrap_or_else(|| {
+            self.impossible("You can't write such a weird scroll!");
+            1000
+        });
         let ink = i32::from(self.objects.get(pen).special);
         if ink < base_cost / 2 {
             self.your("marker is too dry to write that!");
@@ -285,14 +288,16 @@ impl Game {
 }
 
 impl Catalog {
-    /// The ink writing scroll or book type `object_type` takes.
+    /// The ink writing scroll or book type `object_type` takes, if it has a
+    /// cost: only a damaged file lets the hero call a scroll without a
+    /// name something, and write that.
     /// C: write.c:cost()
-    fn writing_cost(&self, object_type: ObjectTypeId) -> i32 {
+    fn writing_cost(&self, object_type: ObjectTypeId) -> Option<i32> {
         let object_class = &self.object_types.types[object_type.index()];
         if object_class.class == SPBOOK_CLASS {
-            return 10 * i32::from(object_class.spell_level());
+            return Some(10 * i32::from(object_class.spell_level()));
         }
-        match object_type {
+        let cost = match object_type {
             SCR_MAIL => 2,
             SCR_LIGHT | SCR_GOLD_DETECTION | SCR_FOOD_DETECTION | SCR_MAGIC_MAPPING
             | SCR_AMNESIA | SCR_FIRE | SCR_EARTH => 8,
@@ -302,10 +307,9 @@ impl Catalog {
             SCR_ENCHANT_ARMOR | SCR_REMOVE_CURSE | SCR_ENCHANT_WEAPON | SCR_CHARGING => 16,
             SCR_SCARE_MONSTER | SCR_STINKING_CLOUD | SCR_TAMING | SCR_TELEPORTATION => 20,
             SCR_GENOCIDE => 30,
-            _ => unreachable!(
-                "You can't write such a weird scroll!: blank paper is refused, every other scroll has a cost"
-            ),
-        }
+            _ => return None,
+        };
+        Some(cost)
     }
 
     /// The type of `class` the player means by `name`, and whether that
