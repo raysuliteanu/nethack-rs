@@ -726,6 +726,15 @@ impl Game {
                 is_ladder: false,
                 traversed: false,
             })?;
+            // C indexes the map with a stairway's place and its dungeons with
+            // the destination; a game's stairs lead to one of its dungeons.
+            if !crate::dungeon::level::is_on_map(stairway.position.x, stairway.position.y)
+                || dungeons.is_some_and(|count| {
+                    !(0..count).contains(&i32::from(stairway.destination.dungeon))
+                })
+            {
+                return Err(SaveError::Invalid("stairway"));
+            }
             if relative && stairway.destination.dungeon == here.dungeon {
                 stairway.destination.level += here.level;
             }
@@ -2587,6 +2596,22 @@ mod tests {
         for kind in [LEVEL_TELEP, HOLE] {
             assert_eq!(panic_from(&save_with_trap(kind, |_| {}), see_traps), None);
         }
+    }
+
+    #[test]
+    fn impossible_stairways_are_refused() {
+        let up_stairs = |g: &mut Game| g.hero_on_up_stairs();
+        let save = damaged_save(|g| g.level.stairs.iter_mut().for_each(|s| s.position.x = 0));
+        assert_refused(&save, up_stairs);
+        let save = damaged_save(|g| g.level.stairs.iter_mut().for_each(|s| s.position.y = 40));
+        assert_refused(&save, up_stairs);
+        let save = damaged_save(|g| {
+            g.level
+                .stairs
+                .iter_mut()
+                .for_each(|s| s.destination.dungeon = 20);
+        });
+        assert_refused(&save, up_stairs);
     }
 
     #[test]
