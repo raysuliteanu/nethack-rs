@@ -505,7 +505,7 @@ impl Game {
             Death::Quit => Killer::Plain("quit"),
             Death::Escaped => Killer::Plain("escaped"),
             Death::Ascended => Killer::Plain("ascended"),
-            _ => unreachable!("{how:?} has a killer"),
+            _ => unreachable!("callers pass only deaths without a killer, not {how:?}"),
         };
         self.end_game(how, killer)
     }
@@ -861,7 +861,7 @@ impl Game {
         if let Some(hook) = self.interface.end_hook.take() {
             hook(self);
         }
-        panic!("the game is over");
+        unreachable!("the game is over: the end hook ends the process (ADR 0011)");
     }
 
     /// A file of the game is not what it should be. Returns only in wizard
@@ -1428,7 +1428,7 @@ impl Flags {
         let at = crate::options::DISCLOSURES
             .iter()
             .position(|&known| char::from(known) == category)
-            .expect("a known category");
+            .expect("callers pass one of DISCLOSURES");
         match self.end_disclose[at] as u8 {
             b'+' => (false, b'y'),
             b'#' => (false, b'a'),

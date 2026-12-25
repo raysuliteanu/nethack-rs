@@ -974,7 +974,10 @@ impl Game {
                 self.complain_about_duplicate(id);
             }
             if !negated && let Some(value) = self.option_value_in(text, false) {
-                *self.options.font_size(id).expect("the option is a size") = leading_integer(value);
+                *self
+                    .options
+                    .font_size(id)
+                    .expect("font_size(id) was Some above") = leading_integer(value);
             }
             return OptionResult::Ok;
         }
@@ -2354,7 +2357,7 @@ impl Options {
     pub(super) fn inventory_mode_text(&self, for_file: bool, with_state: bool) -> String {
         let mode = self.instance_flags.perminv_mode;
         let [name, _, description] =
-            INVENTORY_MODES[usize::from(mode)].expect("the mode is one of those known");
+            INVENTORY_MODES[usize::from(mode)].expect("the option is set only to modes with names");
         if for_file {
             return name.to_owned();
         }

@@ -1250,7 +1250,8 @@ impl Context {
 }
 
 // These tests call into Lua (C), which Miri cannot run.
-#[cfg(all(test, not(miri)))]
+#[cfg(test)]
+#[cfg(not(miri))]
 mod tests {
     use super::*;
     use crate::dungeon::level::{Room, Terrain};

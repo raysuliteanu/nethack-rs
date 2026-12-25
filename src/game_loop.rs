@@ -515,7 +515,11 @@ impl Game {
         self.context.action.hero_moved = true;
 
         if self.context.multi_turn >= 0 && self.context.loop_state.occupation.is_some() {
-            let occupation = self.context.loop_state.occupation.expect("checked above");
+            let occupation = self
+                .context
+                .loop_state
+                .occupation
+                .expect("is_some() was checked above");
             if self.run_occupation(occupation) == 0 {
                 self.context.loop_state.occupation = None;
             }
@@ -546,7 +550,10 @@ impl Game {
                 self.move_hero();
             } else {
                 self.context.multi_turn -= 1;
-                assert!(self.context.command_count != 0, "a repeat without a count");
+                assert!(
+                    self.context.command_count != 0,
+                    "a repeat has a count; C's nhassert() reports otherwise with impossible()"
+                );
                 let key = self.context.command_key;
                 self.run_command(key);
             }
