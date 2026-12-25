@@ -1258,7 +1258,8 @@ impl Game {
         self.dungeon_state.level_info = reader.take(count)?.to_vec();
         self.dungeon_state.level_info.resize(MAX_LEVELS, 0);
         self.level_extras.invocation_position = reader.coord()?;
-        self.restore_seen_levels(reader)?;
+        self.dungeon_state
+            .restore_seen_levels(&self.topology, reader)?;
         for _ in 0..reader.count()? {
             let level = reader.structure(PlacedLevel {
                 definition: LevelDefinition {

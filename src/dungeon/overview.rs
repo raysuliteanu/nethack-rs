@@ -363,24 +363,6 @@ impl Game {
         seen.sanctum |= sanctum && !valley;
     }
 
-    /// The hero took a way from level `from` to level `to`, and knows of it if
-    /// it leads into another dungeon.
-    /// C: dungeon.c:recbranch_mapseen()
-    pub(crate) fn note_branch(&mut self, from: LevelAddress, to: LevelAddress) {
-        if from.dungeon == to.dungeon {
-            return;
-        }
-        // We only care about forward branches.
-        let branch = self
-            .topology
-            .connections
-            .iter()
-            .position(|b| b.end1 == from && b.end2 == to);
-        if branch.is_some() {
-            self.dungeon_state.seen_level(from).branch = branch;
-        }
-    }
-
     /// Whether the overview lists `level`, while the game is played.
     /// C: dungeon.c:interest_mapseen()
     fn level_is_interesting(&self, level: LevelAddress, seen: &SeenLevel) -> bool {
@@ -797,6 +779,30 @@ impl Game {
     }
 }
 
+impl DungeonState {
+    /// The hero took a way from level `from` to level `to`, and knows of it if
+    /// it leads into another dungeon.
+    /// C: dungeon.c:recbranch_mapseen()
+    pub(crate) fn note_branch(
+        &mut self,
+        topology: &DungeonTopology,
+        from: LevelAddress,
+        to: LevelAddress,
+    ) {
+        if from.dungeon == to.dungeon {
+            return;
+        }
+        // We only care about forward branches.
+        let branch = topology
+            .connections
+            .iter()
+            .position(|b| b.end1 == from && b.end2 == to);
+        if branch.is_some() {
+            self.seen_level(from).branch = branch;
+        }
+    }
+}
+
 impl DungeonTopology {
     /// The depth at which the overview starts to count `level`'s dungeon.
     fn overview_depth_start(&self, level: LevelAddress) -> i32 {
@@ -935,13 +941,13 @@ pub fn check_saved_sizes(features: usize, flags: usize, rooms: usize) {
     );
 }
 
-impl Game {
+impl DungeonState {
     /// Writes what the hero knows of each level.
     /// C: dungeon.c:save_mapseen()
-    pub(crate) fn save_seen_levels(&mut self, writer: &mut SaveWriter) {
-        let no_branch = self.topology.connections.len();
-        writer.i32(self.dungeon_state.seen_levels.len() as i32);
-        for (&(mut address), seen) in &mut self.dungeon_state.seen_levels {
+    pub(crate) fn save_seen_levels(&mut self, topology: &DungeonTopology, writer: &mut SaveWriter) {
+        let no_branch = topology.connections.len();
+        writer.i32(self.seen_levels.len() as i32);
+        for (&(mut address), seen) in &mut self.seen_levels {
             writer.i32(seen.branch.unwrap_or(no_branch) as i32);
             writer.structure(&mut address);
             writer.structure(&mut seen.features);
@@ -961,13 +967,17 @@ impl Game {
     }
 
     /// C: dungeon.c:load_mapseen()
-    pub(crate) fn restore_seen_levels(&mut self, reader: &mut SaveReader) -> Result<(), SaveError> {
-        self.dungeon_state.seen_levels.clear();
+    pub(crate) fn restore_seen_levels(
+        &mut self,
+        topology: &DungeonTopology,
+        reader: &mut SaveReader,
+    ) -> Result<(), SaveError> {
+        self.seen_levels.clear();
         for _ in 0..reader.count()? {
             let branch = reader.count()?;
             let address = reader.structure(LevelAddress::default())?;
             let mut seen = SeenLevel {
-                branch: (branch < self.topology.connections.len()).then_some(branch),
+                branch: (branch < topology.connections.len()).then_some(branch),
                 features: reader.structure(Features::default())?,
                 ..SeenLevel::default()
             };
@@ -986,7 +996,7 @@ impl Game {
                 }
             }
             seen.dead_heroes = reader.dead_heroes()?;
-            self.dungeon_state.seen_levels.insert(address, seen);
+            self.seen_levels.insert(address, seen);
         }
         Ok(())
     }

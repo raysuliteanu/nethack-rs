@@ -533,7 +533,8 @@ impl Game {
         }
         // As C's `check_gold_symbol()`. Level teleports don't show the way.
         if at_stairs || falling || portal {
-            self.note_branch(hero_level, new_level);
+            self.dungeon_state
+                .note_branch(&self.topology, hero_level, new_level);
         }
         self.hero.previous_level = hero_level;
         self.hero.level = new_level;

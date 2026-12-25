@@ -822,7 +822,7 @@ impl Game {
         writer.i32(count);
         writer.bytes(&self.dungeon_state.level_info[..count as usize]);
         writer.coord(self.level_extras.invocation_position);
-        self.save_seen_levels(writer);
+        self.dungeon_state.save_seen_levels(&self.topology, writer);
     }
 
     /// The `#save` command.
