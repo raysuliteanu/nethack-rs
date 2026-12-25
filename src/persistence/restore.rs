@@ -1638,6 +1638,18 @@ impl Game {
         self.hero_extras.restore_player_name(&mut reader)?;
         self.program.state.restoring = Restoring::CurrentLevel;
         self.restore_level(&mut reader, None, LevelSource::Game)?;
+        // C follows these to the monster, which in a game is on this level;
+        // an engulfed hero always has one.
+        let here = self.monsters.monster_chain(self.level.monsters);
+        let (stuck_to, steed) = (self.hero.stuck_to, self.hero.steed);
+        if (self.hero.swallowed && stuck_to.is_none())
+            || [stuck_to, steed]
+                .iter()
+                .flatten()
+                .any(|id| !here.contains(id))
+        {
+            return Err(SaveError::Invalid("engulfer, holder or steed"));
+        }
         self.program.state.something_worth_saving = true;
         if !self.options.wizard_mode && !self.flags.explore {
             self.program.delete_save_file(&self.hero_extras);
@@ -3094,6 +3106,21 @@ mod tests {
         assert_refused(&priest(100), |_| {});
         assert_refused(&priest(6), |_| {});
         assert_eq!(panic_from(&priest(0), |_| {}), None);
+    }
+
+    #[test]
+    fn engulfed_heroes_without_engulfers_are_refused() {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_FOG_CLOUD};
+        assert_refused(&damaged_save(|g| g.hero.swallowed = true), |_| {});
+        let engulfed = damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let cloud = g.make_monster(Some(PM_FOG_CLOUD), at, NO_MM_FLAGS);
+            g.hero.stuck_to = Some(cloud.expect("there is room"));
+            g.hero.swallowed = true;
+        });
+        let swallowed = |g: &mut Game| assert!(g.hero.swallowed && g.hero.stuck_to.is_some());
+        assert_eq!(panic_from(&engulfed, swallowed), None);
     }
 
     #[test]
