@@ -215,7 +215,10 @@ impl Game {
                 let side = x < min_x || x > max_x;
                 let top_or_bottom = y < min_y || y > max_y;
                 if (side || top_or_bottom) && self.rng.below(if side { 3 } else { 5 }) == 0 {
-                    self.level.cell_mut(at).expect("on the map").terrain = Terrain::Cloud;
+                    self.level
+                        .cell_mut(at)
+                        .expect("the loops stay on the map")
+                        .terrain = Terrain::Cloud;
                     self.display.block_point(x, y);
                 }
             }
@@ -517,7 +520,9 @@ impl Level {
         self.set_seen_angles(at, 0);
         self.set_was_lit(at, false);
         self.memory[crate::dungeon::level::cell_index(at.x, at.y)].glyph = glyph as _;
-        let cell = self.cell_mut(at).expect("on the map");
+        let cell = self.cell_mut(at).expect(
+            "callers pass the map's places or a bubble's, which the save codec keeps on the map",
+        );
         *cell = crate::dungeon::level::Cell {
             terrain,
             lit,

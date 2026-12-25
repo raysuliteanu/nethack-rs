@@ -324,7 +324,9 @@ impl Game {
                         self.level
                             .random_maze_position(&self.level_generation, &mut self.rng)
                     } else {
-                        let room = current_room.expect("checked above");
+                        let room = current_room.expect(
+                            "without a boulder spot or the maze flag, a room was required above",
+                        );
                         let (found, m) = self.level.random_room_free_spot(room, &mut self.rng);
                         if !found {
                             return;
@@ -374,7 +376,10 @@ impl Game {
             && !is_pit(kind)
             && (kind < HOLE || kind == MAGIC_TRAP)
         {
-            let index = self.level.trap_at(m).expect("trap made above");
+            let index = self
+                .level
+                .trap_at(m)
+                .expect("kind is not NO_TRAP, so make_trap() made a trap at m above");
             if kind == LANDMINE {
                 // A victim killed by a land mine leaves an unconcealed pit.
                 self.level.traps[index].kind = PIT as u8;
@@ -393,7 +398,9 @@ impl Game {
         if terrain == TRAPPED_DOOR || terrain == TRAPPED_CHEST {
             return None;
         }
-        let level = *self.level.cell(position).expect("trap on the map");
+        let level = *self.level.cell(position).expect(
+            "callers make traps at positions on the map, as C indexes levl[x][y] unchecked",
+        );
         let existing = self.level.trap_at(position);
         if let Some(index) = existing {
             let trap_type = i32::from(self.level.traps[index].kind);
@@ -844,7 +851,12 @@ impl Game {
                     self.objects.get_mut(candle).weight = weight;
                     self.curse(candle);
                     self.place_object(candle, position.x, position.y);
-                    if !self.level.cell(position).expect("trap cell").lit {
+                    if !self
+                        .level
+                        .cell(position)
+                        .expect("the victim's trap was just made on the map")
+                        .lit
+                    {
                         self.begin_burn(candle, false);
                     }
                 }
@@ -958,7 +970,7 @@ impl DungeonTopology {
             let quest_locate = self
                 .named_levels
                 .get("x-loca")
-                .expect("init_dungeons() places the quest locate level")
+                .expect("a game with a quest has its locate level (the save codec does not check that the file names it)")
                 .level;
             if dungeon.deepest_reached < quest_locate {
                 bottom = quest_locate;
@@ -1157,7 +1169,7 @@ impl Game {
                     name.female
                         .filter(|_| female)
                         .or(name.male)
-                        .expect("a role name")
+                        .expect("every real role has a male name")
                 } else {
                     self.hero_extras.rank_of(self.hero.experience_level, female)
                 };
@@ -1244,7 +1256,10 @@ impl Game {
         self.level.delete_engraving_at(x, y);
         self.wake_monsters_near(x, y, 400);
         if old == Terrain::Door {
-            self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+            self.level
+                .cell_mut(at)
+                .expect("terrain_at() found a door there, so it is on the map")
+                .door_flags = D_BROKEN;
         }
         if old == Terrain::DrawbridgeDown || self.level.is_drawbridge_wall(x, y) {
             // If under the portcullis, the bridge is adjacent.
@@ -1261,7 +1276,10 @@ impl Game {
                 // Fill pit with water, if applicable.
                 let filling = self.hole_filling(x, y, false);
                 if filling != Terrain::Room {
-                    self.level.cell_mut(at).expect("on the map").terrain = filling;
+                    self.level
+                        .cell_mut(at)
+                        .expect("callers set off mines where a creature or boulder is, on the map")
+                        .terrain = filling;
                     let seen = self.display.vision.can_see_location(x, y);
                     let message = seen.then_some("The hole fills with %s!");
                     self.liquid_flows(at, filling, Some(trap), message);
@@ -1429,7 +1447,10 @@ impl Game {
                     self.interface.set_message_location(at.x, at.y);
                     self.print_message_the("boulder crashes through a door.");
                 }
-                self.level.cell_mut(at).expect("on the map").door_flags = D_BROKEN;
+                self.level
+                    .cell_mut(at)
+                    .expect("closed_door() found a door there, so it is on the map")
+                    .door_flags = D_BROKEN;
                 if distance != 0 {
                     self.recalculate_block_point(at.x, at.y);
                 }
@@ -1444,7 +1465,8 @@ impl Game {
                 if terrain == Terrain::IronBars {
                     to = at; // Object stops here.
                     let always = self.rng.below(20) == 0;
-                    let boulder = rolling.expect("still rolling");
+                    let boulder =
+                        rolling.expect("the loop breaks whenever the boulder stops rolling");
                     if self.missile_hits_bars(boulder, at, always) {
                         break;
                     }

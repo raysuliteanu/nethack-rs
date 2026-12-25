@@ -203,7 +203,11 @@ impl Game {
         } else {
             region.player_flags &= !REG_HERO_INSIDE;
         }
-        *self.level.regions.last_mut().expect("just added") = region;
+        *self
+            .level
+            .regions
+            .last_mut()
+            .expect("the region was pushed above") = region;
     }
 
     /// The hero's god saves them from poison gas.
@@ -398,7 +402,8 @@ impl Level {
                 ]
                 .iter()
                 .all(|&c| c == NO_CALLBACK),
-                "regions that react to monsters entering"
+                "a region has no callbacks for monsters entering or leaving: only force fields would, \
+                 and nothing makes one (the save codec does not check them)"
             );
             let was_inside = region.monsters.iter().position(|&m| m == id);
             match (was_inside, region.contains(x, y)) {

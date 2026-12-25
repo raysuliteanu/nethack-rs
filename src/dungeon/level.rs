@@ -320,7 +320,7 @@ impl RoomKind {
             .iter()
             .find(|(_, kind)| *kind == self)
             .map(|(name, _)| *name)
-            .expect("every room type has a name")
+            .expect("ROOM_TYPE_NAMES lists every room type")
     }
 
     /// The room type a level script names, ignoring case.
@@ -841,13 +841,15 @@ impl Level {
             for y in room.low_y..=room.high_y {
                 let cell = self
                     .cell_mut(Coord { x, y })
-                    .expect("room interior in bounds");
+                    .expect("level generation keeps rooms and their walls on the map");
                 cell.room_no = room_no;
             }
         }
         for x in room.low_x - 1..=room.high_x + 1 {
             for y in [room.low_y - 1, room.high_y + 1] {
-                let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("level generation keeps rooms and their walls on the map");
                 cell.edge = true;
                 if cell.room_no != 0 {
                     cell.room_no = 1;
@@ -858,7 +860,9 @@ impl Level {
         }
         for x in [room.low_x - 1, room.high_x + 1] {
             for y in room.low_y..=room.high_y {
-                let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("level generation keeps rooms and their walls on the map");
                 cell.edge = true;
                 if cell.room_no != 0 {
                     cell.room_no = 1;
@@ -876,7 +880,9 @@ impl Level {
         let room_no = (self.rooms.len() as u8) + ROOM_OFFSET;
         for x in room.low_x..=room.high_x {
             for y in room.low_y..=room.high_y {
-                let cell = self.cell_mut(Coord { x, y }).expect("room is in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("callers add rooms that lie on the map");
                 cell.terrain = Terrain::Room;
                 cell.room_no = room_no;
             }
@@ -1075,7 +1081,7 @@ impl Level {
         );
         let cell = self
             .cell_mut(position)
-            .expect("stair position is in bounds");
+            .expect("stairs go on a free spot of a room, on the map");
         cell.terrain = Terrain::Stairs;
         cell.door_flags = if up { LA_UP } else { LA_DOWN };
         debug_assert!(dungeon_levels >= 1);
@@ -1360,7 +1366,7 @@ impl Level {
                 }
                 let terrain = self
                     .cell(Coord { x, y })
-                    .expect("wall cleanup cell")
+                    .expect("callers wallify an area of the map")
                     .terrain;
                 if terrain.is_wall()
                     && terrain != Terrain::DrawbridgeWall
@@ -1374,7 +1380,7 @@ impl Level {
                     && self.is_solid(x + 1, y + 1)
                 {
                     self.cell_mut(Coord { x, y })
-                        .expect("wall cleanup cell")
+                        .expect("callers wallify an area of the map")
                         .terrain = Terrain::Stone;
                 }
             }
@@ -1404,7 +1410,10 @@ impl Level {
         ];
         for x in x1..=x2 {
             for y in y1..=y2 {
-                let terrain = self.cell(Coord { x, y }).expect("wall spine cell").terrain;
+                let terrain = self
+                    .cell(Coord { x, y })
+                    .expect("callers wallify an area of the map")
+                    .terrain;
                 if !(terrain.is_wall() && terrain != Terrain::DrawbridgeWall) {
                     continue;
                 }
@@ -1442,7 +1451,7 @@ impl Level {
                     | extend_spine(self.is_wall_for_spine(x - 1, y), -1, 0);
                 if bits != 0 {
                     self.cell_mut(Coord { x, y })
-                        .expect("wall spine cell")
+                        .expect("callers wallify an area of the map")
                         .terrain = SPINES[bits];
                 }
             }
@@ -1476,7 +1485,7 @@ impl Level {
                 x: start_x,
                 y: start_y,
             })
-            .expect("flood seed")
+            .expect("callers seed the fill on the map")
             .terrain;
         while start_x > 0 {
             let cell = self
@@ -1484,7 +1493,7 @@ impl Level {
                     x: start_x,
                     y: start_y,
                 })
-                .expect("flood seed");
+                .expect("the walk left stops before column 0");
             // C IS_ROOM()
             let matches = if any_room {
                 cell.terrain >= Terrain::Room
@@ -1502,13 +1511,15 @@ impl Level {
 
         let mut i = start_x;
         while i <= COLNO as i16 - 2 {
-            let cell = self.cell(Coord { x: i, y: start_y }).expect("flood row");
+            let cell = self
+                .cell(Coord { x: i, y: start_y })
+                .expect("the row stays within columns 1 to COLNO - 2");
             if cell.terrain != foreground {
                 break;
             }
             let cell = self
                 .cell_mut(Coord { x: i, y: start_y })
-                .expect("flood row");
+                .expect("the row stays within columns 1 to COLNO - 2");
             cell.room_no = room_no;
             cell.lit = lit;
             if any_room {
@@ -1548,13 +1559,13 @@ impl Level {
             for i in start_x..next_x {
                 if self
                     .cell(Coord { x: i, y: dy })
-                    .expect("flood neighbor")
+                    .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                     .terrain
                     == foreground
                 {
                     if self
                         .cell(Coord { x: i, y: dy })
-                        .expect("flood neighbor")
+                        .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                         .room_no
                         != room_no
                     {
@@ -1564,12 +1575,12 @@ impl Level {
                     if (i > start_x || self.cell(Coord { x: i - 1, y: dy }).is_ok())
                         && self
                             .cell(Coord { x: i - 1, y: dy })
-                            .expect("flood neighbor")
+                            .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                             .terrain
                             == foreground
                         && self
                             .cell(Coord { x: i - 1, y: dy })
-                            .expect("flood neighbor")
+                            .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                             .room_no
                             != room_no
                     {
@@ -1579,12 +1590,12 @@ impl Level {
                     if (i < next_x - 1 || self.cell(Coord { x: i + 1, y: dy }).is_ok())
                         && self
                             .cell(Coord { x: i + 1, y: dy })
-                            .expect("flood neighbor")
+                            .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                             .terrain
                             == foreground
                         && self
                             .cell(Coord { x: i + 1, y: dy })
-                            .expect("flood neighbor")
+                            .expect("the neighbouring row is on the map (checked above), and so are the columns next to the row's")
                             .room_no
                             != room_no
                     {
@@ -1643,7 +1654,10 @@ impl crate::game::Game {
             return false;
         }
         let was_ice = self.level.is_ice(x, y);
-        let cell = self.level.cell_mut(Coord { x, y }).expect("checked above");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("cell_mut() found this position above");
         cell.terrain = new;
         if matches!(new, Terrain::LavaPool | Terrain::LavaWall) {
             cell.lit = true;
@@ -1679,7 +1693,10 @@ impl crate::game::Game {
             } else {
                 lit != 0
             };
-            self.level.cell_mut(Coord { x, y }).expect("set above").lit = lit;
+            self.level
+                .cell_mut(Coord { x, y })
+                .expect("set_terrain_if_allowed() set the terrain there, so it is on the map")
+                .lit = lit;
         }
         set
     }
@@ -1694,7 +1711,10 @@ impl crate::game::Game {
                 .level
                 .cell(Coord { x: x - 1, y })
                 .is_ok_and(|cell| cell.terrain.is_wall() || cell.horizontal);
-        let cell = self.level.cell_mut(Coord { x, y }).expect("set above");
+        let cell = self
+            .level
+            .cell_mut(Coord { x, y })
+            .expect("set_terrain_and_lit_if_allowed() set the terrain there, so it is on the map");
         match cell.terrain {
             Terrain::SecretDoor | Terrain::Door => {
                 if cell.terrain == Terrain::SecretDoor {
@@ -1850,7 +1870,11 @@ impl Level {
         let (mut fountains, mut sinks) = (0u8, 0u8);
         for y in 0..ROWNO as i16 {
             for x in 1..COLNO as i16 {
-                match self.cell(Coord { x, y }).expect("in bounds").terrain {
+                match self
+                    .cell(Coord { x, y })
+                    .expect("the loops stay on the map")
+                    .terrain
+                {
                     Terrain::Fountain => fountains = fountains.wrapping_add(1),
                     Terrain::Sink => sinks = sinks.wrapping_add(1),
                     _ => {}
@@ -1985,7 +2009,10 @@ impl Level {
         if !crate::dungeon::level::is_on_map(x, y) {
             return which;
         }
-        let terrain = self.cell(Coord { x, y }).expect("isok").terrain;
+        let terrain = self
+            .cell(Coord { x, y })
+            .expect("is_on_map() was checked above")
+            .terrain;
         if terrain <= Terrain::DrawbridgeWall
             || matches!(
                 terrain,
@@ -2085,7 +2112,9 @@ impl Level {
     /// face unfinished rock.
     /// C: display.c:xy_set_wall_state()
     pub(crate) fn set_wall_state_at(&mut self, x: i16, y: i16) {
-        let cell = *self.cell(Coord { x, y }).expect("on the map");
+        let cell = *self
+            .cell(Coord { x, y })
+            .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked");
         let wall_mode = match cell.terrain {
             Terrain::SecretDoor => self.set_wall(x, y, cell.horizontal),
             Terrain::VerticalWall => self.set_wall(x, y, false),
@@ -2109,7 +2138,9 @@ impl Level {
             Terrain::CrossWall => self.set_cross_wall(x, y),
             _ => return,
         };
-        let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .cell_mut(Coord { x, y })
+            .expect("read at the same position above");
         cell.door_flags = (cell.door_flags & !0x07) | wall_mode;
     }
 

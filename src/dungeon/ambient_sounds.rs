@@ -151,7 +151,7 @@ impl Game {
             .extensions
             .as_ref()
             .and_then(|x| x.priest.as_ref())
-            .expect("a priest has one");
+            .expect("in_own_temple() is false for a priest without its memory");
         let (altar, room, alignment) = (
             memory.shrine_position,
             memory.shrine_room,
@@ -301,7 +301,7 @@ impl Game {
                         let room = self
                             .level
                             .room_by_c_index(vault)
-                            .expect("search_special() found it");
+                            .expect("search_special() returns the index of a room it found");
                         let (low_x, high_x, low_y, high_y) =
                             (room.low_x, room.high_x, room.low_y, room.high_y);
                         let mut gold_in_vault = false;

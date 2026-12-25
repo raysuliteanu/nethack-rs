@@ -17,6 +17,7 @@
 use std::path::Path;
 
 use crate::dungeon::LevelAddress;
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use crate::level_generation::LevelGenerationError;
 use nethack_data::rng::{GamePhase, RngStream};
@@ -120,10 +121,16 @@ impl Game {
     /// spot, on the same level nearby objects may be recognized.
     /// C: dungeon.c:u_on_newpos()
     pub(crate) fn hero_on_new_position(&mut self, x: i16, y: i16) {
-        assert!(
-            crate::dungeon::level::is_on_map(x, y),
-            "u_on_newpos: trying to place hero off map <{x},{y}>"
-        );
+        if !crate::dungeon::level::is_on_map(x, y) {
+            use crate::dungeon::level::{COLNO, ROWNO};
+            let text = format!("u_on_newpos: trying to place hero off map <{x},{y}>");
+            if x < 0 || y < 0 || x > COLNO as i16 - 1 || y > ROWNO as i16 - 1 {
+                game_panic(&text);
+            }
+            unreachable!(
+                "{text}: callers place the hero on the map; C reports column 0 with impossible()"
+            );
+        }
         self.hero.position = nethack_data::support::coord::Coord { x, y };
         self.bring_into_view(x, y);
         self.hero.undetected = false;
@@ -159,7 +166,11 @@ impl Game {
             return;
         }
         let position = self.hero.position;
-        let terrain = self.level.cell(position).expect("on the map").terrain;
+        let terrain = self
+            .level
+            .cell(position)
+            .expect("the hero is on the map: the save codec checks the hero's position")
+            .terrain;
         if terrain != crate::dungeon::level::Terrain::Corridor
             && terrain != crate::dungeon::level::Terrain::Room
         {

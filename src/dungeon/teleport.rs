@@ -336,13 +336,17 @@ impl Game {
             return self.arrival_position_ok(x, y, yy & 1 != 0, yy & 2 != 0);
         }
         // Keep shopkeepers and temple priests in their rooms.
-        let room_no = self.level.cell(Coord { x, y }).expect("goodpos").room_no;
+        let room_no = self
+            .level
+            .cell(Coord { x, y })
+            .expect("good_position() is false off the map")
+            .room_no;
         if m.is_shopkeeper && self.in_own_shop(monster) {
             let shop_room = m
                 .extensions
                 .as_ref()
                 .and_then(|x| x.shopkeeper.as_ref())
-                .expect("isshk")
+                .expect("in_own_shop() is false for a shopkeeper without its memory")
                 .shop_room;
             if room_no != shop_room as u8 {
                 return false;
@@ -352,7 +356,7 @@ impl Game {
                 .extensions
                 .as_ref()
                 .and_then(|x| x.priest.as_ref())
-                .expect("ispriest")
+                .expect("in_own_temple() is false for a priest without its memory")
                 .shrine_room;
             if room_no != shrine_room as u8 {
                 return false;

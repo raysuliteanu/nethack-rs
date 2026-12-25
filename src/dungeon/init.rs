@@ -13,6 +13,7 @@ use crate::dungeon::{
     Alignment, BranchDefinition, BranchKind, Dungeon, DungeonDefinition, DungeonError,
     DungeonTopology, LevelAddress, LevelDefinition, LevelFlags,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Hero;
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -256,7 +257,7 @@ impl DungeonTopology {
             let selected = pick_level(&map, rng.below(possible))?;
             self.placed_levels[index]
                 .as_mut()
-                .expect("level exists")
+                .expect("placed_levels[index] was checked to be a level above")
                 .address
                 .level = selected;
             if self.place_level(start, index + 1, rng)? {
@@ -488,7 +489,7 @@ fn dungeon_alignment_fallback(definition: &DungeonDefinition) -> Option<Alignmen
         1 => Some(Alignment::Chaotic),
         2 => Some(Alignment::Neutral),
         4 => Some(Alignment::Lawful),
-        _ => unreachable!("alignment is a three-bit value"),
+        _ => unreachable!("bits has five flags: only unconnected reaches bits 4 to 6"),
     }
 }
 
@@ -514,44 +515,6 @@ fn branch_key(branch: &Branch) -> i64 {
         * (MAX_LEVEL as i64 + 1))
         + i64::from(branch.end2.dungeon) * (MAX_LEVEL as i64 + 1)
         + i64::from(branch.end2.level)
-}
-
-// These tests call into Lua (C), which Miri cannot run.
-#[cfg(all(test, not(miri)))]
-mod tests {
-    use crate::game::Game;
-    use std::path::Path;
-
-    #[test]
-    fn full_initialization_produces_a_stable_topology() {
-        let mut game = Game::new(1, 1);
-        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
-            .expect("complete dungeon initialization");
-        let topology = game.topology;
-
-        assert_eq!(topology.special_levels.len(), 36);
-        assert_eq!(topology.connections.len(), 7);
-        assert_eq!(topology.castle_tune.len(), 5);
-        assert_eq!(topology.special_dungeons.quest, 3);
-        assert_eq!(topology.special_dungeons.sokoban, 4);
-        assert_eq!(topology.special_dungeons.mines, 2);
-        assert_eq!(topology.special_dungeons.tower, 6);
-        assert_eq!(topology.special_dungeons.tutorial, 8);
-        assert_eq!(topology.named_levels["oracle"].dungeon, 0);
-        assert!(
-            topology
-                .special_levels
-                .iter()
-                .any(|level| level.definition.name == "dummy" && level.address.dungeon == 7)
-        );
-        assert!(
-            topology
-                .placed_levels
-                .iter()
-                .flatten()
-                .any(|level| level.definition.name == "Arc-strt")
-        );
-    }
 }
 
 /// An alignment as the dungeon and level flags store it.
@@ -597,7 +560,11 @@ impl DungeonTopology {
             .find(|(_, d)| {
                 d.ledger_start < ledger && ledger <= d.ledger_start + i32::from(d.level_count)
             })
-            .expect("level number out of range");
+            .unwrap_or_else(|| {
+                game_panic(format_args!(
+                    "level number out of range [ledger_to_dnum({ledger})]"
+                ))
+            });
         LevelAddress {
             dungeon: number as _,
             level: (ledger - dungeon.ledger_start) as _,
@@ -621,7 +588,7 @@ impl DungeonTopology {
                     .connections
                     .iter()
                     .find(|branch| branch.end2.dungeon == dungeon_number)
-                    .expect("get_level: can't find parent dungeon")
+                    .unwrap_or_else(|| game_panic("get_level: can't find parent dungeon"))
                     .end1
                     .dungeon;
             }
@@ -646,11 +613,17 @@ impl DungeonTopology {
             .dungeons
             .iter()
             .position(|dungeon| dungeon.definition.name == name)
-            .unwrap_or_else(|| panic!("Couldn't resolve dungeon number for name \"{name}\"."));
+            .unwrap_or_else(|| {
+                game_panic(format_args!(
+                    "Couldn't resolve dungeon number for name \"{name}\"."
+                ))
+            });
         self.connections
             .iter()
             .position(|branch| branch.end2.dungeon == dungeon_number as i16)
-            .unwrap_or_else(|| panic!("dgn_entrance: can't find entrance to {name}"))
+            .unwrap_or_else(|| {
+                game_panic(format_args!("dgn_entrance: can't find entrance to {name}"))
+            })
     }
 
     /// The index in `connections` of the branch with an end on `level`.
@@ -663,7 +636,10 @@ impl DungeonTopology {
 
     /// C: dungeon.c:maxledgerno()
     pub(crate) fn max_ledger_number(&self) -> i32 {
-        let last = self.dungeons.last().expect("init_dungeons() made dungeons");
+        let last = self
+            .dungeons
+            .last()
+            .expect("init_dungeons() and the save codec leave at least one dungeon");
         i32::from((last.ledger_start + i32::from(last.level_count)) as i16)
     }
 
@@ -871,5 +847,44 @@ impl Hero {
         ["wizard1", "wizard2", "wizard3"]
             .iter()
             .any(|name| topology.is_named(self.level, name))
+    }
+}
+
+// These tests call into Lua (C), which Miri cannot run.
+#[cfg(test)]
+#[cfg(not(miri))]
+mod tests {
+    use crate::game::Game;
+    use std::path::Path;
+
+    #[test]
+    fn full_initialization_produces_a_stable_topology() {
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
+            .expect("complete dungeon initialization");
+        let topology = game.topology;
+
+        assert_eq!(topology.special_levels.len(), 36);
+        assert_eq!(topology.connections.len(), 7);
+        assert_eq!(topology.castle_tune.len(), 5);
+        assert_eq!(topology.special_dungeons.quest, 3);
+        assert_eq!(topology.special_dungeons.sokoban, 4);
+        assert_eq!(topology.special_dungeons.mines, 2);
+        assert_eq!(topology.special_dungeons.tower, 6);
+        assert_eq!(topology.special_dungeons.tutorial, 8);
+        assert_eq!(topology.named_levels["oracle"].dungeon, 0);
+        assert!(
+            topology
+                .special_levels
+                .iter()
+                .any(|level| level.definition.name == "dummy" && level.address.dungeon == 7)
+        );
+        assert!(
+            topology
+                .placed_levels
+                .iter()
+                .flatten()
+                .any(|level| level.definition.name == "Arc-strt")
+        );
     }
 }

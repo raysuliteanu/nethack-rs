@@ -451,7 +451,7 @@ impl Game {
         self.dungeon_state
             .seen_levels
             .get_mut(&level)
-            .expect("looked up above")
+            .expect("found above, and asking for the name changes no seen level")
             .annotation = Some(name).filter(|name| !name.is_empty() && name != " ");
     }
 
@@ -937,7 +937,8 @@ pub fn check_saved_sizes(features: usize, flags: usize, rooms: usize) {
     crate::persistence::save_layout::field_offsets(&mut SavedRoom::default());
     assert_eq!(
         [Features::SIZE, SeenFlags::SIZE, SavedRoom::SIZE],
-        [features, flags, rooms]
+        [features, flags, rooms],
+        "the saved parts of struct mapseen have C's sizes"
     );
 }
 

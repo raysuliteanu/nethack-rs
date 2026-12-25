@@ -13,6 +13,7 @@
 
 use std::path::Path;
 
+use crate::end_of_game::game_panic;
 use crate::game::{Catalog, Game, HeroExtras};
 use crate::hero::role::alignment_text;
 use crate::interface::message::BUFSZ;
@@ -46,7 +47,11 @@ impl Game {
     /// C: questpgr.c:qt_pager()
     pub(crate) fn show_role_text(&mut self, message_id: &str) {
         let data_dir = self.program.data_dir.clone();
-        let role = self.hero_extras.role.file_code.expect("a role");
+        let role = self
+            .hero_extras
+            .role
+            .file_code
+            .expect("role_init() picks a real role, and each has a file code");
         let shown = self
             .show_quest_text_core(&data_dir, role, message_id)
             .expect("the quest's texts load");
@@ -60,7 +65,11 @@ impl Game {
     /// C: quest.c:nemesis_stinks()
     pub(crate) fn nemesis_stinks(&mut self) -> bool {
         let data_dir = self.program.data_dir.clone();
-        let role = self.hero_extras.role.file_code.expect("a role");
+        let role = self
+            .hero_extras
+            .role
+            .file_code
+            .expect("role_init() picks a real role, and each has a file code");
         let found = self
             .find_quest_text(&data_dir, role, "killed_nemesis")
             .expect("the quest's texts load");
@@ -237,7 +246,9 @@ impl Game {
                 other => out.push(other),
             }
             i += 1;
-            assert!(out.len() < BUFSZ, "convert_line: overflow");
+            if out.len() >= BUFSZ {
+                game_panic("convert_line: overflow");
+            }
         }
         String::from_utf8_lossy(&out).into_owned()
     }

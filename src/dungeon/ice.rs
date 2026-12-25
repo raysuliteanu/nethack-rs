@@ -48,7 +48,10 @@ impl Game {
     pub(crate) fn melt_ice(&mut self, at: Coord, message: Option<&str>) {
         let Coord { x, y } = at;
         let at = Coord { x, y };
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("ice that melts is on the map");
         if matches!(
             cell.terrain,
             Terrain::DrawbridgeUp | Terrain::DrawbridgeDown
@@ -176,7 +179,10 @@ impl ObjectStore {
     pub(crate) fn object_on_ice(&self, level: &Level, object: ObjectId) -> OnIce {
         let mut outer = object;
         while self.get(outer).location == OBJ_CONTAINED {
-            outer = self.get(outer).container.expect("contained");
+            outer = self
+                .get(outer)
+                .container
+                .expect("an object contained in another records its container");
         }
         let o = self.get(outer);
         match o.location {

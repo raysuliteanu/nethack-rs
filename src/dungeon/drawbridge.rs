@@ -218,7 +218,8 @@ impl Game {
         how: Death,
         killer: Killer,
     ) {
-        let occupant = occupants[which].expect("who dies is there");
+        let occupant =
+            occupants[which].expect("callers pass the index of an occupant still at the bridge");
         let Creature::Monster(monster) = occupant.who else {
             match how {
                 // These know their own killers.
@@ -399,7 +400,7 @@ impl Game {
             // switch places. Avoid infinite recursion by checking first whether
             // the other entity is staying put. Clean up if we happen to move
             // or die in recursion.
-            let other = occupants[other_index].expect("just found");
+            let other = occupants[other_index].expect("position() found this occupant just above");
             if self.occupant_survives_at(&other, new) && self.hero.bridge_passes_through(&other) {
                 relocates = false; // "other" won't budge.
             } else {
@@ -554,8 +555,14 @@ impl Game {
             self.you_hear("chains rattling and gears turning.");
         }
         let direction = self.level.door_flags_at(x, y) & DB_DIR;
-        self.level.cell_mut(span).expect("on the map").terrain = Terrain::DrawbridgeUp;
-        let cell = self.level.cell_mut(portcullis).expect("on the map");
+        self.level
+            .cell_mut(span)
+            .expect("the span's terrain was checked above, so it is on the map")
+            .terrain = Terrain::DrawbridgeUp;
+        let cell = self
+            .level
+            .cell_mut(portcullis)
+            .expect("the portcullis is next to the span on the map");
         cell.terrain = Terrain::DrawbridgeWall;
         cell.horizontal = matches!(direction, DB_NORTH | DB_SOUTH);
         cell.door_flags = crate::dungeon::level::W_NONDIGGABLE;
@@ -592,8 +599,14 @@ impl Game {
         } else {
             self.you_hear("gears turning and chains rattling.");
         }
-        self.level.cell_mut(span).expect("on the map").terrain = Terrain::DrawbridgeDown;
-        let cell = self.level.cell_mut(portcullis).expect("on the map");
+        self.level
+            .cell_mut(span)
+            .expect("the span's terrain was checked above, so it is on the map")
+            .terrain = Terrain::DrawbridgeDown;
+        let cell = self
+            .level
+            .cell_mut(portcullis)
+            .expect("the portcullis is next to the span on the map");
         cell.terrain = Terrain::Door;
         cell.door_flags = D_NODOOR;
         self.bridge_affects_occupants(span, portcullis);
@@ -640,7 +653,10 @@ impl Game {
             } else {
                 self.you_hear("a loud *SPLASH*!");
             }
-            let cell = self.level.cell_mut(span).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(span)
+                .expect("the span's terrain was checked above, so it is on the map");
             cell.terrain = if lava {
                 Terrain::LavaPool
             } else {
@@ -658,13 +674,19 @@ impl Game {
             } else {
                 self.you_hear("a loud *CRASH*!");
             }
-            let cell = self.level.cell_mut(span).expect("on the map");
+            let cell = self
+                .level
+                .cell_mut(span)
+                .expect("the span's terrain was checked above, so it is on the map");
             let ice = cell.door_flags & DB_ICE != 0;
             cell.terrain = if ice { Terrain::Ice } else { Terrain::Room };
             cell.door_flags = if ice { ICED_MOAT } else { 0 };
         }
         self.wake_monsters_near(x, y, 500);
-        let cell = self.level.cell_mut(portcullis).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(portcullis)
+            .expect("the portcullis is next to the span on the map");
         cell.terrain = Terrain::Door;
         cell.door_flags = D_NODOOR;
         self.clear_bridge(span, portcullis);
