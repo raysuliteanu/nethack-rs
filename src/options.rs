@@ -735,7 +735,7 @@ impl Game {
         let is_symbol = text.starts_with("S_") && self.parse_symbols(text, GraphicsSet::Primary);
         if is_symbol {
             self.display.switch_symbols(true);
-            self.check_gold_symbol();
+            self.options.check_gold_symbol(&self.display);
         }
         // While only some options are read, the rest count as unknown and say
         // nothing, symbols that were set included.
@@ -978,7 +978,8 @@ impl Game {
             self.options.instance_flags.wc_tiled_map = true;
         }
         let current = self.display.symbols.current_graphics;
-        self.apply_customizations(current, true, true);
+        self.display
+            .apply_customizations(&mut self.options, current, true, true);
         self.options.state.initial = false;
     }
 

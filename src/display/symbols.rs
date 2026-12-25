@@ -360,7 +360,8 @@ impl Game {
         }
         self.display.switch_symbols(true);
         let current = self.display.symbols.current_graphics;
-        self.apply_customizations(current, true, true);
+        self.display
+            .apply_customizations(&mut self.options, current, true, true);
         true
     }
 
@@ -686,7 +687,8 @@ impl Game {
         if self.hero.hero_on_rogue_level(&self.topology) == is_rogue {
             self.assign_graphics(set);
         }
-        self.apply_customizations(set, true, true);
+        self.display
+            .apply_customizations(&mut self.options, set, true, true);
         self.window.preference_changed("symset");
         true
     }

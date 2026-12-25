@@ -21,6 +21,7 @@ use std::rc::Rc;
 use crate::display::Display;
 use crate::dungeon::DungeonTopology;
 use crate::flags::Flags;
+use crate::game::Options;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::interface::Interface;
 use conditions::ConditionState;
@@ -749,13 +750,6 @@ impl Game {
         text
     }
 
-    /// Notes whether the gold symbol is a blank, in which case the status
-    /// line shows "$" instead.
-    /// C: botl.c:check_gold_symbol()
-    pub(crate) fn check_gold_symbol(&mut self) {
-        self.options.instance_flags.invisible_gold_symbol = self.display.gold_symbol() <= b' ';
-    }
-
     /// The hero's rank title.
     /// C: botl.c:rank()
     #[expect(dead_code, reason = "ported from C, not called yet")]
@@ -926,6 +920,15 @@ impl Game {
             .status_update(field as i32, Some(&value), change, percent, color, styles);
         self.interface.status_lines.reported[field] = true;
         true
+    }
+}
+
+impl Options {
+    /// Notes whether the gold symbol is a blank, in which case the status
+    /// line shows "$" instead.
+    /// C: botl.c:check_gold_symbol()
+    pub(crate) fn check_gold_symbol(&mut self, display: &Display) {
+        self.instance_flags.invisible_gold_symbol = display.gold_symbol() <= b' ';
     }
 }
 

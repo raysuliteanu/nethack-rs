@@ -369,13 +369,13 @@ impl Game {
         let options = &self.options.state;
         if options.reset_custom_colors || options.reset_custom_symbols || options.needs_redraw {
             if options.reset_custom_colors {
-                self.reset_custom_colors();
+                self.display.reset_custom_colors(&mut self.options);
             }
             if self.options.state.reset_custom_symbols {
-                self.reset_custom_symbols();
+                self.display.reset_custom_symbols(&mut self.options);
             }
             if self.options.state.needs_redraw {
-                self.check_gold_symbol();
+                self.options.check_gold_symbol(&self.display);
                 self.reglyph_dark_room();
             }
             self.redraw_screen();

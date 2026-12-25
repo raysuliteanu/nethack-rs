@@ -23,6 +23,7 @@ use crate::display::symbols::{
     GraphicsSet, SYM_BOULDER, SYM_HERO_OVERRIDE, SYM_INVISIBLE, SYM_MAX, SYM_NOTHING, SYM_OFF_M,
     SYM_OFF_O, SYM_OFF_P, SYM_OFF_W, SYM_OFF_X, SYM_PET_OVERRIDE, SYM_UNEXPLORED, SymbolHandling,
 };
+use crate::game::Catalog;
 use crate::game::Game;
 use nethack_data::tables::DEFSYMS;
 use nethack_data::tables::ids::*;
@@ -266,7 +267,9 @@ impl Game {
             if overrides_pets && flags & MG_PET != 0 {
                 symbol_position = SYM_PET_OVERRIDE + SYM_OFF_X;
             }
-            if has_rogue_color && let Some(rogue_color) = self.rogue_glyph_color(glyph) {
+            if has_rogue_color
+                && let Some(rogue_color) = self.display.rogue_glyph_color(&self.catalog, glyph)
+            {
                 color = rogue_color;
             }
             // No color on the Rogue level without its IBM graphics, or
@@ -291,11 +294,13 @@ impl Game {
         }
         self.display.glyph_map = map;
     }
+}
 
+impl Display {
     /// The color of `glyph` in the Rogue level's IBM colors; `None` if it is
     /// as elsewhere.
     /// C: display.c:reset_glyphmap()
-    fn rogue_glyph_color(&self, glyph: i32) -> Option<u8> {
+    fn rogue_glyph_color(&self, catalog: &Catalog, glyph: i32) -> Option<u8> {
         let is_monster_remains = (GLYPH_BODY_OFF..GLYPH_RIDDEN_OFF).contains(&glyph)
             || (GLYPH_STATUE_OFF..GLYPH_OBJ_PILETOP_OFF).contains(&glyph)
             || (GLYPH_BODY_PILETOP_OFF..GLYPH_UNEXPLORED_OFF).contains(&glyph);
@@ -310,13 +315,11 @@ impl Game {
             None
         };
         if let Some(object) = object {
-            return Some(
-                match self.catalog.object_types.types[object as usize].class {
-                    COIN_CLASS => CLR_YELLOW,
-                    FOOD_CLASS => CLR_RED,
-                    _ => CLR_BRIGHT_BLUE,
-                },
-            );
+            return Some(match catalog.object_types.types[object as usize].class {
+                COIN_CLASS => CLR_YELLOW,
+                FOOD_CLASS => CLR_RED,
+                _ => CLR_BRIGHT_BLUE,
+            });
         }
         match glyph {
             GLYPH_MON_MALE_OFF..GLYPH_MON_FEM_OFF => Some(CLR_YELLOW),
@@ -330,15 +333,13 @@ impl Game {
             GLYPH_CMAP_MAIN_OFF..GLYPH_CMAP_MINES_OFF
             | GLYPH_CMAP_A_OFF..GLYPH_ZAP_OFF
             | GLYPH_CMAP_C_OFF..GLYPH_SWALLOW_OFF => {
-                let no_color = self.display.symbols.sets[GraphicsSet::Rogue as usize].no_color;
+                let no_color = self.symbols.sets[GraphicsSet::Rogue as usize].no_color;
                 Some(map_symbol_rogue_color(glyph_map_symbol(glyph), no_color))
             }
             _ => None,
         }
     }
-}
 
-impl Display {
     /// Whether the Rogue level shows as on an IBM PC, in its colors.
     /// C macro: display.c:HAS_ROGUE_IBM_GRAPHICS()
     fn has_rogue_colors(&self) -> bool {

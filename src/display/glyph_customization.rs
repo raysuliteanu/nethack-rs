@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use crate::display::symbols::{GraphicsSet, SYM_MON, SYM_OC, SYM_PCHAR, SymbolHandling};
 use crate::display::{Display, glyph_is_monster, glyph_map_symbol, glyph_species};
 use crate::game::Game;
+use crate::game::Options;
 use crate::interface::pick_position::glyph_is_object;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::ids::*;
@@ -375,34 +376,6 @@ impl Game {
         true
     }
 
-    /// Puts the customizations of set `set` into the glyph map.
-    /// C: glyphs.c:apply_customizations()
-    /// C: utf8map.c:set_map_u()
-    /// C: coloratt.c:set_map_customcolor()
-    pub(crate) fn apply_customizations(
-        &mut self,
-        set: GraphicsSet,
-        characters: bool,
-        colors: bool,
-    ) {
-        let customizations = &self.display.symbols.customizations[set as usize];
-        let is_unicode = self.display.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
-        if self.options.instance_flags.customsymbols && characters && is_unicode {
-            for &(glyph, code) in &customizations.characters.1 {
-                self.display.glyph_map[glyph as usize].character = char::from_u32(code);
-            }
-        }
-        if self.options.instance_flags.customcolors && colors {
-            for &(glyph, color) in &customizations.colors.1 {
-                let entry = &mut self.display.glyph_map[glyph as usize];
-                entry.custom_color = color;
-                entry.terminal_color = crate::interface::colors::closest_terminal_color(color);
-            }
-        }
-        self.options.instance_flags.pending_customizations =
-            !customizations.characters.1.is_empty() || !customizations.colors.1.is_empty();
-    }
-
     /// Once the appearances of objects are shuffled, gives each object the
     /// customization of what it looks like.
     /// C: glyphs.c:maybe_shuffle_customizations()
@@ -425,21 +398,50 @@ impl Game {
             }
         }
     }
-
-    /// C: glyphs.c:reset_customcolors()
-    pub(crate) fn reset_custom_colors(&mut self) {
-        self.display.clear_custom_colors();
-        self.apply_customizations(self.display.symbols.current_graphics, false, true);
-    }
-
-    /// C: utf8map.c:reset_customsymbols()
-    pub(crate) fn reset_custom_symbols(&mut self) {
-        self.display.clear_custom_characters();
-        self.apply_customizations(self.display.symbols.current_graphics, true, false);
-    }
 }
 
 impl Display {
+    /// Puts the customizations of set `set` into the glyph map.
+    /// C: glyphs.c:apply_customizations()
+    /// C: utf8map.c:set_map_u()
+    /// C: coloratt.c:set_map_customcolor()
+    pub(crate) fn apply_customizations(
+        &mut self,
+        options: &mut Options,
+        set: GraphicsSet,
+        characters: bool,
+        colors: bool,
+    ) {
+        let customizations = &self.symbols.customizations[set as usize];
+        let is_unicode = self.symbols.sets[set as usize].handling == SymbolHandling::Utf8;
+        if options.instance_flags.customsymbols && characters && is_unicode {
+            for &(glyph, code) in &customizations.characters.1 {
+                self.glyph_map[glyph as usize].character = char::from_u32(code);
+            }
+        }
+        if options.instance_flags.customcolors && colors {
+            for &(glyph, color) in &customizations.colors.1 {
+                let entry = &mut self.glyph_map[glyph as usize];
+                entry.custom_color = color;
+                entry.terminal_color = crate::interface::colors::closest_terminal_color(color);
+            }
+        }
+        options.instance_flags.pending_customizations =
+            !customizations.characters.1.is_empty() || !customizations.colors.1.is_empty();
+    }
+
+    /// C: glyphs.c:reset_customcolors()
+    pub(crate) fn reset_custom_colors(&mut self, options: &mut Options) {
+        self.clear_custom_colors();
+        self.apply_customizations(options, self.symbols.current_graphics, false, true);
+    }
+
+    /// C: utf8map.c:reset_customsymbols()
+    pub(crate) fn reset_custom_symbols(&mut self, options: &mut Options) {
+        self.clear_custom_characters();
+        self.apply_customizations(options, self.symbols.current_graphics, true, false);
+    }
+
     /// The glyphs that `id` names, a glyph's own name or a symbol's. Glyph
     /// names are looked up in an index made the first time; where two glyphs
     /// have one name, the first counts.
