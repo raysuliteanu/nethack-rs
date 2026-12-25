@@ -944,14 +944,71 @@ impl Game {
         self.exercise(A_WIS, false);
     }
 
-    /// The rest of [`Game::engrave_command`], with the stylus chosen.
+    /// Says how the hero writes here with `object` and asks what to write;
+    /// returns the answer with its spaces collapsed.
     /// C: engrave.c:doengrave_ctx_verb()
-    fn engrave_with(&mut self, attempt: &mut EngravingAttempt, stylus: Chosen) {
+    fn ask_engraving_text(
+        &mut self,
+        attempt: &EngravingAttempt,
+        object: Option<ObjectId>,
+    ) -> Vec<u8> {
         let (x, y) = (self.hero.position.x, self.hero.position.y);
-        let object = match stylus {
-            Chosen::Object(object) => Some(object),
-            Chosen::Hands => None,
+        let mut surface_name = self.surface(x, y);
+        let adding = self.level.engraving_at(x, y).is_some() && !attempt.overwriting;
+        let engrave_verb = match (attempt.kind, adding) {
+            (DUST, true) => "add to the writing in",
+            (DUST, false) => "write in",
+            (HEADSTONE, true) => "add to the epitaph on",
+            (HEADSTONE, false) => "engrave on",
+            (ENGRAVE, true) => "add to the engraving in",
+            (ENGRAVE, false) => "engrave in",
+            (BURN, true) if attempt.frosted => "add to the text melted into",
+            (BURN, true) => "add to the text burned into",
+            (BURN, false) if attempt.frosted => "melt into",
+            (BURN, false) => "burn into",
+            (MARK, true) => "add to the graffiti on",
+            (MARK, false) => "scribble on",
+            (ENGR_BLOOD, true) => "add to the scrawl on",
+            (ENGR_BLOOD, false) => "scrawl on",
+            (_, true) => "add to the weird writing on",
+            (_, false) => "write strangely on",
         };
+        if attempt.kind == DUST {
+            surface_name = if attempt.frosted { "frost" } else { "dust" };
+        }
+        let with = match object {
+            Some(o) => {
+                let one = if attempt.kind == ENGRAVE && self.objects.get(o).quantity > 1 {
+                    "1 of "
+                } else {
+                    ""
+                };
+                format!("{one}{}", self.full_object_name(o))
+            }
+            None => format!(
+                "your {}",
+                self.hero
+                    .body_part(&self.catalog, crate::monster::body_parts::FINGERTIP)
+            ),
+        };
+        self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
+        let query = format!("What do you want to {engrave_verb} the {surface_name} here?");
+        let answer = self.ask_line(&query);
+        nethack_data::support::util::collapse_spaces(answer.as_bytes())
+    }
+
+    /// Whether the hero can write here with `object` (bare fingers with
+    /// `None`): a free hand, not engulfed, able to reach the floor, not on an
+    /// altar or a grave never disturbed, and what the stylus does first.
+    /// `None` if the attempt ends here; otherwise whether the hero is at a
+    /// grave.
+    /// C: engrave.c:doengrave_ctx_verb()
+    fn check_engraving_spot(
+        &mut self,
+        attempt: &mut EngravingAttempt,
+        object: Option<ObjectId>,
+    ) -> Option<bool> {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
         let writer = match object {
             Some(o) => self.your_object_name(o),
             None => format!(
@@ -967,20 +1024,20 @@ impl Game {
         {
             let hand = self.hero.hands(&self.catalog, false);
             self.you(&format!("have no free {hand} to write with!"));
-            return;
+            return None;
         }
         // Other engulfers have kept the hero from trying.
         if let Some(engulfer) = self.hero.stuck_to.filter(|_| self.hero.swallowed) {
             let name = self.monster_name(engulfer);
             self.you(&format!("tickle {name} with {writer}."));
             self.your("message dissolves...");
-            return;
+            return None;
         }
         let mut initial_msg_given = false;
         if !self.can_reach_floor(true) {
             if object.is_none_or(|o| self.objects.get(o).class != WAND_CLASS) {
                 self.cant_reach_floor(x, y, true, false);
-                return;
+                return None;
             }
             let what = self.surface(x, y);
             self.you(&format!(
@@ -994,28 +1051,42 @@ impl Game {
                 self.you(&format!("make a motion towards the altar with {writer}."));
             }
             self.altar_wrath(x, y);
-            return;
+            return None;
         }
         let grave = terrain == Terrain::Grave;
         if grave {
             let Some(_) = object else {
                 let what = self.surface(x, y);
                 self.you(&format!("would only make a small smudge on the {what}."));
-                return;
+                return None;
             };
             // In a grave, C's `disturbed` is the same bit as `horizontal`.
             let at = self.hero.position;
             let cell = self.level.cell(at).expect("a grave");
             if !cell.horizontal {
                 self.disturb_grave(at);
-                return;
+                return None;
             }
         }
         if let Some(o) = object
             && !self.engrave_special_effects_item(attempt, o)
         {
-            return;
+            return None;
         }
+        Some(grave)
+    }
+
+    /// What a stylus has done before the hero writes: a grave's headstone,
+    /// a wand identified, an engraving moved, wiped out or rewritten, and a
+    /// cancelled wand turned to dust. Returns the stylus left, if any.
+    /// C: engrave.c:doengrave_ctx_verb()
+    fn apply_stylus_effects(
+        &mut self,
+        attempt: &mut EngravingAttempt,
+        object: Option<ObjectId>,
+        grave: bool,
+    ) -> Option<ObjectId> {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
         if grave {
             if attempt.kind == ENGRAVE {
                 attempt.kind = HEADSTONE;
@@ -1095,6 +1166,21 @@ impl Game {
             object = None;
             attempt.can_write = false;
         }
+        object
+    }
+
+    /// The rest of [`Game::engrave_command`], with the stylus chosen.
+    /// C: engrave.c:doengrave_ctx_verb()
+    fn engrave_with(&mut self, attempt: &mut EngravingAttempt, stylus: Chosen) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
+        let object = match stylus {
+            Chosen::Object(object) => Some(object),
+            Chosen::Hands => None,
+        };
+        let Some(grave) = self.check_engraving_spot(attempt, object) else {
+            return;
+        };
+        let object = self.apply_stylus_effects(attempt, object, grave);
         if !attempt.can_write {
             if object.is_some_and(|o| self.objects.get(o).class == WAND_CLASS)
                 && !self.can_reach_floor(true)
@@ -1163,48 +1249,7 @@ impl Game {
                 return;
             }
         }
-        let mut surface_name = self.surface(x, y);
-        let adding = self.level.engraving_at(x, y).is_some() && !attempt.overwriting;
-        let engrave_verb = match (attempt.kind, adding) {
-            (DUST, true) => "add to the writing in",
-            (DUST, false) => "write in",
-            (HEADSTONE, true) => "add to the epitaph on",
-            (HEADSTONE, false) => "engrave on",
-            (ENGRAVE, true) => "add to the engraving in",
-            (ENGRAVE, false) => "engrave in",
-            (BURN, true) if attempt.frosted => "add to the text melted into",
-            (BURN, true) => "add to the text burned into",
-            (BURN, false) if attempt.frosted => "melt into",
-            (BURN, false) => "burn into",
-            (MARK, true) => "add to the graffiti on",
-            (MARK, false) => "scribble on",
-            (ENGR_BLOOD, true) => "add to the scrawl on",
-            (ENGR_BLOOD, false) => "scrawl on",
-            (_, true) => "add to the weird writing on",
-            (_, false) => "write strangely on",
-        };
-        if attempt.kind == DUST {
-            surface_name = if attempt.frosted { "frost" } else { "dust" };
-        }
-        let with = match object {
-            Some(o) => {
-                let one = if attempt.kind == ENGRAVE && self.objects.get(o).quantity > 1 {
-                    "1 of "
-                } else {
-                    ""
-                };
-                format!("{one}{}", self.full_object_name(o))
-            }
-            None => format!(
-                "your {}",
-                self.hero
-                    .body_part(&self.catalog, crate::monster::body_parts::FINGERTIP)
-            ),
-        };
-        self.you(&format!("{engrave_verb} the {surface_name} with {with}."));
-        let query = format!("What do you want to {engrave_verb} the {surface_name} here?");
-        let answer = self.ask_line(&query);
-        let mut text = nethack_data::support::util::collapse_spaces(answer.as_bytes());
+        let text = self.ask_engraving_text(attempt, object);
         let len = text.iter().filter(|&&c| c != b' ').count();
         if len == 0 || text.contains(&0x1b) {
             match object {
@@ -1225,6 +1270,19 @@ impl Game {
             let engraved = String::from_utf8_lossy(&text).into_owned();
             self.becomes_literate(&format!("engraving \"{engraved}\""));
         }
+        self.begin_engraving(attempt, object, text);
+    }
+
+    /// Starts engraving `text` with `object`: garbles it as the surface and
+    /// the hero's state may, and sets the engraving occupation going.
+    /// C: engrave.c:doengrave_ctx_verb()
+    fn begin_engraving(
+        &mut self,
+        attempt: &mut EngravingAttempt,
+        object: Option<ObjectId>,
+        mut text: Vec<u8>,
+    ) {
+        let (x, y) = (self.hero.position.x, self.hero.position.y);
         // The surface or the hero's mind may be unsound.
         for c in &mut text {
             if *c == b' ' {
