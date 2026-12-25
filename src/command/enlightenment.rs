@@ -17,6 +17,7 @@ use crate::end_of_game::{ACHIEVEMENT_AMULET, ACHIEVEMENT_ASCENDED};
 use crate::flags::Flags;
 use crate::game::Clock;
 use crate::game::Hero;
+use crate::game::MonsterId;
 use crate::game::{Catalog, Game, Options};
 use crate::hero::role::alignment_text;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
@@ -907,13 +908,11 @@ impl Game {
     /// Trouble the hero is in, hunger, load and equipment.
     /// C: insight.c:status_enlightenment()
     fn report_status(&mut self, report: &Report, magic: bool) {
-        const I_SPECIAL: i64 = 0x2000_0000;
         let over = report.when.is_over();
         self.report_line(report, "");
         self.report_line(report, if over { "Final Status:" } else { "Status:" });
         // Not a traditional status but inherently obvious to player; more
         // detail given below (attributes section) for magic enlightenment.
-        let hero = self.hero.position;
         // A riding accident ends the ride before this.
         let steed = self.hero.steed.filter(|_| {
             !(report.when == LookedAt::Dead && self.context.loop_state.riding_accident)
@@ -941,7 +940,19 @@ impl Game {
             self.you_were(report, &format!("riding {name}"));
             you_too.push_str(&format!("and {name} "));
         }
-        // Other movement situations that hero should always know.
+        self.report_movement_situation(report, magic, you_too);
+        self.report_internal_troubles(report);
+        self.report_external_troubles(report, magic, steed, steed_name);
+        self.report_hunger_and_load(report, magic);
+        // Current weapon(s) and corresponding skill level(s).
+        self.report_weapons(report);
+        self.report_armor(report);
+    }
+
+    /// Levitation, flight, water and hiding: movement situations the hero always knows of.
+    /// C: insight.c:status_enlightenment()
+    fn report_movement_situation(&mut self, report: &Report, magic: bool, you_too: String) {
+        let hero = self.hero.position;
         if self.hero.levitation() {
             if self.hero.levitates_at_will() && magic {
                 self.you_were(report, "levitating, at will");
@@ -978,7 +989,13 @@ impl Game {
             let text = self.hiding_description();
             self.you_were(report, &text);
         }
-        // Internal troubles, mostly in the order that prayer ranks them.
+    }
+
+    /// Internal troubles, mostly in the order that prayer ranks them.
+    /// C: insight.c:status_enlightenment()
+    fn report_internal_troubles(&mut self, report: &Report) {
+        const I_SPECIAL: i64 = 0x2000_0000;
+        let over = report.when.is_over();
         let property = |g: &Game, p: u8| g.hero.properties[p].intrinsic;
         for (p, done, doing) in [
             (STONED, " You turned into stone.", "turning to stone"),
@@ -1076,7 +1093,20 @@ impl Game {
         if self.hero.deaf() {
             self.you_were_by(report, "deaf", DEAF);
         }
-        // External troubles, more or less.
+    }
+
+    /// External troubles, more or less: ball and chain, traps, being held, wounds.
+    /// C: insight.c:status_enlightenment()
+    fn report_external_troubles(
+        &mut self,
+        report: &Report,
+        magic: bool,
+        steed: Option<MonsterId>,
+        steed_name: Option<String>,
+    ) {
+        let over = report.when.is_over();
+        let hero = self.hero.position;
+        let property = |g: &Game, p: u8| g.hero.properties[p].intrinsic;
         if let Some(ball) = self.hero_extras.worn.ball {
             let ball = self.a_simple_object_name(ball);
             self.you_were(report, &format!("chained to {ball}"));
@@ -1184,6 +1214,12 @@ impl Game {
             let how = format!(" asleep uncontrollably{why}{left}");
             self.report_fact(report, "You ", "fall", "fell", &how);
         }
+    }
+
+    /// Hunger and encumbrance.
+    /// C: insight.c:status_enlightenment()
+    fn report_hunger_and_load(&mut self, report: &Report, magic: bool) {
+        let over = report.when.is_over();
         // Hunger/nutrition.
         if self.hero.hunger() && (magic || self.knows_cause(HUNGER)) {
             let why = self.source_of_property(HUNGER);
@@ -1233,8 +1269,12 @@ impl Game {
             format!("unencumbered{weight}")
         };
         self.you_were(report, &load_text);
-        // Current weapon(s) and corresponding skill level(s).
-        self.report_weapons(report);
+    }
+
+    /// The monk's suit penalty, and whether the hero wears any armor.
+    /// C: insight.c:status_enlightenment()
+    fn report_armor(&mut self, report: &Report) {
+        let over = report.when.is_over();
         // Unlike ring of increase accuracy's effect, the monk's suit penalty
         // is too blatant to be restricted to magical enlightenment.
         if self.options.instance_flags.tux_penalty
