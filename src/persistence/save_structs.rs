@@ -824,9 +824,22 @@ impl SavedLayout for SavedObjectType<'_> {
         }
         let description = &mut self.types.description_index[index];
         f.i16(description);
-        if usize::try_from(*description).map_or(true, |d| d >= nethack_data::tables::OBJECTS.len())
+        // C reads the description through this; a game moves descriptions
+        // only among types that have one.
+        let objects = &nethack_data::tables::OBJECTS;
+        match usize::try_from(*description)
+            .ok()
+            .and_then(|d| objects.get(d))
         {
-            f.fail("object description");
+            None => f.fail("object description"),
+            Some(o)
+                if f.reading()
+                    && o.description.is_none()
+                    && objects[index].description.is_some() =>
+            {
+                f.fail("object description");
+            }
+            Some(_) => {}
         }
         let called = &mut self.types.called_names[index];
         let mut has_name = called.is_some();

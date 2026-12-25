@@ -2148,6 +2148,24 @@ mod tests {
         assert_eq!(panic_from_typing(&save, Some(b"el"), thrown), None);
     }
 
+    #[test]
+    fn impossible_descriptions_are_refused() {
+        use nethack_data::tables::ids::{AMULET_OF_YENDOR, LONG_SWORD, SAPPHIRE, TURQUOISE};
+        let wish = |g: &mut Game| {
+            let _ = g.read_object_name(Some(b"Amulet of Yendor"));
+        };
+        let save = damaged_save(|g| {
+            g.catalog.object_types.description_index[AMULET_OF_YENDOR.index()] = LONG_SWORD.0;
+        });
+        assert_refused(&save, wish);
+        // A gem may look like another, as in any game.
+        let save = damaged_save(|g| {
+            let types = &mut g.catalog.object_types;
+            types.description_index[TURQUOISE.index()] = types.description_index[SAPPHIRE.index()];
+        });
+        assert_eq!(panic_from(&save, wish), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.
