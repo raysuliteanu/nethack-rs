@@ -149,22 +149,12 @@ impl Game {
         }
     }
 
-    /// Whether messages and discoveries are held back: for starting gear,
-    /// or when what was going on never finished.
-    fn quiet_change(&self, on: bool) -> bool {
-        if on {
-            self.hero_extras.donning_initial_gear
-        } else {
-            self.context.action.takeoff.cancelled_donning
-        }
-    }
-
     /// Notes the hero becoming stealthy (`on`) or not by `object`, unless
     /// something else already makes the hero so (`old_property`).
     /// C: do_wear.c:toggle_stealth()
     fn toggle_stealth(&mut self, object: ObjectId, old_property: WornSlots, on: bool) {
         let p = self.hero.properties[STEALTH];
-        if self.quiet_change(on)
+        if self.hero_extras.quiet_change(&self.context, on)
             || !old_property.is_empty()
             || p.intrinsic != 0
             || !p.blocked.is_empty()
@@ -216,7 +206,7 @@ impl Game {
         on: bool,
     ) {
         let p = self.hero.properties[DISPLACED];
-        if self.quiet_change(on)
+        if self.hero_extras.quiet_change(&self.context, on)
             || !old_property.is_empty()
             || p.intrinsic != 0
             || !p.blocked.is_empty()
@@ -1295,59 +1285,6 @@ impl Game {
         }
     }
 
-    /// Whether armor `object` is being put on or taken off.
-    /// C: do_wear.c:donning()
-    pub(crate) fn donning(&self, object: ObjectId) -> bool {
-        self.doffing(object)
-            || ArmorSlot::ALL.into_iter().any(|slot| {
-                self.hero_extras.armor_in(slot) == Some(object)
-                    && self.context.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
-            })
-    }
-
-    /// Whether worn `object` is being taken off.
-    /// C: do_wear.c:doffing()
-    pub(crate) fn doffing(&self, object: ObjectId) -> bool {
-        let what = self.context.action.takeoff.what;
-        let w = &self.hero_extras.worn;
-        let armor = ArmorSlot::ALL
-            .into_iter()
-            .find(|&slot| self.hero_extras.armor_in(slot) == Some(object));
-        if let Some(slot) = armor {
-            return self.context.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
-                || what == slot.mask();
-        }
-        [
-            (w.amulet, W_AMUL),
-            (w.left_ring, W_RINGL),
-            (w.right_ring, W_RINGR),
-            (w.blindfold, W_TOOL),
-            (w.weapon, W_WEP),
-            (w.swap_weapon, W_SWAPWEP),
-            (w.quiver, W_QUIVER),
-        ]
-        .into_iter()
-        .find(|&(worn, _)| worn == Some(object))
-        .is_some_and(|(_, mask)| what == mask)
-    }
-
-    /// Stops putting on or taking off `object`, which is leaving its slot,
-    /// unless the `A` command is taking it off.
-    /// C: do_wear.c:cancel_doff()
-    pub(crate) fn cancel_doff(&mut self, object: ObjectId, slot_mask: WornSlots) {
-        if !self
-            .context
-            .action
-            .takeoff
-            .mask
-            .contains(WornSlots::SPECIAL)
-            && self.donning(object)
-        {
-            self.context.cancel_don();
-        }
-        self.context.action.takeoff.mask &= !slot_mask;
-    }
-
     /// Takes off or unwields `object`; the hero stays chained to the ball.
     pub(crate) fn remove_worn_item(&mut self, object: ObjectId) {
         self.remove_worn_item_or_chain(object, false);
@@ -1357,7 +1294,7 @@ impl Game {
     /// is the iron ball or its chain.
     /// C: steal.c:remove_worn_item()
     pub(crate) fn remove_worn_item_or_chain(&mut self, object: ObjectId, unchain: bool) {
-        if self.donning(object) {
+        if self.hero_extras.donning(&self.context, object) {
             self.context.cancel_don();
         }
         let mask = self.objects.get(object).worn_mask;
@@ -2518,6 +2455,73 @@ impl Game {
             self.hero.armor_class = armor_class as i8;
             self.display.state.update_status = true;
         }
+    }
+}
+
+impl Context {
+    /// Stops putting on or taking off `object`, which is leaving its slot,
+    /// unless the `A` command is taking it off.
+    /// C: do_wear.c:cancel_doff()
+    pub(crate) fn cancel_doff(
+        &mut self,
+        hero_extras: &HeroExtras,
+        object: ObjectId,
+        slot_mask: WornSlots,
+    ) {
+        if !self.action.takeoff.mask.contains(WornSlots::SPECIAL)
+            && hero_extras.donning(self, object)
+        {
+            self.cancel_don();
+        }
+        self.action.takeoff.mask &= !slot_mask;
+    }
+}
+
+impl HeroExtras {
+    /// Whether messages and discoveries are held back: for starting gear,
+    /// or when what was going on never finished.
+    fn quiet_change(&self, context: &Context, on: bool) -> bool {
+        if on {
+            self.donning_initial_gear
+        } else {
+            context.action.takeoff.cancelled_donning
+        }
+    }
+
+    /// Whether armor `object` is being put on or taken off.
+    /// C: do_wear.c:donning()
+    pub(crate) fn donning(&self, context: &Context, object: ObjectId) -> bool {
+        self.doffing(context, object)
+            || ArmorSlot::ALL.into_iter().any(|slot| {
+                self.armor_in(slot) == Some(object)
+                    && context.loop_state.after_move == Some(AfterMove::ArmorOn(slot))
+            })
+    }
+
+    /// Whether worn `object` is being taken off.
+    /// C: do_wear.c:doffing()
+    pub(crate) fn doffing(&self, context: &Context, object: ObjectId) -> bool {
+        let what = context.action.takeoff.what;
+        let w = &self.worn;
+        let armor = ArmorSlot::ALL
+            .into_iter()
+            .find(|&slot| self.armor_in(slot) == Some(object));
+        if let Some(slot) = armor {
+            return context.loop_state.after_move == Some(AfterMove::ArmorOff(slot))
+                || what == slot.mask();
+        }
+        [
+            (w.amulet, W_AMUL),
+            (w.left_ring, W_RINGL),
+            (w.right_ring, W_RINGR),
+            (w.blindfold, W_TOOL),
+            (w.weapon, W_WEP),
+            (w.swap_weapon, W_SWAPWEP),
+            (w.quiver, W_QUIVER),
+        ]
+        .into_iter()
+        .find(|&(worn, _)| worn == Some(object))
+        .is_some_and(|(_, mask)| what == mask)
     }
 }
 

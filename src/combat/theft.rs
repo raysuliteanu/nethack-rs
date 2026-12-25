@@ -242,12 +242,15 @@ impl Game {
             .objects
             .object_chain(self.hero_extras.inventory)
             .into_iter()
-            .find(|&o| self.objects.get(o).worn_mask.intersects(W_ARMOR) && self.donning(o))
+            .find(|&o| {
+                self.objects.get(o).worn_mask.intersects(W_ARMOR)
+                    && self.hero_extras.donning(&self.context, o)
+            })
         else {
             return 0;
         };
         // donning() returns True when doffing too; doffing() is more specific.
-        let putting_on = !self.doffing(object);
+        let putting_on = !self.hero_extras.doffing(&self.context, object);
         // This also keeps the item's effects from coming about.
         self.context.cancel_don();
         let mut left = 0;
@@ -435,7 +438,7 @@ impl Game {
         if o.kind == LEASH && o.corpse_species != 0 {
             self.release_leash(object);
         }
-        let was_doffing = self.doffing(object);
+        let was_doffing = self.hero_extras.doffing(&self.context, object);
         // Stop donning/doffing now so that afternmv won't be clobbered below;
         // stop_occupation doesn't handle donning/doffing.
         let old_delay = self.stop_dressing(Some(object));

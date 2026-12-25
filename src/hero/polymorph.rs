@@ -1232,13 +1232,6 @@ impl Game {
         }
     }
 
-    /// Stops putting on `object`, if the hero was.
-    fn stop_donning_if(&mut self, object: ObjectId) {
-        if self.donning(object) {
-            self.context.cancel_don();
-        }
-    }
-
     /// Body armor goes, not by the hero's choice.
     /// C: do_wear.c:Armor_gone()
     fn suit_gone(&mut self, object: ObjectId) {
@@ -1270,7 +1263,7 @@ impl Game {
         let (hero_x, hero_y) = (self.hero.position.x, self.hero.position.y);
         if t.breaks_armor() {
             if let Some(armor) = self.hero_extras.worn.body_armor {
-                self.stop_donning_if(armor);
+                self.context.stop_donning_if(&self.hero_extras, armor);
                 // For gold dragon scale mail, we don't want to hear that it
                 // stops shining _after_ we've been told that it is destroyed.
                 if self.objects.get(armor).lit {
@@ -1307,7 +1300,7 @@ impl Game {
             if let Some(armor) = self.hero_extras.worn.body_armor
                 && self.racial_exception(Creature::Hero, armor) < 1
             {
-                self.stop_donning_if(armor);
+                self.context.stop_donning_if(&self.hero_extras, armor);
                 self.your("armor falls around you!");
                 self.suit_gone(armor);
                 self.drop_if_carried(armor);
@@ -1335,7 +1328,9 @@ impl Game {
         if t.has_horns()
             && let Some(helmet) = self.hero_extras.worn.helmet
         {
-            if self.objects.is_flimsy(&self.catalog, helmet) && !self.donning(helmet) {
+            if self.objects.is_flimsy(&self.catalog, helmet)
+                && !self.hero_extras.donning(&self.context, helmet)
+            {
                 // Future possibilities: This could damage/destroy helmet.
                 let horns = if t.horn_count() == 1 { "horn" } else { "horns" };
                 let pierce = verb_tense(Some(horns), "pierce");
@@ -1348,7 +1343,7 @@ impl Game {
         let handless = t.has_no_hands() || t.is_very_small();
         if handless {
             if let Some(gloves) = self.hero_extras.worn.gloves {
-                self.stop_donning_if(gloves);
+                self.context.stop_donning_if(&self.hero_extras, gloves);
                 // Drop weapon along with gloves.
                 let weapon = if self.hero_extras.worn.weapon.is_some() {
                     " and weapon"
@@ -1378,7 +1373,7 @@ impl Game {
         if (handless || t.slithy() || t.symbol == S_CENTAUR)
             && let Some(boots) = self.hero_extras.worn.boots
         {
-            self.stop_donning_if(boots);
+            self.context.stop_donning_if(&self.hero_extras, boots);
             self.your(if t.is_whirly() {
                 "boots fall away!"
             } else if t.is_very_small() {
@@ -1410,7 +1405,7 @@ impl Game {
 
     /// C: polyself.c:break_armor()
     fn helmet_falls(&mut self, helmet: ObjectId, x: i16, y: i16) {
-        self.stop_donning_if(helmet);
+        self.context.stop_donning_if(&self.hero_extras, helmet);
         let name = self.armor_simple_name(helmet);
         let surface = self.surface(x, y);
         self.your(&format!("{name} falls to the {surface}!"));
@@ -2083,6 +2078,15 @@ impl Game {
         self.context.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
+    }
+}
+
+impl Context {
+    /// Stops putting on `object`, if the hero was.
+    fn stop_donning_if(&mut self, hero_extras: &HeroExtras, object: ObjectId) {
+        if hero_extras.donning(self, object) {
+            self.cancel_don();
+        }
     }
 }
 

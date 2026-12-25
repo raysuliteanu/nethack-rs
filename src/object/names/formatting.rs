@@ -759,9 +759,9 @@ impl Game {
                 if class == ARMOR_CLASS && o.worn_mask.intersects(W_ARMOR) {
                     base.push_str(if self.hero_extras.worn.skin == Some(object) {
                         " (embedded in your skin)"
-                    } else if self.doffing(object) {
+                    } else if self.hero_extras.doffing(&self.context, object) {
                         " (being doffed)"
-                    } else if self.donning(object) {
+                    } else if self.hero_extras.donning(&self.context, object) {
                         " (being donned)"
                     } else {
                         " (being worn)"

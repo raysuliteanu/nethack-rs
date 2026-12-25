@@ -736,7 +736,7 @@ impl Game {
             if *self.hero_extras.worn_slot(worn_mask) != object {
                 continue;
             }
-            self.cancel_doff(o, worn_mask);
+            self.context.cancel_doff(&self.hero_extras, o, worn_mask);
             *self.hero_extras.worn_slot(worn_mask) = None;
             unworn |= worn_mask;
             let item = self.objects.get_mut(o);
@@ -810,7 +810,8 @@ impl Game {
                         self.set_artifact_powers(old_object, false, mask);
                     }
                 }
-                self.cancel_doff(old_object, slot_mask);
+                self.context
+                    .cancel_doff(&self.hero_extras, old_object, slot_mask);
             }
             *self.hero_extras.worn_slot(slot_mask) = object;
             if let Some(o) = object {
