@@ -970,7 +970,7 @@ impl DungeonTopology {
             let quest_locate = self
                 .named_levels
                 .get("x-loca")
-                .expect("a game with a quest has its locate level (the save codec does not check that the file names it)")
+                .expect("a game has its quest locate level, which the save codec checks")
                 .level;
             if dungeon.deepest_reached < quest_locate {
                 bottom = quest_locate;

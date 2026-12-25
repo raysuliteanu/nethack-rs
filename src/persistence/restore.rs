@@ -1429,6 +1429,39 @@ impl Game {
         {
             return Err(SaveError::Invalid("dungeon"));
         }
+        // C finds these levels by name, and its special levels and dungeons
+        // by these numbers. A game has every named level but the Big Room
+        // (which only some have; the file holds zeros for a level it lacks)
+        // in its dungeon's levels, names each special level, and has each
+        // special dungeon.
+        let special = &topology.special_dungeons;
+        let in_dungeon = |address: crate::dungeon::LevelAddress| {
+            (1..=topology.dungeons[address.dungeon as usize].level_count).contains(&address.level)
+        };
+        if !crate::dungeon::init::LEVEL_NAMES
+            .iter()
+            .filter(|&&name| name != "bigrm")
+            .all(|&name| topology.named_levels.contains_key(name))
+            || !topology
+                .named_levels
+                .values()
+                .all(|&address| in_dungeon(address))
+            || !topology
+                .special_levels
+                .iter()
+                .all(|level| in_dungeon(level.address) && !level.definition.name.is_empty())
+            || ![
+                special.quest,
+                special.sokoban,
+                special.mines,
+                special.tower,
+                special.tutorial,
+            ]
+            .iter()
+            .all(|&d| usize::try_from(d).is_ok_and(|d| d < count))
+        {
+            return Err(SaveError::Invalid("named level"));
+        }
         // C keeps a flag of each level in a table of MAXLINFO, and counts
         // levels from the last dungeon.
         if topology.dungeons.is_empty()
@@ -2872,6 +2905,37 @@ mod tests {
                 g.run_timers();
             });
         }
+    }
+
+    #[test]
+    fn missing_or_impossible_named_levels_are_refused() {
+        let fall_in_quest = |g: &mut Game| {
+            let mut quest = g.hero.level;
+            quest.dungeon = g.topology.special_dungeons.quest;
+            g.topology.fall_limit(&g.hero, quest);
+        };
+        let saves = [
+            damaged_save(|g| {
+                g.topology.named_levels.remove("x-loca");
+            }),
+            damaged_save(|g| {
+                g.topology.named_levels.remove("medusa");
+            }),
+            damaged_save(|g| {
+                let loca = g.topology.named_levels.get_mut("x-loca");
+                loca.expect("a game has a quest").level = 999;
+            }),
+            damaged_save(|g| g.topology.special_dungeons.quest = 40),
+            damaged_save(|g| g.topology.special_levels[0].definition.name.clear()),
+        ];
+        for save in saves {
+            assert_refused(&save, fall_in_quest);
+        }
+        // Only some games have the Big Room.
+        let save = damaged_save(|g| {
+            g.topology.named_levels.remove("bigrm");
+        });
+        assert_eq!(panic_from(&save, fall_in_quest), None);
     }
 
     #[test]
