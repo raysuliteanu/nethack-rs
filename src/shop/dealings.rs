@@ -872,9 +872,12 @@ impl Game {
                     }
                 }
             } else {
-                let index = lines[i]
-                    .index
-                    .expect("only lines of containers lack a bill index");
+                // A bag on the bill that is not unpaid, which only a damaged
+                // file holds, has no bill index; C buys it with the entry
+                // before the bill (undefined behaviour). It is skipped.
+                let Some(index) = lines[i].index else {
+                    continue;
+                };
                 let used = lines[i].status <= ItemStatus::PartlyUsedUp;
                 let bought = self.buy_object(shopkeeper, index, object, used, itemize, false);
                 if bought == Payment::Bought {

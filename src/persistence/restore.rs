@@ -3504,6 +3504,59 @@ mod tests {
         });
     }
 
+    /// The hero pays for a bag on the bill that is not marked unpaid.
+    #[test]
+    fn billed_bags_that_are_paid_for_are_skipped() {
+        use crate::dungeon::level::{ROOM_OFFSET, RoomKind};
+        use nethack_data::tables::ids::{LONG_SWORD, NO_MM_FLAGS, PM_SHOPKEEPER, SACK};
+        let save = damaged_save(|g| {
+            let hero = g.hero.position;
+            let room = g.level.cell(hero).expect("the hero is on the map").room_no;
+            let index = usize::from(room - ROOM_OFFSET);
+            g.level.rooms[index].kind = RoomKind::Shop;
+            g.hero.shops[0] = room;
+            let mut at = hero;
+            at.x += 1;
+            let keeper = g.make_monster(Some(PM_SHOPKEEPER), at, NO_MM_FLAGS);
+            let keeper = keeper.expect("there is room");
+            let sack = g.make_object(SACK, false, false);
+            let sword = g.make_object(LONG_SWORD, false, false);
+            g.add_to_container(sack, sword);
+            g.add_to_inventory(sack);
+            let mut shop = crate::monster::ShopkeeperInfo {
+                shop_type: RoomKind::Shop as i32,
+                shop_room: room as i8,
+                usual_position: at,
+                door: at,
+                shop_level: g.hero.level,
+                bill_count: 1,
+                credit: 1000,
+                bill_state: crate::monster::BillState::Active,
+                ..Default::default()
+            };
+            shop.bill[0] = crate::monster::BillEntry {
+                object_id: g.objects.get(sack).id().0,
+                used_up: false,
+                price: 10,
+                quantity: 1,
+            };
+            let keeper = g.monsters.get_mut(keeper);
+            keeper.is_shopkeeper = true;
+            keeper.peaceful = true;
+            keeper
+                .extensions
+                .get_or_insert_with(Default::default)
+                .shopkeeper = Some(shop);
+        });
+        let pay = |g: &mut Game| {
+            // Without a menu, which the scripted interface would cancel.
+            g.options.instance_flags.menu_requested =
+                g.flags.menu_style != crate::flags::MENU_TRADITIONAL;
+            g.pay_command();
+        };
+        assert_eq!(panic_from(&save, pay), None);
+    }
+
     /// A shopkeeper whose shop is no room of the level leaves this life.
     #[test]
     fn shopkeepers_without_shops_can_go() {
