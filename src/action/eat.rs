@@ -1419,10 +1419,20 @@ impl Game {
     /// 2 to the `amount`.
     /// C: eat.c:consume_oeaten()
     pub(crate) fn consume_eaten_nutrition(&mut self, object: ObjectId, amount: i32) {
-        assert!(
-            self.objects.object_nutrition(&self.catalog, object) != 0,
-            "oeaten: attempting to set 0 nutrition food partially eaten"
-        );
+        // Only a damaged file gives food no nutrition.
+        if self.objects.object_nutrition(&self.catalog, object) == 0 {
+            let o = self.objects.get(object);
+            let item = match o.kind {
+                CORPSE => format!("corpse [{}]", o.corpse_species),
+                EGG => format!("egg [{}]", o.corpse_species),
+                TIN => format!("tin [{}]", o.corpse_species),
+                kind => kind.0.to_string(),
+            };
+            self.impossible(&format!(
+                "oeaten: attempting to set 0 nutrition food ({item}) partially eaten"
+            ));
+            return;
+        }
         let o = self.objects.get_mut(object);
         if amount > 0 {
             o.nutrition_left >>= amount;

@@ -2076,6 +2076,31 @@ mod tests {
         assert_eq!(panic_from(&save, merged), None);
     }
 
+    /// The nutrition of each object type is kept in the save file; C
+    /// reports eating some of a food without any and goes on.
+    #[test]
+    fn food_without_nutrition_is_reported_as_c_does() {
+        use nethack_data::tables::ids::FOOD_RATION;
+        let save = damaged_save(|g| {
+            g.catalog.object_types.types[FOOD_RATION.index()].nutrition = 0;
+        });
+        let eaten = |g: &mut Game| {
+            // The Valkyrie's food ration.
+            let food = carried(g, FOOD_RATION);
+            g.consume_eaten_nutrition(food, 1);
+            let reported = format!(
+                "oeaten: attempting to set 0 nutrition food ({}) partially eaten",
+                FOOD_RATION.0
+            );
+            assert!(
+                impossibilities(g).contains(&reported),
+                "{}",
+                impossibilities(g)
+            );
+        };
+        assert_eq!(panic_from(&save, eaten), None);
+    }
+
     /// What the hero calls a type is kept in the save file, also for a
     /// scroll type with no name; C reports writing one with impossible()
     /// and finds the marker too dry.
