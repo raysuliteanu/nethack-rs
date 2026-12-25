@@ -918,7 +918,7 @@ impl Game {
     /// Returns to the level of ledger number `ledger`, which the hero left.
     /// C: save.c:tricked_fileremoved()
     pub(crate) fn return_to_level(&mut self, ledger: i32) {
-        match self.read_level_file(ledger) {
+        match self.program.read_level_file(&self.hero_extras, ledger) {
             Ok(contents) => self.load_level_file(contents, ledger),
             Err(why) => {
                 self.print_message(&why);
@@ -1375,7 +1375,7 @@ impl Game {
     /// C: files.c:restore_saved_game()
     /// C: files.c:problematic_savefile()
     pub fn restore_saved_game(&mut self) -> bool {
-        let name = self.save_file_name();
+        let name = self.program.save_file_name(&self.hero_extras);
         self.uncompress_file(&name);
         let Ok(contents) = self.program.playground.read(&name) else {
             return false;
@@ -1407,7 +1407,7 @@ impl Game {
                 self.print_message(&error.to_string());
                 let messages = self.interface.windows.message;
                 self.window.display_window(messages, true);
-                self.delete_save_file();
+                self.program.delete_save_file(&self.hero_extras);
                 panic!("Error restoring old game.");
             }
         }
@@ -1416,7 +1416,7 @@ impl Game {
         }
         if self.flags.explore || self.options.wizard_mode {
             if self.ask_yes_no("Do you want to keep the save file?", "yn", b'n', true) == b'n' {
-                self.delete_save_file();
+                self.program.delete_save_file(&self.hero_extras);
             } else {
                 self.program.playground.set_readable(&name, true);
                 self.compress_file(&name);
@@ -1437,7 +1437,7 @@ impl Game {
             let messages = self.interface.windows.message;
             self.window.display_window(messages, true);
             self.save_level_and_free();
-            self.delete_save_file();
+            self.program.delete_save_file(&self.hero_extras);
             (self.hero.saved_steed, self.hero.saved_stuck_to) = (None, None);
             self.program.state.restoring = Restoring::No;
             return Ok(false);
@@ -1472,7 +1472,7 @@ impl Game {
         self.restore_level(&mut reader, None, LevelSource::Game)?;
         self.program.state.something_worth_saving = true;
         if !self.options.wizard_mode && !self.flags.explore {
-            self.delete_save_file();
+            self.program.delete_save_file(&self.hero_extras);
         }
         if self.topology.is_named(self.hero.level, "rogue") {
             self.display
@@ -1782,7 +1782,7 @@ mod tests {
         assert!(game.save_game(), "the game saves");
         game.program
             .playground
-            .read(&game.save_file_name())
+            .read(&game.program.save_file_name(&game.hero_extras))
             .expect("the game was saved")
     }
 
@@ -1790,7 +1790,7 @@ mod tests {
     fn panic_from(save: &[u8], then: impl FnOnce(&mut Game)) -> Option<String> {
         let failure = catch_unwind(AssertUnwindSafe(|| {
             let mut game = game(false, &[b'n', 0x1b, 0x1b, 0x1b]);
-            let name = game.save_file_name();
+            let name = game.program.save_file_name(&game.hero_extras);
             game.program
                 .playground
                 .write(&name, save)

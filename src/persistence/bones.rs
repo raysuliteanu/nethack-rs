@@ -516,7 +516,7 @@ impl Game {
         self.save_level(&mut writer, self.topology.ledger_no(here), false);
         let (contents, description) = writer.finish();
         // Under this name until it is complete, so that no game finds it.
-        let draft = self.bones_draft_name();
+        let draft = self.program.bones_draft_name(&self.hero_extras);
         if let Err(error) = self.program.playground.write(&draft, &contents) {
             let number = error.raw_os_error().unwrap_or(0);
             let why = format!("Cannot create bones \"{draft}\", id {id} (errno {number}).");

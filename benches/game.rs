@@ -153,7 +153,7 @@ fn save_files(c: &mut Criterion) {
     });
     let mut saved = new_game(&[]);
     assert!(saved.save_game(), "the game saves");
-    let name = saved.save_file_name();
+    let name = saved.program.save_file_name(&saved.hero_extras);
     let file = saved
         .program
         .playground

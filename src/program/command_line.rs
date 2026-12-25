@@ -662,7 +662,7 @@ impl Game {
     /// C: files.c:check_panic_save()
     /// C: unixunix.c:ask_about_panic_save()
     fn ask_about_panic_save(&mut self) {
-        let name = format!("{}.e", self.save_file_name());
+        let name = format!("{}.e", self.program.save_file_name(&self.hero_extras));
         let compressed = format!("{name}{}", crate::program::playground::COMPRESSED_END);
         if self.program.playground.read(&compressed).is_err()
             && self.program.playground.read(&name).is_err()

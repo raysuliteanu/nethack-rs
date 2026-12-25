@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 
 use crate::dungeon::LevelAddress;
 use crate::game::{Game, HeroExtras};
+use crate::program::Program;
 
 /// Where a game keeps its files.
 #[derive(Clone, Debug)]
@@ -459,20 +460,6 @@ const MAX_BONES_POOLS: i64 = 10;
 pub(crate) const VERSION: &str = "5.0.1";
 
 impl Game {
-    /// The start of this game's level file names.
-    /// C: gl.lock
-    fn lock_name(&self) -> String {
-        match &self.program.numbered_lock {
-            Some(name) => name.clone(),
-            None => self.hero_extras.player_file_name(),
-        }
-    }
-
-    /// C: files.c:set_levelfile_name()
-    fn level_file_name(&self, ledger: i32) -> String {
-        format!("{}.{ledger}", self.lock_name())
-    }
-
     /// Makes the file that marks the game as being played. If there is one
     /// already, the player decides about that game, unless it is very old.
     /// With sysconf's MAXPLAYERS, the files have names by number, and there is no
@@ -494,9 +481,10 @@ impl Game {
         if most != 0 {
             let is_free = |letter| {
                 self.program.numbered_lock = Some(format!("{}lock", char::from(letter)));
-                let name = self.level_file_name(0);
+                let name = self.program.level_file_name(&self.hero_extras, 0);
                 self.program.playground.path(&name).is_none_or(|path| {
-                    !path.exists() || (is_very_old(&path) && self.erase_old_game())
+                    !path.exists()
+                        || (is_very_old(&path) && self.program.erase_old_game(&self.hero_extras))
                 })
             };
             if !(b'a'..b'a' + most).any(is_free) {
@@ -505,10 +493,10 @@ impl Game {
             }
             return self.mark_game_as_running();
         }
-        let name = self.level_file_name(0);
+        let name = self.program.level_file_name(&self.hero_extras, 0);
         if let Some(path) = self.program.playground.path(&name)
             && path.exists()
-            && !(is_very_old(&path) && self.erase_old_game())
+            && !(is_very_old(&path) && self.program.erase_old_game(&self.hero_extras))
         {
             drop(lock); // Others can play while the player decides.
             let query = "There is already a game in progress under your name.  \
@@ -516,7 +504,7 @@ impl Game {
             if self.ask_yes_no(query, "yn", b'n', true) != b'y' {
                 self.fail_to_start("");
             }
-            if !self.erase_old_game() {
+            if !self.program.erase_old_game(&self.hero_extras) {
                 self.fail_to_start("Couldn't destroy old game.");
             }
         }
@@ -532,20 +520,6 @@ impl Game {
         }
     }
 
-    /// Deletes the level files of an old game under this name; false if the
-    /// file that marks it is still there.
-    /// C: unixunix.c:eraseoldlocks()
-    fn erase_old_game(&mut self) -> bool {
-        for ledger in (1..MAX_LEVELS as i32).chain([0]) {
-            let name = self.level_file_name(ledger);
-            let removed = self.program.playground.remove(&name);
-            if ledger == 0 {
-                return removed.is_ok();
-            }
-        }
-        unreachable!("the last file is that of ledger 0")
-    }
-
     /// Ends the program before the game has begun, and says why.
     /// C: error(), of sys/unix/unixunix.c
     fn fail_to_start(&mut self, why: &str) -> ! {
@@ -559,7 +533,7 @@ impl Game {
     /// Writes the file of level `ledger`, or says why it can't.
     /// C: files.c:create_levelfile()
     pub(crate) fn write_level_file(&mut self, ledger: i32, contents: &[u8]) -> Result<(), String> {
-        let name = self.level_file_name(ledger);
+        let name = self.program.level_file_name(&self.hero_extras, ledger);
         match self.program.playground.write(&name, contents) {
             Ok(()) => {
                 self.dungeon_state.level_info[ledger as usize] |= HAS_FILE;
@@ -572,23 +546,11 @@ impl Game {
         }
     }
 
-    /// Reads the file of level `ledger`, or says why it can't.
-    /// C: files.c:open_levelfile()
-    pub(crate) fn read_level_file(&self, ledger: i32) -> Result<Vec<u8>, String> {
-        let name = self.level_file_name(ledger);
-        self.program.playground.read(&name).map_err(|error| {
-            format!(
-                "Cannot open file \"{name}\" for level {ledger} (errno {}).",
-                error.raw_os_error().unwrap_or(0)
-            )
-        })
-    }
-
     /// C: files.c:delete_levelfile()
     pub(crate) fn delete_level_file(&mut self, ledger: i32) {
         // Level 0 might have been made by the code that starts a game.
         if ledger == 0 || self.dungeon_state.level_info[ledger as usize] & HAS_FILE != 0 {
-            let name = self.level_file_name(ledger);
+            let name = self.program.level_file_name(&self.hero_extras, ledger);
             let _ = self.program.playground.remove(&name);
             self.dungeon_state.level_info[ledger as usize] &= !HAS_FILE;
         }
@@ -606,25 +568,6 @@ impl Game {
         for ledger in (0..=last).rev() {
             self.delete_level_file(ledger);
         }
-    }
-
-    /// Names the save file after the player, with `.e` if the program
-    /// failed.
-    /// C: files.c:set_savefile_name()
-    /// C: files.c:set_error_savefile()
-    pub fn save_file_name(&self) -> String {
-        let error = if self.program.state.error_save {
-            ".e"
-        } else {
-            ""
-        };
-        format!("save/{}{error}", self.hero_extras.player_file_name())
-    }
-
-    /// C: files.c:delete_savefile()
-    pub(crate) fn delete_save_file(&mut self) {
-        let name = self.save_file_name();
-        let _ = self.program.playground.remove(&name);
     }
 
     /// The file for bones on `level`, and the part of its name that the file
@@ -655,12 +598,6 @@ impl Game {
         };
         let id = format!("{letter}{role}.{place}");
         (format!("bon{pool}{id}"), id)
-    }
-
-    /// The name bones have until they are complete.
-    /// C: files.c:set_bonestemp_name()
-    pub(crate) fn bones_draft_name(&self) -> String {
-        format!("{}.bn", self.lock_name())
     }
 
     /// Compresses file `name`.
@@ -721,6 +658,73 @@ impl Game {
         } else {
             '-'
         }
+    }
+}
+
+impl Program {
+    /// The start of this game's level file names.
+    /// C: gl.lock
+    fn lock_name(&self, hero_extras: &HeroExtras) -> String {
+        match &self.numbered_lock {
+            Some(name) => name.clone(),
+            None => hero_extras.player_file_name(),
+        }
+    }
+
+    /// C: files.c:set_levelfile_name()
+    fn level_file_name(&self, hero_extras: &HeroExtras, ledger: i32) -> String {
+        format!("{}.{ledger}", self.lock_name(hero_extras))
+    }
+
+    /// Deletes the level files of an old game under this name; false if the
+    /// file that marks it is still there.
+    /// C: unixunix.c:eraseoldlocks()
+    fn erase_old_game(&mut self, hero_extras: &HeroExtras) -> bool {
+        for ledger in (1..MAX_LEVELS as i32).chain([0]) {
+            let name = self.level_file_name(hero_extras, ledger);
+            let removed = self.playground.remove(&name);
+            if ledger == 0 {
+                return removed.is_ok();
+            }
+        }
+        unreachable!("the last file is that of ledger 0")
+    }
+
+    /// Reads the file of level `ledger`, or says why it can't.
+    /// C: files.c:open_levelfile()
+    pub(crate) fn read_level_file(
+        &self,
+        hero_extras: &HeroExtras,
+        ledger: i32,
+    ) -> Result<Vec<u8>, String> {
+        let name = self.level_file_name(hero_extras, ledger);
+        self.playground.read(&name).map_err(|error| {
+            format!(
+                "Cannot open file \"{name}\" for level {ledger} (errno {}).",
+                error.raw_os_error().unwrap_or(0)
+            )
+        })
+    }
+
+    /// Names the save file after the player, with `.e` if the program
+    /// failed.
+    /// C: files.c:set_savefile_name()
+    /// C: files.c:set_error_savefile()
+    pub fn save_file_name(&self, hero_extras: &HeroExtras) -> String {
+        let error = if self.state.error_save { ".e" } else { "" };
+        format!("save/{}{error}", hero_extras.player_file_name())
+    }
+
+    /// C: files.c:delete_savefile()
+    pub(crate) fn delete_save_file(&mut self, hero_extras: &HeroExtras) {
+        let name = self.save_file_name(hero_extras);
+        let _ = self.playground.remove(&name);
+    }
+
+    /// The name bones have until they are complete.
+    /// C: files.c:set_bonestemp_name()
+    pub(crate) fn bones_draft_name(&self, hero_extras: &HeroExtras) -> String {
+        format!("{}.bn", self.lock_name(hero_extras))
     }
 }
 

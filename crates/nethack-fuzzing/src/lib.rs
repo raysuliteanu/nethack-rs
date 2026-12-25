@@ -140,7 +140,7 @@ pub fn saved_game(input: &[u8]) -> bool {
     };
     // Answers "n" to keeping the save file of an explore-mode game.
     let mut game = game(options, b"n");
-    let name = game.save_file_name();
+    let name = game.program.save_file_name(&game.hero_extras);
     game.program
         .playground
         .write(&name, input)
@@ -231,7 +231,7 @@ pub fn sample_saved_game() -> Vec<u8> {
     game.new_game(data_dir, false, Some(1))
         .expect("seed 1 makes a game");
     assert!(game.save_game(), "a new game saves");
-    let name = game.save_file_name();
+    let name = game.program.save_file_name(&game.hero_extras);
     game.program
         .playground
         .read(&name)

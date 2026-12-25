@@ -669,7 +669,10 @@ impl Game {
         let mut writer = SaveWriter::default();
         writer.i32(self.program.process_id);
         writer.i32(self.topology.ledger_no(self.hero.level));
-        writer.text(SAVE_NAME_SIZE, &self.save_file_name());
+        writer.text(
+            SAVE_NAME_SIZE,
+            &self.program.save_file_name(&self.hero_extras),
+        );
         writer.header();
         self.save_player_id(&mut writer);
         // The monsters are still in memory, unlike when the game is saved,
@@ -922,7 +925,7 @@ impl Game {
         if !self.program.state.something_worth_saving {
             return false;
         }
-        let name = self.save_file_name();
+        let name = self.program.save_file_name(&self.hero_extras);
         let messages = self.interface.windows.message;
         if self.options.instance_flags.window_initialized && !self.program.state.hung_up {
             self.uncompress_file(&name);
@@ -938,7 +941,7 @@ impl Game {
         self.window.mark_synch(); // Flush any buffered screen output.
         if self.program.playground.write(&name, &[]).is_err() {
             self.print_message("Cannot open save file.");
-            self.delete_save_file();
+            self.program.delete_save_file(&self.hero_extras);
             return false;
         }
         self.recalculate_vision(2);
@@ -972,11 +975,11 @@ impl Game {
             {
                 continue;
             }
-            let level = match self.read_level_file(ledger) {
+            let level = match self.program.read_level_file(&self.hero_extras, ledger) {
                 Ok(level) => level,
                 Err(why) => {
                     self.print_message(&why);
-                    self.delete_save_file();
+                    self.program.delete_save_file(&self.hero_extras);
                     self.end_by_trickery(&why);
                     return false;
                 }
