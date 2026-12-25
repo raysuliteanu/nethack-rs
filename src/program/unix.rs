@@ -226,40 +226,6 @@ pub(super) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
 }
 
 impl Game {
-    /// Whether `users`, names with spaces between or "*", has the user.
-    /// C: unixmain.c:check_user_string()
-    fn is_user_in(&self, users: Option<&str>) -> bool {
-        let Some(users) = users.filter(|users| !users.is_empty()) else {
-            return false;
-        };
-        if users.starts_with('*') {
-            return true;
-        }
-        let name = if self.options.system.checks_player_name {
-            Some(self.hero_extras.player_name.clone())
-        } else {
-            account_name()
-        };
-        name.is_some_and(|name| {
-            let mut names = users.split_ascii_whitespace();
-            !name.is_empty() && names.any(|user| user == name)
-        })
-    }
-
-    /// C: unixmain.c:authorize_wizard_mode()
-    pub(crate) fn may_use_wizard_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.options.system.wizards.as_deref());
-        self.options.instance_flags.wiz_error_flag |= !allowed;
-        allowed
-    }
-
-    /// C: unixmain.c:authorize_explore_mode()
-    pub(crate) fn may_use_explore_mode(&mut self) -> bool {
-        let allowed = self.is_user_in(self.options.system.explorers.as_deref());
-        self.options.instance_flags.explore_error_flag |= !allowed;
-        allowed
-    }
-
     /// Tells the player that the mode of play is not the one they asked for.
     /// C: unixmain.c:wd_message()
     pub(super) fn announce_play_mode(&mut self) {
@@ -292,7 +258,10 @@ impl Game {
     /// C: cmd.c:dosh_core()
     /// C: unixunix.c:dosh()
     pub(crate) fn shell_command(&mut self) -> i32 {
-        if !self.is_user_in(self.options.system.shell_users.as_deref()) {
+        if !self.options.is_user_in(
+            &self.hero_extras,
+            self.options.system.shell_users.as_deref(),
+        ) {
             self.message_no_repeat("Unavailable command '!'.");
             return ECMD_OK;
         }
@@ -360,7 +329,10 @@ impl Game {
             self.message_no_repeat("'#suspend' command not available.");
             return ECMD_OK;
         }
-        if !self.is_user_in(self.options.system.shell_users.as_deref()) {
+        if !self.options.is_user_in(
+            &self.hero_extras,
+            self.options.system.shell_users.as_deref(),
+        ) {
             self.message_no_repeat("Suspend command not available.");
             return ECMD_OK;
         }
@@ -380,6 +352,42 @@ impl Game {
             self.print_message("I don't think your shell has job control.");
         }
         ECMD_OK
+    }
+}
+
+impl Options {
+    /// Whether `users`, names with spaces between or "*", has the user.
+    /// C: unixmain.c:check_user_string()
+    fn is_user_in(&self, hero_extras: &HeroExtras, users: Option<&str>) -> bool {
+        let Some(users) = users.filter(|users| !users.is_empty()) else {
+            return false;
+        };
+        if users.starts_with('*') {
+            return true;
+        }
+        let name = if self.system.checks_player_name {
+            Some(hero_extras.player_name.clone())
+        } else {
+            account_name()
+        };
+        name.is_some_and(|name| {
+            let mut names = users.split_ascii_whitespace();
+            !name.is_empty() && names.any(|user| user == name)
+        })
+    }
+
+    /// C: unixmain.c:authorize_wizard_mode()
+    pub(crate) fn may_use_wizard_mode(&mut self, hero_extras: &HeroExtras) -> bool {
+        let allowed = self.is_user_in(hero_extras, self.system.wizards.as_deref());
+        self.instance_flags.wiz_error_flag |= !allowed;
+        allowed
+    }
+
+    /// C: unixmain.c:authorize_explore_mode()
+    pub(crate) fn may_use_explore_mode(&mut self, hero_extras: &HeroExtras) -> bool {
+        let allowed = self.is_user_in(hero_extras, self.system.explorers.as_deref());
+        self.instance_flags.explore_error_flag |= !allowed;
+        allowed
     }
 }
 
@@ -428,12 +436,12 @@ mod tests {
         let mut game = Game::new(1, 1);
         game.options.system.checks_player_name = true;
         game.hero_extras.player_name = "bob".to_owned();
-        assert!(!game.may_use_wizard_mode());
+        assert!(!game.options.may_use_wizard_mode(&game.hero_extras));
         game.options.system.wizards = Some("ann bobby".to_owned());
-        assert!(!game.may_use_wizard_mode());
+        assert!(!game.options.may_use_wizard_mode(&game.hero_extras));
         game.options.system.wizards = Some("ann bob".to_owned());
-        assert!(game.may_use_wizard_mode());
+        assert!(game.options.may_use_wizard_mode(&game.hero_extras));
         game.options.system.wizards = Some("*".to_owned());
-        assert!(game.may_use_wizard_mode());
+        assert!(game.options.may_use_wizard_mode(&game.hero_extras));
     }
 }

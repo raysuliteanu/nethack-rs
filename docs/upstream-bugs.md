@@ -877,7 +877,7 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** the meta keys of the digits have lost their commands.
 - **Fix:** remember each key once.
 - **Reported:** 2026-12-24, [NetHack#1896](https://github.com/NetHack/NetHack/issues/1896).
-- **Port:** bug-compatible: `Game::reset_commands()`.
+- **Port:** bug-compatible: `Options::reset_commands()`.
 
 ### UB-043: a monster's burning oil is drunk without a full stop
 

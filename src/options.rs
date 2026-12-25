@@ -881,7 +881,7 @@ impl Game {
                 self.options.instance_flags.windowtype_locked = true;
             }
         }
-        self.reset_commands(true);
+        self.options.reset_commands(&self.flags, true);
         self.set_option_defaults();
         self.use_terminal_symbols();
         self.read_system_config();
@@ -964,7 +964,7 @@ impl Game {
             ));
             self.options.instance_flags.highlight_delta = 0;
         }
-        self.update_rest_on_space();
+        self.options.update_rest_on_space(&self.flags);
         let flags = (
             self.options.instance_flags.wc_tiled_map,
             self.options.instance_flags.wc_ascii_map,
@@ -1499,7 +1499,7 @@ impl Game {
     /// C: options.c:set_playmode()
     pub(crate) fn set_play_mode(&mut self) {
         if self.flags.debug {
-            if self.may_use_wizard_mode() {
+            if self.options.may_use_wizard_mode(&self.hero_extras) {
                 self.hero_extras.player_name = "wizard".to_owned();
             } else {
                 self.flags.debug = false;
@@ -1508,7 +1508,7 @@ impl Game {
             self.flags.explore = !self.flags.debug;
             self.options.instance_flags.deferred_x = false;
         }
-        if self.flags.explore && !self.may_use_explore_mode() {
+        if self.flags.explore && !self.options.may_use_explore_mode(&self.hero_extras) {
             self.flags.explore = false;
             self.options.instance_flags.deferred_x = false;
         }

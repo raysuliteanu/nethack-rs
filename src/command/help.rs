@@ -19,6 +19,7 @@ use crate::command::{
     MV_RUN, MV_RUSH, MV_WALK, WIZMODECMD, command_function, visible_control,
 };
 use crate::display::NO_GLYPH;
+use crate::flags::Flags;
 use crate::game::Hero;
 use crate::game::{Game, Options};
 use crate::interface::key_bindings::{SpecialKey, command_info};
@@ -444,7 +445,9 @@ impl Game {
             sections.push(("Debug mode commands:", WIZMODECMD, INTERNALCMD));
         }
         for (heading, wanted, excluded) in sections {
-            let lines = self.command_lines(wanted, excluded, &mut used);
+            let lines = self
+                .options
+                .command_lines(&self.flags, wanted, excluded, &mut used);
             if !lines.is_empty() {
                 put(self, "");
                 put(self, heading);
@@ -455,45 +458,6 @@ impl Game {
         }
         self.window.display_window(window, false);
         self.destroy_window(window);
-    }
-
-    /// A line for each key in order whose command has one of the flags
-    /// `wanted` (if any) and none of `excluded`, marking the key in `used`;
-    /// then one for each such command without a key.
-    /// C: cmd.c:keylist_putcmds()
-    fn command_lines(&self, wanted: u32, excluded: u32, used: &mut [bool; 256]) -> Vec<String> {
-        let listed = |command: &Command| {
-            (wanted == 0 || command.flags & wanted != 0) && command.flags & excluded == 0
-        };
-        let used_before = *used;
-        let mut lines = Vec::new();
-        for key in 0..=u8::MAX {
-            if used[usize::from(key)] || (key == b' ' && !self.flags.rest_on_space) {
-                continue;
-            }
-            let bound = self
-                .options
-                .key_bindings
-                .get(key)
-                .and_then(|b| self.options.key_bindings.bindings[b].command);
-            let Some(command) = bound.map(command_info).filter(|c| listed(c)) else {
-                continue;
-            };
-            lines.push(format!(
-                "{:<7} {:<13} {}",
-                key_text(key),
-                command.name,
-                command.description.unwrap_or("(null)")
-            ));
-            used[usize::from(key)] = true;
-        }
-        for (index, command) in EXTCMDLIST.iter().enumerate() {
-            if listed(command) && !self.options.command_has_key(index, &used_before) {
-                let text = command.description.unwrap_or("(null)");
-                lines.push(format!("#{:<20} {text}", command.name));
-            }
-        }
-        lines
     }
 
     /// The `#?` command: lists the extended commands.
@@ -656,6 +620,52 @@ impl Game {
         }
         self.destroy_window(window);
         ECMD_OK
+    }
+}
+
+impl Options {
+    /// A line for each key in order whose command has one of the flags
+    /// `wanted` (if any) and none of `excluded`, marking the key in `used`;
+    /// then one for each such command without a key.
+    /// C: cmd.c:keylist_putcmds()
+    fn command_lines(
+        &self,
+        flags: &Flags,
+        wanted: u32,
+        excluded: u32,
+        used: &mut [bool; 256],
+    ) -> Vec<String> {
+        let listed = |command: &Command| {
+            (wanted == 0 || command.flags & wanted != 0) && command.flags & excluded == 0
+        };
+        let used_before = *used;
+        let mut lines = Vec::new();
+        for key in 0..=u8::MAX {
+            if used[usize::from(key)] || (key == b' ' && !flags.rest_on_space) {
+                continue;
+            }
+            let bound = self
+                .key_bindings
+                .get(key)
+                .and_then(|b| self.key_bindings.bindings[b].command);
+            let Some(command) = bound.map(command_info).filter(|c| listed(c)) else {
+                continue;
+            };
+            lines.push(format!(
+                "{:<7} {:<13} {}",
+                key_text(key),
+                command.name,
+                command.description.unwrap_or("(null)")
+            ));
+            used[usize::from(key)] = true;
+        }
+        for (index, command) in EXTCMDLIST.iter().enumerate() {
+            if listed(command) && !self.command_has_key(index, &used_before) {
+                let text = command.description.unwrap_or("(null)");
+                lines.push(format!("#{:<20} {text}", command.name));
+            }
+        }
+        lines
     }
 }
 

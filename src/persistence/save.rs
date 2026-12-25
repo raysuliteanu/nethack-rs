@@ -643,7 +643,7 @@ impl Game {
         let mut id = self.player_id().into_bytes();
         id[self.hero_extras.player_name.len()] = 0; // Hides all but the name.
         id.resize(PLAYER_ID_SIZE, 0);
-        id[PLAYER_ID_SIZE - 1] = self.play_mode_letter() as u8;
+        id[PLAYER_ID_SIZE - 1] = self.options.play_mode_letter(&self.flags) as u8;
         writer.i32(PLAYER_ID_SIZE as i32);
         writer.bytes(&id);
     }

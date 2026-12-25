@@ -16,6 +16,7 @@ use crate::command::{
     AUTOCOMPLETE, CMD_NOT_AVAILABLE, INTERNALCMD, MOVE_CMDS, MOVEMENTCMD, MV_RUN, MV_RUSH, MV_WALK,
     N_DIRS, command_function, visible_control,
 };
+use crate::flags::Flags;
 use crate::game::{Game, Options};
 use crate::interface::window::{TextAttribute, WindowKind};
 use crate::interface::window_helpers::{MenuChoice, PICK_ANY, PICK_ONE, key_text};
@@ -468,101 +469,6 @@ impl KeyBindings {
 }
 
 impl Game {
-    /// Sets up the key bindings: at the start (`initial`) the defaults, and
-    /// then the movement keys, which depend on the number_pad options.
-    /// C: cmd.c:reset_commands()
-    pub(crate) fn reset_commands(&mut self, initial: bool) {
-        let num_pad = self.options.instance_flags.num_pad;
-        let mode = self.options.instance_flags.num_pad_mode;
-        let keys = &mut self.options.key_bindings;
-        if initial {
-            (keys.num_pad, keys.swap_yz) = (false, false);
-            (keys.phone_layout, keys.hack_compatible) = (false, false);
-            keys.special_keys = SPECIAL_KEYS.map(|(key, _)| key);
-            keys.init_commands();
-        } else {
-            for (key, command) in std::mem::take(&mut keys.replaced) {
-                keys.add(key, command, false);
-            }
-            keys.num_pad = num_pad;
-            // For QWERTZ keyboards.
-            let swap_yz = mode & 1 != 0 && !num_pad;
-            if std::mem::replace(&mut keys.swap_yz, swap_yz) != swap_yz {
-                for y in [
-                    b'y',
-                    b'Y',
-                    ctrl(b'y'),
-                    meta(b'y'),
-                    meta(b'Y'),
-                    meta(ctrl(b'y')),
-                ] {
-                    keys.swap(y, y + 1);
-                }
-            }
-            // As the first PC version had it.
-            let hack_compatible = mode & 1 != 0 && num_pad;
-            if std::mem::replace(&mut keys.hack_compatible, hack_compatible) != hack_compatible {
-                if hack_compatible {
-                    keys.bind_default(meta(b'0'), "inventtype");
-                } else {
-                    keys.remove(meta(b'0'));
-                }
-            }
-            let phone_layout = mode & 2 != 0 && num_pad;
-            if std::mem::replace(&mut keys.phone_layout, phone_layout) != phone_layout {
-                for digit in b'1'..=b'3' {
-                    keys.swap(digit, digit + 6);
-                    keys.swap(meta(digit), meta(digit + 6));
-                }
-            }
-        }
-        keys.direction_keys = match (keys.num_pad, keys.swap_yz, keys.phone_layout) {
-            (false, false, _) => b"hykulnjb><",
-            (false, true, _) => b"hzkulnjb><",
-            (true, _, false) => b"47896321><",
-            (true, _, true) => b"41236987><",
-        };
-        // Remember what the movement keys replace. With number_pad, C looks at
-        // each meta key twice, and forgets its command the second time (UB-095,
-        // bug-compatible with C).
-        for direction in 0..N_DIRS {
-            for mode in [MV_WALK, MV_RUN, MV_RUSH] {
-                let key = movement_key(keys.direction_keys[direction], mode, keys.num_pad);
-                let command = keys.command_of(key);
-                keys.replaced.push((key, command));
-                keys.remove(key);
-            }
-        }
-        for (direction, commands) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
-            for mode in [MV_WALK, MV_RUN, MV_RUSH] {
-                if mode == MV_RUSH && keys.num_pad {
-                    continue;
-                }
-                let key = movement_key(keys.direction_keys[direction], mode, keys.num_pad);
-                keys.bind_function(key, command_function(commands[mode]));
-            }
-        }
-        self.update_rest_on_space();
-    }
-
-    /// Binds space to waiting if `rest_on_space` is on, else to what it
-    /// was before.
-    /// C: cmd.c:update_rest_on_space()
-    pub(crate) fn update_rest_on_space(&mut self) {
-        let keys = &mut self.options.key_bindings;
-        if let Some(at) = keys.get(b' ')
-            && keys.bindings[at].command != Some(REST_ON_SPACE_INDEX)
-        {
-            keys.space_command_without_rest = keys.bindings[at].command;
-        }
-        let command = if self.flags.rest_on_space {
-            Some(REST_ON_SPACE_INDEX)
-        } else {
-            keys.space_command_without_rest
-        };
-        keys.add(b' ', command, false);
-    }
-
     /// Binds `key` to the command that `text` names, perhaps with a parameter
     /// in parentheses, or to nothing. False if there is no such command.
     /// C: cmd.c:bind_key()
@@ -794,6 +700,101 @@ impl Game {
 }
 
 impl Options {
+    /// Sets up the key bindings: at the start (`initial`) the defaults, and
+    /// then the movement keys, which depend on the number_pad options.
+    /// C: cmd.c:reset_commands()
+    pub(crate) fn reset_commands(&mut self, flags: &Flags, initial: bool) {
+        let num_pad = self.instance_flags.num_pad;
+        let mode = self.instance_flags.num_pad_mode;
+        let keys = &mut self.key_bindings;
+        if initial {
+            (keys.num_pad, keys.swap_yz) = (false, false);
+            (keys.phone_layout, keys.hack_compatible) = (false, false);
+            keys.special_keys = SPECIAL_KEYS.map(|(key, _)| key);
+            keys.init_commands();
+        } else {
+            for (key, command) in std::mem::take(&mut keys.replaced) {
+                keys.add(key, command, false);
+            }
+            keys.num_pad = num_pad;
+            // For QWERTZ keyboards.
+            let swap_yz = mode & 1 != 0 && !num_pad;
+            if std::mem::replace(&mut keys.swap_yz, swap_yz) != swap_yz {
+                for y in [
+                    b'y',
+                    b'Y',
+                    ctrl(b'y'),
+                    meta(b'y'),
+                    meta(b'Y'),
+                    meta(ctrl(b'y')),
+                ] {
+                    keys.swap(y, y + 1);
+                }
+            }
+            // As the first PC version had it.
+            let hack_compatible = mode & 1 != 0 && num_pad;
+            if std::mem::replace(&mut keys.hack_compatible, hack_compatible) != hack_compatible {
+                if hack_compatible {
+                    keys.bind_default(meta(b'0'), "inventtype");
+                } else {
+                    keys.remove(meta(b'0'));
+                }
+            }
+            let phone_layout = mode & 2 != 0 && num_pad;
+            if std::mem::replace(&mut keys.phone_layout, phone_layout) != phone_layout {
+                for digit in b'1'..=b'3' {
+                    keys.swap(digit, digit + 6);
+                    keys.swap(meta(digit), meta(digit + 6));
+                }
+            }
+        }
+        keys.direction_keys = match (keys.num_pad, keys.swap_yz, keys.phone_layout) {
+            (false, false, _) => b"hykulnjb><",
+            (false, true, _) => b"hzkulnjb><",
+            (true, _, false) => b"47896321><",
+            (true, _, true) => b"41236987><",
+        };
+        // Remember what the movement keys replace. With number_pad, C looks at
+        // each meta key twice, and forgets its command the second time (UB-095,
+        // bug-compatible with C).
+        for direction in 0..N_DIRS {
+            for mode in [MV_WALK, MV_RUN, MV_RUSH] {
+                let key = movement_key(keys.direction_keys[direction], mode, keys.num_pad);
+                let command = keys.command_of(key);
+                keys.replaced.push((key, command));
+                keys.remove(key);
+            }
+        }
+        for (direction, commands) in MOVE_CMDS.iter().enumerate().take(N_DIRS) {
+            for mode in [MV_WALK, MV_RUN, MV_RUSH] {
+                if mode == MV_RUSH && keys.num_pad {
+                    continue;
+                }
+                let key = movement_key(keys.direction_keys[direction], mode, keys.num_pad);
+                keys.bind_function(key, command_function(commands[mode]));
+            }
+        }
+        self.update_rest_on_space(flags);
+    }
+
+    /// Binds space to waiting if `rest_on_space` is on, else to what it
+    /// was before.
+    /// C: cmd.c:update_rest_on_space()
+    pub(crate) fn update_rest_on_space(&mut self, flags: &Flags) {
+        let keys = &mut self.key_bindings;
+        if let Some(at) = keys.get(b' ')
+            && keys.bindings[at].command != Some(REST_ON_SPACE_INDEX)
+        {
+            keys.space_command_without_rest = keys.bindings[at].command;
+        }
+        let command = if flags.rest_on_space {
+            Some(REST_ON_SPACE_INDEX)
+        } else {
+            keys.space_command_without_rest
+        };
+        keys.add(b' ', command, false);
+    }
+
     /// Binds mouse button `button` to the command named `name`, or to nothing.
     /// C: cmd.c:bind_mousebtn()
     pub(crate) fn bind_mouse_button(&mut self, button: usize, name: &str) -> bool {
@@ -873,7 +874,7 @@ mod tests {
 
     fn game() -> Game {
         let mut game = Game::new(1, 1);
-        game.reset_commands(true);
+        game.options.reset_commands(&game.flags, true);
         game
     }
 
@@ -890,12 +891,12 @@ mod tests {
         assert_eq!(command(&game, b'k'), Some("movenorth"));
         assert_eq!(command(&game, meta(b'2')), Some("twoweapon"));
         game.options.instance_flags.num_pad = true;
-        game.reset_commands(false);
+        game.options.reset_commands(&game.flags, false);
         assert_eq!(command(&game, b'k'), Some("kick"));
         assert_eq!(command(&game, b'8'), Some("movenorth"));
         assert_eq!(command(&game, meta(b'8')), Some("runnorth"));
         game.options.instance_flags.num_pad = false;
-        game.reset_commands(false);
+        game.options.reset_commands(&game.flags, false);
         assert_eq!(command(&game, b'k'), Some("movenorth"));
         // UB-095: the second look at the key found no command.
         assert_eq!(command(&game, meta(b'2')), None);
@@ -906,10 +907,10 @@ mod tests {
         let mut game = game();
         assert_eq!(command(&game, b' '), None);
         game.flags.rest_on_space = true;
-        game.update_rest_on_space();
+        game.options.update_rest_on_space(&game.flags);
         assert_eq!(command(&game, b' '), Some("wait"));
         game.flags.rest_on_space = false;
-        game.update_rest_on_space();
+        game.options.update_rest_on_space(&game.flags);
         assert_eq!(command(&game, b' '), None);
     }
 

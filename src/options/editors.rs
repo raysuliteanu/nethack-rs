@@ -353,7 +353,7 @@ impl Game {
         if let Some(&line) = picks.as_deref().and_then(<[usize]>::first) {
             self.options
                 .set_number_pad_mode(if line == 5 { -1 } else { line as i32 });
-            self.reset_commands(false);
+            self.options.reset_commands(&self.flags, false);
             let on = self.options.instance_flags.num_pad;
             self.window.use_number_pad(i32::from(on));
         }

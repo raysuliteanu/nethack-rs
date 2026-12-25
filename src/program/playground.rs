@@ -18,6 +18,8 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::dungeon::LevelAddress;
+use crate::flags::Flags;
+use crate::game::Options;
 use crate::game::{Game, HeroExtras};
 use crate::program::Program;
 
@@ -634,7 +636,7 @@ impl Game {
     /// C: version.c:version_string()
     pub(crate) fn log_trouble(&mut self, kind: &str, reason: &str) {
         let now = nethack_data::support::calendar::LocalTime::from_epoch(self.clock.now);
-        let mode = self.play_mode_letter();
+        let mode = self.options.play_mode_letter(&self.flags);
         let line = format!(
             "{VERSION} {:08} {:06} {} {mode}: {kind} {reason}\n",
             nethack_data::support::calendar::yyyymmdd(&now),
@@ -648,12 +650,14 @@ impl Game {
             .playground
             .append("paniclog", line.as_bytes(), true);
     }
+}
 
+impl Options {
     /// `D` for wizard mode, `X` for explore mode, `-` for a normal game.
-    pub(crate) fn play_mode_letter(&self) -> char {
-        if self.options.wizard_mode {
+    pub(crate) fn play_mode_letter(&self, flags: &Flags) -> char {
+        if self.wizard_mode {
             'D'
-        } else if self.flags.explore {
+        } else if flags.explore {
             'X'
         } else {
             '-'

@@ -669,7 +669,7 @@ impl Game {
         } else {
             "normal game"
         };
-        if !self.may_use_explore_mode() {
+        if !self.options.may_use_explore_mode(&self.hero_extras) {
             if !self.options.wizard_mode {
                 self.you("cannot access explore mode.");
                 return ECMD_OK;

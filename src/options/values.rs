@@ -1276,7 +1276,7 @@ impl Game {
                 self.options.set_number_pad_mode(mode);
             }
         }
-        self.reset_commands(false);
+        self.options.reset_commands(&self.flags, false);
         let on = self.options.instance_flags.num_pad;
         self.window.use_number_pad(i32::from(on));
         OptionResult::Ok
@@ -1960,7 +1960,7 @@ impl Game {
                 self.options.state.needs_prompt_style = true;
             }
             O::MentionDecor => self.options.instance_flags.previous_decor = 0,
-            O::RestOnSpace => self.update_rest_on_space(),
+            O::RestOnSpace => self.options.update_rest_on_space(&self.flags),
             O::Accessiblemsg => {
                 self.interface.message_state.location =
                     nethack_data::support::coord::Coord { x: 0, y: 0 };
