@@ -38,7 +38,9 @@ use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_OBJECT};
 use crate::monster::{MON_MIGRATING, MON_PARKED, Monster, MonsterExtensions, TERRAIN_FALLOUT_MASK};
 use crate::object::container::age_is_relative;
 use crate::object::names::Fruit;
-use crate::object::{OBJ_CONTAINED, OBJ_FREE, OBJ_MINVENT, Object};
+use crate::object::{
+    OBJ_BURIED, OBJ_CONTAINED, OBJ_FREE, OBJ_INVENT, OBJ_MIGRATING, OBJ_MINVENT, OBJ_ONBILL, Object,
+};
 use crate::persistence::save::{GAME_ID_SIZE, PLAYER_ID_SIZE};
 use crate::persistence::save_header::HeaderProblem;
 use crate::persistence::save_layout::{SaveError, SaveReader, SavedLayout};
@@ -284,6 +286,20 @@ impl Game {
             }
         }
         Ok(first)
+    }
+
+    /// Refuses a list of objects that are not all at `location`. Restoring
+    /// sets it only for what is on the floor, in a container or carried by
+    /// a monster; C follows a container or carrier from the file elsewhere.
+    fn check_locations(&self, first: Option<ObjectId>, location: i8) -> Result<(), SaveError> {
+        let objects = self.objects.object_chain(first);
+        if objects
+            .iter()
+            .any(|&o| self.objects.get(o).location != location)
+        {
+            return Err(SaveError::Invalid("place of an object"));
+        }
+        Ok(())
     }
 
     /// Reads a list of monsters, with what they carry, and returns the first.
@@ -745,7 +761,9 @@ impl Game {
         }
         let floor = self.restore_objects(reader, source, false)?;
         self.level.buried_objects = self.restore_objects(reader, source, false)?;
+        self.check_locations(self.level.buried_objects, OBJ_BURIED)?;
         self.off_level_lists.bill_objects = self.restore_objects(reader, source, false)?;
+        self.check_locations(self.off_level_lists.bill_objects, OBJ_ONBILL)?;
         self.level.restore_engravings(&self.clock, reader)?;
         self.restore_level_monsters(elapsed, source)?;
         self.level_generation.shops_ready = true;
@@ -1094,8 +1112,10 @@ impl Game {
         self.level_extras.restore_timers(reader, 0)?;
         self.level_extras.restore_lights(reader)?;
         self.hero_extras.inventory = self.restore_objects(reader, LevelSource::Game, false)?;
+        self.check_locations(self.hero_extras.inventory, OBJ_INVENT)?;
         // The ball and chain, if they are neither on the floor nor carried.
         let loose = self.restore_objects(reader, LevelSource::Game, false)?;
+        self.check_locations(loose, OBJ_FREE)?;
         for id in self.objects.object_chain(loose) {
             self.objects.get_mut(id).next = None;
             let mask = self.objects.get(id).worn_mask;
@@ -1105,6 +1125,7 @@ impl Game {
         }
         self.off_level_lists.migrating_objects =
             self.restore_objects(reader, LevelSource::Game, false)?;
+        self.check_locations(self.off_level_lists.migrating_objects, OBJ_MIGRATING)?;
         self.off_level_lists.migrating_monsters =
             self.restore_monsters(reader, LevelSource::Game)?;
         for vitals in &mut self.catalog.monster_vitals {
@@ -1991,6 +2012,36 @@ mod tests {
             assert_eq!(g.hero_extras.worn.shield, None);
         };
         assert_eq!(panic_from_typing(&save, Some(b"c"), worn), None);
+    }
+
+    #[test]
+    fn objects_in_impossible_places_are_refused() {
+        use crate::object::{OBJ_BURIED, OBJ_CONTAINED, OBJ_INVENT, OBJ_MINVENT};
+        use nethack_data::tables::ids::{DAGGER, LONG_SWORD};
+        let take_out = |g: &mut Game| {
+            let dagger = carried(g, DAGGER);
+            g.extract_object(dagger);
+        };
+        // The Valkyrie's dagger.
+        for location in [OBJ_CONTAINED, OBJ_MINVENT, 100] {
+            let save = damaged_save(|g| {
+                let dagger = carried(g, DAGGER);
+                g.objects.get_mut(dagger).location = location;
+            });
+            assert_refused(&save, take_out);
+        }
+        // A buried object said to be carried.
+        let save = damaged_save(|g| {
+            let sword = g.make_object(LONG_SWORD, false, false);
+            g.objects.get_mut(sword).position = g.hero.position;
+            g.bury_an_object(sword);
+            assert_eq!(g.objects.get(sword).location, OBJ_BURIED);
+            g.objects.get_mut(sword).location = OBJ_INVENT;
+        });
+        assert_refused(&save, |g| {
+            let buried = g.level.buried_objects.expect("the sword is buried");
+            g.extract_object(buried);
+        });
     }
 
     /// What the hero calls a type is kept in the save file, also for a
