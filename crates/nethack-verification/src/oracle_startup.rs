@@ -374,14 +374,16 @@ pub fn give_supplies(game: &mut Game, supplies: &str) {
             if name == "invocation" {
                 let mut level = game.topology.named_levels["sanctum"];
                 level.level -= 1;
-                game.schedule_level_change(level, 0, None, None);
+                game.hero
+                    .schedule_level_change(&mut game.context, level, 0, None, None);
             } else if let Some(&level) = game.topology.named_levels.get(level) {
                 if name == "knox"
                     && let Some(at) = supply_spot(game)
                 {
                     game.connect_fort_ludios(level, at);
                 }
-                game.schedule_level_change(level, 0, None, None);
+                game.hero
+                    .schedule_level_change(&mut game.context, level, 0, None, None);
             }
         } else if let Some(kind) = name.strip_prefix('!') {
             supply_exact_object(game, kind);

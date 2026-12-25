@@ -178,7 +178,7 @@ impl Game {
         let controls =
             (self.hero.has_property(TELEPORT_CONTROL) || blessed) && !self.hero.stunned();
         if controls || self.options.wizard_mode {
-            if self.unconscious() {
+            if self.hero.unconscious(&self.context) {
                 self.print_message("Being unconscious, you cannot control your teleport.");
             } else {
                 let whom = match self.hero.steed {
@@ -704,7 +704,8 @@ impl Game {
                 dungeon: here.dungeon,
                 level: (levels + depth) as i16,
             };
-            self.schedule_level_change(to, UTOTYPE_NONE, None, None);
+            self.hero
+                .schedule_level_change(&mut self.context, to, UTOTYPE_NONE, None, None);
             return;
         }
         if depth < 0 && picked.is_none() {
@@ -760,7 +761,8 @@ impl Game {
             .flags
             .verbose
             .then_some("You materialize on a different level!");
-        self.schedule_level_change(to, UTOTYPE_NONE, None, arrival);
+        self.hero
+            .schedule_level_change(&mut self.context, to, UTOTYPE_NONE, None, arrival);
     }
 
     /// The hero chose a level above the dungeon, and leaves it unless they die.
@@ -830,7 +832,8 @@ impl Game {
             .flags
             .verbose
             .then_some("You materialize on a different level!");
-        self.schedule_level_change(surface, UTOTYPE_NONE, None, arrival);
+        self.hero
+            .schedule_level_change(&mut self.context, surface, UTOTYPE_NONE, None, arrival);
     }
 
     /// The hero chose level 0.
@@ -895,7 +898,13 @@ impl Game {
         if self.hero.level.dungeon == tutorial && to.dungeon != tutorial {
             // Back to regular play, by the stairs.
             let text = Some("Resuming regular play.");
-            self.schedule_level_change(to, crate::action::stairs::UTOTYPE_ATSTAIRS, text, None);
+            self.hero.schedule_level_change(
+                &mut self.context,
+                to,
+                crate::action::stairs::UTOTYPE_ATSTAIRS,
+                text,
+                None,
+            );
             return;
         }
         let dizzy = if self.hero.stunned() {
@@ -905,7 +914,8 @@ impl Game {
         };
         let already = self.hero.properties[STUNNED].intrinsic & TIMEOUT;
         self.make_stunned(already + 3, false);
-        self.schedule_level_change(to, UTOTYPE_PORTAL, Some(dizzy), None);
+        self.hero
+            .schedule_level_change(&mut self.context, to, UTOTYPE_PORTAL, Some(dizzy), None);
     }
 
     /// Teleportation trap `trap` goes off under the hero.

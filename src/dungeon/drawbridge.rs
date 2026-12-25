@@ -145,7 +145,7 @@ impl Game {
     /// Whether `occupant` is helpless, so that they cannot get out of the way.
     fn occupant_is_helpless(&self, occupant: &Occupant) -> bool {
         match occupant.who {
-            Creature::Hero => self.unaware(),
+            Creature::Hero => self.hero.unaware(&self.context),
             Creature::Monster(monster) => self.monsters.get(monster).is_helpless(),
         }
     }

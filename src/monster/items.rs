@@ -2232,7 +2232,7 @@ impl Game {
         let map = self.interface.windows.map;
         self.window.display_window(map, true);
         self.redraw_screen();
-        if self.unconscious() {
+        if self.hero.unconscious(&self.context) {
             self.context.multi_turn = -1;
             self.context.loop_state.can_move_message =
                 Some("Aggravated, you are jolted into full consciousness.".to_owned());

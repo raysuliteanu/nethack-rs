@@ -400,7 +400,7 @@ impl Game {
         let insubstantial = t.noncorporeal() || t.amorphous();
         let special_death = self.context.death_state.body_destroyed || insubstantial;
         let adjective = (!(t.nonliving() || insubstantial)).then_some("seemingly dead");
-        let unaware = self.unaware();
+        let unaware = self.hero.unaware(&self.context);
         // Construct a format string before transformation; "is/are" not
         // needed.
         let name = self.monster_name_with(
@@ -868,7 +868,8 @@ impl Game {
         self.monster_leaving_level(monster);
         self.monsters.get_mut(monster).hit_points = 0; // Simplify some tests.
         if self.monsters.get(monster).is_wizard {
-            self.wizard_dead_or_gone();
+            self.hero
+                .wizard_dead_or_gone(&mut self.context, &mut self.rng);
         }
         if due_to_death {
             // Dead quest nemesis or leader.

@@ -2618,7 +2618,7 @@ impl Game {
         if self.flags.verbose {
             let controlled = self.hero.has_property(TELEPORT_CONTROL)
                 && !self.hero.stunned()
-                && !self.unconscious();
+                && !self.hero.unconscious(&self.context);
             let very = if controlled { "" } else { "very " };
             self.your(&format!("position suddenly seems {very}uncertain!"));
         }

@@ -1278,14 +1278,14 @@ impl Game {
                 self.exercise(A_DEX, true);
             }
             POT_BLINDNESS => {
-                if !self.hero.blind() && !self.unaware() {
+                if !self.hero.blind() && !self.hero.unaware(&self.context) {
                     known = true;
                     self.print_message("It suddenly gets dark.");
                 }
                 let n = self.rng.roll(5);
                 let n = self.hero.intrinsic_timeout_plus(BLINDED, n);
                 self.make_blinded(n, false);
-                if !self.hero.blind() && !self.unaware() {
+                if !self.hero.blind() && !self.hero.unaware(&self.context) {
                     self.your("vision quickly clears.");
                 }
             }

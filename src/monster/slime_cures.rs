@@ -287,7 +287,7 @@ impl Game {
         // Burning potion may improve visibility.
         let seen = seen || self.can_see_monster(monster);
         if seen {
-            if !self.unaware() {
+            if !self.hero.unaware(&self.context) {
                 self.observe_object(potion);
             }
             let who = if saw_lit {

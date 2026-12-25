@@ -382,7 +382,8 @@ impl Game {
             self.hero.came_from = self.hero.level;
             self.options.instance_flags.no_followers = true;
             let text = Some("Entering the tutorial.");
-            self.schedule_level_change(tutorial, 0, text, None);
+            self.hero
+                .schedule_level_change(&mut self.context, tutorial, 0, text, None);
             self.do_deferred_level_change();
             self.recalculate_vision(0);
             self.redraw_screen();

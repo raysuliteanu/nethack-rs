@@ -388,7 +388,7 @@ impl Game {
     /// C: pickup.c:pickup()
     pub(crate) fn pickup(&mut self, what: i32) -> i32 {
         let autopickup = what > 0;
-        if autopickup && self.context.multi_turn < 0 && self.unaware() {
+        if autopickup && self.context.multi_turn < 0 && self.hero.unaware(&self.context) {
             self.options.instance_flags.previous_decor = 0;
             return 0;
         }

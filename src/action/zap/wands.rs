@@ -637,7 +637,7 @@ impl Game {
                 self.door_explodes_on(monster, saw);
             } else {
                 if self.flags.verbose {
-                    if saw && !self.unaware() {
+                    if saw && !self.hero.unaware(&self.context) {
                         self.print_message(if trapped {
                             "KABOOM!!  You see a door explode."
                         } else {

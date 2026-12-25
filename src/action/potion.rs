@@ -28,7 +28,7 @@ impl Game {
     /// C: potion.c:make_confused()
     pub(crate) fn make_confused(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[CONFUSION].intrinsic;
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         if turns == 0 && old != 0 && talk {
             let how = if self.hero.hallucination() {
                 "trippy"
@@ -47,7 +47,7 @@ impl Game {
     /// C: potion.c:make_stunned()
     pub(crate) fn make_stunned(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[STUNNED].intrinsic;
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         if turns == 0 && old != 0 && talk {
             let how = if self.hero.hallucination() {
                 "less wobbly"
@@ -81,7 +81,7 @@ impl Game {
             .set_intrinsic_timeout(BLINDED, i64::from(turns != 0));
         let can_see_now = !self.hero.blind();
         self.hero.set_intrinsic_timeout(BLINDED, old);
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         let hallucinating = self.hero.hallucination();
         // How a change that changes nothing feels.
         let itch = |g: &mut Game, eyes: &str, vision: (&str, &str)| {
@@ -173,7 +173,7 @@ impl Game {
     pub(crate) fn make_hallucinated(&mut self, turns: i64, talk: bool, mask: WornSlots) -> bool {
         let old = self.hero.properties[HALLUC].intrinsic;
         let mut changed = false;
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         let verb = if self.hero.blind() { "feels" } else { "looks" };
         if !mask.is_empty() {
             changed = old != 0;
@@ -225,7 +225,7 @@ impl Game {
     /// C: potion.c:make_deaf()
     pub(crate) fn make_deaf(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[DEAF].intrinsic;
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         self.hero.set_intrinsic_timeout(DEAF, turns);
         if (turns != 0) != (old != 0) {
             self.display.state.update_status = true;
@@ -332,7 +332,7 @@ impl Game {
     /// C: potion.c:make_vomiting()
     pub(crate) fn make_vomiting(&mut self, turns: i64, talk: bool) {
         let old = self.hero.properties[VOMITING].intrinsic;
-        let talk = talk && !self.unaware();
+        let talk = talk && !self.hero.unaware(&self.context);
         self.hero.set_intrinsic_timeout(VOMITING, turns);
         self.display.state.update_status = true;
         if turns == 0 && old != 0 && talk {

@@ -26,6 +26,7 @@
 //! C: trap.c
 
 use crate::dungeon::DungeonTopology;
+use crate::game::Context;
 use crate::game::{Game, Hero, HeroExtras};
 use crate::object::names::grammar::plural;
 use nethack_data::rng::GameRng;
@@ -1571,31 +1572,6 @@ impl Game {
         self.encumbrance_message();
     }
 
-    /// Asleep or fainted.
-    /// C: eat.c:is_fainted()
-    /// C macro: youprop.h:Unaware
-    pub(crate) fn unaware(&self) -> bool {
-        const FAINTED: u32 = 5;
-        self.unconscious() || (self.context.multi_turn < 0 && self.hero.hunger_state == FAINTED)
-    }
-
-    /// Whether the hero is helpless and not aware of it.
-    /// C: trap.c:unconscious()
-    pub(crate) fn unconscious(&self) -> bool {
-        self.context.multi_turn < 0
-            && (self.hero.fell_asleep_at != 0
-                || self
-                    .context
-                    .loop_state
-                    .can_move_message
-                    .as_deref()
-                    .is_some_and(|m| {
-                        ["You awake", "You regain con", "You are consci"]
-                            .iter()
-                            .any(|p| m.starts_with(p))
-                    }))
-    }
-
     /// The hero's use of skill `skill` trains it by `degree`.
     /// C: weapon.c:use_skill()
     pub(crate) fn use_skill(&mut self, skill: SkillKind, degree: i32) {
@@ -1612,6 +1588,30 @@ impl Game {
 }
 
 impl Hero {
+    /// Asleep or fainted.
+    /// C: eat.c:is_fainted()
+    /// C macro: youprop.h:Unaware
+    pub(crate) fn unaware(&self, context: &Context) -> bool {
+        const FAINTED: u32 = 5;
+        self.unconscious(context) || (context.multi_turn < 0 && self.hunger_state == FAINTED)
+    }
+
+    /// Whether the hero is helpless and not aware of it.
+    /// C: trap.c:unconscious()
+    pub(crate) fn unconscious(&self, context: &Context) -> bool {
+        context.multi_turn < 0
+            && (self.fell_asleep_at != 0
+                || context
+                    .loop_state
+                    .can_move_message
+                    .as_deref()
+                    .is_some_and(|m| {
+                        ["You awake", "You regain con", "You are consci"]
+                            .iter()
+                            .any(|p| m.starts_with(p))
+                    }))
+    }
+
     /// The fewest that the hero's own maximum of hit points may be cut to;
     /// `least` at a low level.
     /// C: attrib.c:minuhpmax()

@@ -28,6 +28,7 @@ use crate::command::ECMD_TIME;
 use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::{Level, Terrain};
+use crate::game::Context;
 use crate::game::Game;
 use crate::game::Hero;
 use nethack_data::tables::ids::I_SPECIAL;
@@ -339,25 +340,6 @@ impl Game {
                 level: hero_level.level - 1,
             };
             self.go_to_level(new_level, at_stairs, false, false);
-        }
-    }
-
-    /// Schedules a level change for the end of this turn.
-    /// C: do.c:schedule_goto()
-    pub fn schedule_level_change(
-        &mut self,
-        to_level: LevelAddress,
-        arrival_flags: i32,
-        early_message: Option<&str>,
-        post_msg: Option<&str>,
-    ) {
-        self.hero.level_change_flags = arrival_flags | UTOTYPE_DEFERRED;
-        self.hero.destination_level = to_level;
-        if let Some(m) = early_message {
-            self.context.loop_state.deferred_pre_message = Some(m.to_owned());
-        }
-        if let Some(m) = post_msg {
-            self.context.loop_state.deferred_post_message = Some(m.to_owned());
         }
     }
 
@@ -1036,6 +1018,26 @@ impl Game {
 }
 
 impl Hero {
+    /// Schedules a level change for the end of this turn.
+    /// C: do.c:schedule_goto()
+    pub fn schedule_level_change(
+        &mut self,
+        context: &mut Context,
+        to_level: LevelAddress,
+        arrival_flags: i32,
+        early_message: Option<&str>,
+        post_msg: Option<&str>,
+    ) {
+        self.level_change_flags = arrival_flags | UTOTYPE_DEFERRED;
+        self.destination_level = to_level;
+        if let Some(m) = early_message {
+            context.loop_state.deferred_pre_message = Some(m.to_owned());
+        }
+        if let Some(m) = post_msg {
+            context.loop_state.deferred_post_message = Some(m.to_owned());
+        }
+    }
+
     /// Whether this level has the quest's entrance.
     /// C: dungeon.c:at_dgn_entrance("The Quest")
     /// C: dungeon.c:at_dgn_entrance()

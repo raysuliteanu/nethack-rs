@@ -930,7 +930,7 @@ impl Game {
         if !sees_caster {
             // Unseen caster fails or summons unseen critters, or unconscious
             // hero ("You dream that you hear...").
-            if after <= before || self.unaware() {
+            if after <= before || self.hero.unaware(&self.context) {
                 self.you_hear(&format!("someone summoning {what}."));
                 return;
             }

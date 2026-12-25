@@ -1,12 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from monmove.c, lock.c, quest.c, trap.c and
+// from 2026. This file is derived from monmove.c, quest.c, trap.c, lock.c and
 // artifact.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Michael Allison, 2006.
-// Copyright (c) Robert Patrick Rankin, 2011.
 // Copyright 1991, M. Stephenson
 // Copyright (c) Robert Patrick Rankin, 2013.
+// Copyright (c) Robert Patrick Rankin, 2011.
 // NetHack may be freely redistributed.  See license for details.
 
 //! How a monster spends its move (`monmove.c`): noticing the hero, fleeing,
@@ -24,6 +24,8 @@ use crate::dungeon::level::{
 };
 use crate::dungeon::teleport::RLOC_MSG;
 use crate::game::Catalog;
+use crate::game::Context;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::body_parts::{ARM, HEAD};
@@ -97,7 +99,7 @@ impl Game {
     /// C: monmove.c:mb_trapped()
     pub(crate) fn door_explodes_on(&mut self, monster: MonsterId, seen: bool) -> bool {
         if self.flags.verbose {
-            if seen && !self.unaware() {
+            if seen && !self.hero.unaware(&self.context) {
                 self.print_monster_message(Some(monster), "KABOOM!!  You see a door explode.");
             } else if !self.hero.deaf() {
                 let how = if self.monster_distance_to_hero(monster) > 7 * 7 {
@@ -205,21 +207,6 @@ impl Game {
         self.fracture_rock(boulder);
     }
 
-    /// Whose lock the hero is picking.
-    /// C: lock.c:picking_lock()
-    fn door_being_picked(&self) -> Option<Coord> {
-        let picking = self
-            .context
-            .loop_state
-            .occupation
-            .as_ref()
-            .is_some_and(|o| o.action == crate::game_loop::OccupationAction::PickLock);
-        picking.then(|| Coord {
-            x: self.hero.position.x + self.hero.dx as i16,
-            y: self.hero.position.y + self.hero.dy as i16,
-        })
-    }
-
     /// Notes whether quest nemesis `monster` is fighting the hero.
     /// C: quest.c:quest_stat_check()
     fn check_quest_status(&mut self, monster: MonsterId) {
@@ -246,7 +233,7 @@ impl Game {
         {
             return;
         }
-        if let Some(door) = self.door_being_picked()
+        if let Some(door) = self.hero.door_being_picked(&self.context)
             && self.level.terrain_at(door.x, door.y) == Terrain::Door
             && self.level.door_flags_at(door.x, door.y) & D_LOCKED != 0
         {
@@ -525,7 +512,7 @@ impl Game {
             let name = self.monster_name_with_adjective(monster, "immobile");
             self.print_monster_message(Some(monster), &format!("{name} seems to flinch."));
         } else if self.flees_light(monster) {
-            if self.unaware() {
+            if self.hero.unaware(&self.context) {
                 // Tell the player even if the hero is unconscious.
                 let name = self.monster_name_upper(monster);
                 self.print_monster_message(Some(monster), &format!("{name} is frightened."));
@@ -2575,6 +2562,22 @@ impl Game {
             x: guess.x,
             y: guess.y,
         };
+    }
+}
+
+impl Hero {
+    /// Whose lock the hero is picking.
+    /// C: lock.c:picking_lock()
+    fn door_being_picked(&self, context: &Context) -> Option<Coord> {
+        let picking = context
+            .loop_state
+            .occupation
+            .as_ref()
+            .is_some_and(|o| o.action == crate::game_loop::OccupationAction::PickLock);
+        picking.then(|| Coord {
+            x: self.position.x + self.dx as i16,
+            y: self.position.y + self.dy as i16,
+        })
     }
 }
 

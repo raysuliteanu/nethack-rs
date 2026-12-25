@@ -324,7 +324,8 @@ impl Game {
                         dungeon: hell,
                         level: self.topology.dungeons[hell as usize].level_count - 1,
                     };
-                    self.schedule_level_change(
+                    self.hero.schedule_level_change(
+                        &mut self.context,
                         level,
                         0,
                         None,

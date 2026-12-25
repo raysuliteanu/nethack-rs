@@ -368,7 +368,7 @@ impl Game {
     fn hero_teleports_out_of_water(&mut self) -> Option<bool> {
         let t = self.creature_type(Creature::Hero);
         if (self.hero.teleportation() || t.can_teleport())
-            && !self.unaware()
+            && !self.hero.unaware(&self.context)
             && (self.hero.has_property(TELEPORT_CONTROL) || self.rng.below(3) < self.luck() + 2)
         {
             self.you("attempt a teleport spell."); // utcsri!carroll

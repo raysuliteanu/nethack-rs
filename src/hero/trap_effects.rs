@@ -773,7 +773,8 @@ impl Game {
         } else {
             crate::action::stairs::UTOTYPE_FALLING
         };
-        self.schedule_level_change(to, how, None, message);
+        self.hero
+            .schedule_level_change(&mut self.context, to, how, None, message);
     }
 
     /// Whether the hero doesn't fall through the hole under them, though what

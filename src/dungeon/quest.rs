@@ -227,7 +227,8 @@ impl Game {
             UTOTYPE_PORTAL
         };
         self.set_multi_turn(0); // Stop running.
-        self.schedule_level_change(destination, how, None, None);
+        self.hero
+            .schedule_level_change(&mut self.context, destination, how, None, None);
     }
 
     /// The leader gets quest artifact `object` or another special thing that the

@@ -365,7 +365,7 @@ impl Game {
     pub(crate) fn resists_blinding(&mut self, creature: Creature) -> bool {
         let monster_type = self.creature_type(creature);
         let blind_already = match creature {
-            Creature::Hero => self.hero.blind() || self.unaware(),
+            Creature::Hero => self.hero.blind() || self.hero.unaware(&self.context),
             Creature::Monster(id) => {
                 let m = self.monsters.get(id);
                 m.blinded_timeout != 0
@@ -466,7 +466,9 @@ impl Game {
                 }
             }
             AT_ENGL => {
-                if is_hero && (blindfolded || self.unaware() || self.hero.creamed != 0) {
+                if is_hero
+                    && (blindfolded || self.hero.unaware(&self.context) || self.hero.creamed != 0)
+                {
                     return false;
                 }
                 if defender

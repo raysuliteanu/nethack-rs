@@ -1293,7 +1293,7 @@ impl Game {
         // A boulder may fill the new pit, crushing monster.
         self.fill_pit(at.x, at.y);
         killed |= self.monsters.get(monster).is_dead();
-        if self.unconscious() {
+        if self.hero.unconscious(&self.context) {
             self.context.multi_turn = -1;
             self.context.loop_state.can_move_message =
                 Some("The explosion awakens you!".to_owned());

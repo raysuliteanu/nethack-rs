@@ -240,7 +240,7 @@ impl Game {
             self.context.loop_state.can_move_message.clone(),
             self.context.loop_state.multi_reason.clone(),
         );
-        let is_unconscious = self.unconscious();
+        let is_unconscious = self.hero.unconscious(&self.context);
         let is_asleep = self.hero.fell_asleep_at != 0;
         let state = &mut self.interface.status_lines.conditions;
         if messages == (None, None) || messages != state.seen_messages {

@@ -707,7 +707,7 @@ impl Game {
     /// The hero sees monster `monster` come out of hiding in a fight.
     /// C: mhitm.c:mattackm()
     fn notice_hidden_monster(&mut self, monster: MonsterId) {
-        if self.unaware() {
+        if self.hero.unaware(&self.context) {
             let t = self.monsters.monster_type_of(&self.catalog, monster);
             let unique = t.generation_flags.intersects(G_UNIQ);
             let article = if unique { Article::The } else { Article::None };

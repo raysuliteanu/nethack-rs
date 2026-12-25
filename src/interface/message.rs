@@ -341,7 +341,7 @@ impl Game {
 
     /// C: pline.c:You_feel()
     pub(crate) fn you_feel(&mut self, line: &str) {
-        let prefix = if self.unaware() {
+        let prefix = if self.hero.unaware(&self.context) {
             "You dream that you feel "
         } else {
             "You feel "
@@ -367,12 +367,12 @@ impl Game {
     /// Shows what the hero hears, if the hero can hear.
     /// C: pline.c:You_hear()
     pub(crate) fn you_hear(&mut self, line: &str) {
-        if (self.hero.deaf() && !self.unaware()) || !self.flags.acoustics {
+        if (self.hero.deaf() && !self.hero.unaware(&self.context)) || !self.flags.acoustics {
             return;
         }
         let prefix = if self.underwater() {
             "You barely hear "
-        } else if self.unaware() {
+        } else if self.hero.unaware(&self.context) {
             "You dream that you hear "
         } else {
             "You hear "
@@ -382,7 +382,7 @@ impl Game {
 
     /// C: pline.c:You_see()
     pub(crate) fn you_see(&mut self, line: &str) {
-        let prefix = if self.unaware() {
+        let prefix = if self.hero.unaware(&self.context) {
             "You dream that you see "
         } else if self.hero.blind() {
             "You sense "

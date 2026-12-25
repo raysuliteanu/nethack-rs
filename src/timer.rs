@@ -712,7 +712,7 @@ impl Game {
                 }
             }
             SLEEPY => {
-                if self.unconscious() || self.hero.has_property(SLEEP_RES) {
+                if self.hero.unconscious(&self.context) || self.hero.has_property(SLEEP_RES) {
                     let n = self.rng.roll(100);
                     self.hero.increment_intrinsic_timeout(SLEEPY, i64::from(n));
                 } else if self.hero.has_property(SLEEPY) {
@@ -746,7 +746,7 @@ impl Game {
                     self.hero.set_intrinsic_timeout(prop, 1);
                     return;
                 }
-                if !self.unaware() {
+                if !self.hero.unaware(&self.context) {
                     self.you(if prop == ACID_RES {
                         "no longer feel safe from acid."
                     } else {

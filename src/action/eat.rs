@@ -42,7 +42,10 @@ impl Game {
             || monster_type.herbivorous()
             || monster_type.metallivorous();
         // A slow metabolic rate while asleep.
-        if (!self.unaware() || self.rng.below(10) == 0) && eats && !self.hero.slow_digestion() {
+        if (!self.hero.unaware(&self.context) || self.rng.below(10) == 0)
+            && eats
+            && !self.hero.slow_digestion()
+        {
             self.hero.nutrition -= 1;
         }
         // 5.0: a random trigger instead of (moves % 20).

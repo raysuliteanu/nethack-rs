@@ -21,6 +21,7 @@ use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
 use crate::dungeon::trap::TT_PIT;
 use crate::game::Catalog;
+use crate::game::Context;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::Monster;
 use crate::monster::body_parts::{EYE, HAND};
@@ -557,7 +558,7 @@ impl Game {
         let mut approach = true;
         let mut hero_on_door = false;
         let mut avoid = false;
-        let hole_time = self.time_to_dig_hole();
+        let hole_time = self.hero.time_to_dig_hole(&self.context);
         if following || hole_time.is_some_and(|z| z >= 0 && z * z <= hero_distance) {
             if hero_distance > 4 && following && bill_count == 0 {
                 return SpecialMove::Ordinary; // Leave it to m_move().
@@ -665,14 +666,6 @@ impl Game {
                 self.check_special_room(false);
             }
         }
-    }
-
-    /// How long until the hero has dug a hole in a shop's floor, if they are
-    /// doing so.
-    /// C: dig.c:holetime()
-    fn time_to_dig_hole(&self) -> Option<i32> {
-        (self.context.is_digging() && self.hero.shops[0] != 0)
-            .then(|| (250 - self.context.action.digging.effort) / 20)
     }
 
     /// The shopkeeper notices that the hero digs in their floor, or falls
@@ -1852,6 +1845,16 @@ impl Game {
     pub(crate) fn in_own_shop(&self, shopkeeper: MonsterId) -> bool {
         self.level
             .monster_in_own_shop(&self.hero, self.monsters.get(shopkeeper))
+    }
+}
+
+impl Hero {
+    /// How long until the hero has dug a hole in a shop's floor, if they are
+    /// doing so.
+    /// C: dig.c:holetime()
+    fn time_to_dig_hole(&self, context: &Context) -> Option<i32> {
+        (context.is_digging() && self.shops[0] != 0)
+            .then(|| (250 - context.action.digging.effort) / 20)
     }
 }
 

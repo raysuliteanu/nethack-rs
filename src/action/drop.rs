@@ -19,6 +19,8 @@ use crate::command::{ECMD_FAIL, ECMD_OK, ECMD_TIME};
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::Terrain;
 use crate::flags::{MENU_COMBINATION, MENU_FULL, MENU_PARTIAL, MENU_TRADITIONAL};
+use crate::game::Context;
+use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::interface::menu_styles::{ClassChoice, Task};
 use crate::interface::window_helpers::PICK_ANY;
@@ -1258,25 +1260,14 @@ impl Game {
                 // with C, which takes the number of objects for flags, so that
                 // dropping an even number takes no time.
                 ClassChoice::Done(count) | ClassChoice::Finished(count) => {
-                    return self.finish_multi_drop(count);
+                    return self.context.finish_multi_drop(&self.hero, count);
                 }
             }
         } else {
             None
         };
         let result = self.menu_drop(choice);
-        self.finish_multi_drop(result)
-    }
-
-    /// C: do.c:doddrop()
-    fn finish_multi_drop(&mut self, result: i32) -> i32 {
-        if self.hero.shops[0] != 0 {
-            self.context.set_sell_mode(SellMode::Normal);
-        }
-        if result != 0 {
-            self.context.reset_occupations();
-        }
-        result
+        self.context.finish_multi_drop(&self.hero, result)
     }
 
     /// Drops `count` (all if 0) of `object`.
@@ -1958,5 +1949,18 @@ impl Game {
             self.anger_shopkeeper(shopkeeper);
         }
         self.monsters.shop_of_mut(shopkeeper).break_turn = now;
+    }
+}
+
+impl Context {
+    /// C: do.c:doddrop()
+    fn finish_multi_drop(&mut self, hero: &Hero, result: i32) -> i32 {
+        if hero.shops[0] != 0 {
+            self.set_sell_mode(SellMode::Normal);
+        }
+        if result != 0 {
+            self.reset_occupations();
+        }
+        result
     }
 }

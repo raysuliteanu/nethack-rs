@@ -11,6 +11,7 @@
 //! C: steal.c
 
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Context, Game, MonsterId, ObjectId};
 use crate::game_loop::AfterMove;
@@ -111,22 +112,6 @@ impl Game {
         if !self.teleport_restricted(monster) {
             self.relocate_monster_with(monster, RLOC_MSG);
         }
-    }
-
-    /// Whether the hero is out, so that one can take what they wear.
-    /// C: steal.c:unresponsive()
-    pub(super) fn hero_is_unresponsive(&self) -> bool {
-        if self.context.multi_turn >= 0 {
-            return false;
-        }
-        self.unconscious()
-            || self.hero.hunger_state == FAINTED
-            || self
-                .context
-                .loop_state
-                .multi_reason
-                .as_deref()
-                .is_some_and(|why| why.starts_with("frozen") || why.starts_with("paralyzed"))
     }
 
     /// The hero has taken off the armor they were to give to a thief that died.
@@ -462,7 +447,7 @@ impl Game {
                 if old_delay > 0 && old_delay < delay {
                     delay = old_delay;
                 }
-                if monkey || self.hero_is_unresponsive() {
+                if monkey || self.hero.hero_is_unresponsive(&self.context) {
                     // Animals usually don't have enough patience to take off
                     // items which require extra time; unconscious or paralyzed
                     // hero can't be charmed into taking off his own armor.
@@ -744,6 +729,23 @@ impl Game {
             );
         }
         self.monster_flees(monster, 0, false, false);
+    }
+}
+
+impl Hero {
+    /// Whether the hero is out, so that one can take what they wear.
+    /// C: steal.c:unresponsive()
+    pub(super) fn hero_is_unresponsive(&self, context: &Context) -> bool {
+        if context.multi_turn >= 0 {
+            return false;
+        }
+        self.unconscious(context)
+            || self.hunger_state == FAINTED
+            || context
+                .loop_state
+                .multi_reason
+                .as_deref()
+                .is_some_and(|why| why.starts_with("frozen") || why.starts_with("paralyzed"))
     }
 }
 

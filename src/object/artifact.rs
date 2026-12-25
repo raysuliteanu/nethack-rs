@@ -15,6 +15,7 @@
 //! C: questpgr.c
 
 use crate::command::chronicle::{LOG_ARTIFACT, LOG_CONDUCT};
+use crate::game::Context;
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{A_NONE, Catalog, Game, ObjectId};
@@ -954,14 +955,6 @@ fn glow_strength(count: i32) -> usize {
 }
 
 impl Game {
-    /// How Sting, Orcrist or Grimtooth, artifact `number`, glows now.
-    /// C: artifact.c:glow_verb()
-    /// C: artifact.c:glow_color()
-    pub(super) fn warning_glow(&mut self, number: ArtifactNumber) -> String {
-        let verb = glow_verb(self.context.warned_monster_count);
-        format!("{verb}ing {}", self.hero.glow_color(&mut self.rng, number))
-    }
-
     /// Sting, Orcrist or Grimtooth warns of `count` creatures now, or -1 when
     /// the hero has just become blind or can see again.
     /// C: artifact.c:Sting_effects()
@@ -1001,6 +994,21 @@ impl Game {
         } else if count == 0 && warned > 0 {
             self.print_message(&format!("{name} stops {was}ing."));
         }
+    }
+}
+
+impl Hero {
+    /// How Sting, Orcrist or Grimtooth, artifact `number`, glows now.
+    /// C: artifact.c:glow_verb()
+    /// C: artifact.c:glow_color()
+    pub(super) fn warning_glow(
+        &self,
+        context: &Context,
+        rng: &mut GameRng,
+        number: ArtifactNumber,
+    ) -> String {
+        let verb = glow_verb(context.warned_monster_count);
+        format!("{verb}ing {}", self.glow_color(rng, number))
     }
 }
 

@@ -113,11 +113,6 @@ impl Game {
         self.creature_type(Creature::Hero)
     }
 
-    /// Whether the hero can choose a form when awake.
-    fn controls_polymorph(&self) -> bool {
-        self.hero.has_property(POLYMORPH_CONTROL) && !(self.hero.stunned() || self.unaware())
-    }
-
     /// Strangling stops or starts (`on`) for a hero whose new form can or
     /// can't be strangled.
     /// C: polyself.c:check_strangling()
@@ -502,7 +497,7 @@ impl Game {
         is_vampire: bool,
     ) -> Settled {
         let mut species = NON_PM;
-        let mut controllable = self.controls_polymorph();
+        let mut controllable = self.hero.controls_polymorph(&self.context);
         let mut as_monster = options.monster;
         if options.revert {
             species = self.hero.shapeshifter_species;
@@ -1590,7 +1585,7 @@ impl Game {
         if self.hero.unchanging() || self.hero.current_species == lycanthropy {
             return;
         }
-        if self.controls_polymorph() {
+        if self.hero.controls_polymorph(&self.context) {
             let name = self.catalog.monster_types[lycanthropy.index()].names[2].expect("a name");
             // Skip "were" prefix to get name of beast.
             let beast = an(name.strip_prefix("were").unwrap_or(name));
@@ -1610,7 +1605,7 @@ impl Game {
     /// A lycanthrope hero turns back, and is cured with `purify`.
     /// C: were.c:you_unwere()
     pub(crate) fn hero_turns_back(&mut self, purify: bool) {
-        let controllable = self.controls_polymorph();
+        let controllable = self.hero.controls_polymorph(&self.context);
         if purify {
             self.you_feel("purified.");
             self.set_hero_lycanthropy(NON_PM); // Cure lycanthropy.
@@ -2085,7 +2080,7 @@ impl Game {
         if self.program.state.restoring == crate::game::Restoring::No {
             self.float_vs_flight();
         }
-        self.polymorph_senses();
+        self.hero.polymorph_senses(&mut self.context);
         if self.interface.status_lines.initialized {
             self.status_initialize(true);
         } else {
@@ -2094,6 +2089,13 @@ impl Game {
         self.context.note_form_installed();
         // This has just done what that is meant to trigger.
         self.context.loop_state.lycanthropy_changes = 0;
+    }
+}
+
+impl Hero {
+    /// Whether the hero can choose a form when awake.
+    fn controls_polymorph(&self, context: &Context) -> bool {
+        self.has_property(POLYMORPH_CONTROL) && !(self.stunned() || self.unaware(context))
     }
 }
 

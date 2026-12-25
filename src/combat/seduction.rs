@@ -60,7 +60,7 @@ impl Game {
             );
             return false;
         }
-        if self.hero_is_unresponsive() {
+        if self.hero.hero_is_unresponsive(&self.context) {
             let name = self.monster_name_upper(monster);
             self.print_monster_message(
                 Some(monster),

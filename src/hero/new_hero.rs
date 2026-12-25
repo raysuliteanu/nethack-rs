@@ -25,6 +25,8 @@
 //! C: u_init.c
 
 use crate::game::Catalog;
+use crate::game::Context;
+use crate::game::Hero;
 use crate::game::{A_CHAOTIC, Game, HeroExtras, ObjectId};
 use crate::object::{OBJ_FREE, OBJ_INVENT, ObjectStore};
 use nethack_data::rng::GameRng;
@@ -1073,31 +1075,6 @@ impl Game {
         }
     }
 
-    /// The monster types the hero's form senses.
-    /// C: polyself.c:polysense()
-    pub(super) fn polymorph_senses(&mut self) {
-        let mut warned_species = NON_PM;
-        let warning_type = &mut self.context.action.warning_type;
-        warning_type.species_index = NON_PM;
-        warning_type.species = None;
-        warning_type.polymorphed = MonsterFlags2::empty();
-        self.hero.properties[WARN_OF_MON].intrinsic &= !FROMRACE;
-        match self.hero.current_species {
-            PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warned_species = PM_SHRIEKER,
-            PM_VAMPIRE | PM_VAMPIRE_LEADER => {
-                self.context.action.warning_type.polymorphed = M2_HUMAN | M2_ELF;
-                self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
-                return;
-            }
-            _ => {}
-        }
-        if warned_species >= LOW_PM {
-            self.context.action.warning_type.species_index = warned_species;
-            self.context.action.warning_type.species = Some(warned_species.index());
-            self.hero.properties[WARN_OF_MON].intrinsic |= FROMRACE;
-        }
-    }
-
     /// A random type of object of class `class` that is neither too
     /// powerful nor useless for a new hero.
     /// C: u_init.c:ini_inv_mkobj_filter()
@@ -1729,6 +1706,33 @@ impl Game {
     }
 
     // do_wear.c
+}
+
+impl Hero {
+    /// The monster types the hero's form senses.
+    /// C: polyself.c:polysense()
+    pub(super) fn polymorph_senses(&mut self, context: &mut Context) {
+        let mut warned_species = NON_PM;
+        let warning_type = &mut context.action.warning_type;
+        warning_type.species_index = NON_PM;
+        warning_type.species = None;
+        warning_type.polymorphed = MonsterFlags2::empty();
+        self.properties[WARN_OF_MON].intrinsic &= !FROMRACE;
+        match self.current_species {
+            PM_PURPLE_WORM | PM_BABY_PURPLE_WORM => warned_species = PM_SHRIEKER,
+            PM_VAMPIRE | PM_VAMPIRE_LEADER => {
+                context.action.warning_type.polymorphed = M2_HUMAN | M2_ELF;
+                self.properties[WARN_OF_MON].intrinsic |= FROMRACE;
+                return;
+            }
+            _ => {}
+        }
+        if warned_species >= LOW_PM {
+            context.action.warning_type.species_index = warned_species;
+            context.action.warning_type.species = Some(warned_species.index());
+            self.properties[WARN_OF_MON].intrinsic |= FROMRACE;
+        }
+    }
 }
 
 impl HeroExtras {

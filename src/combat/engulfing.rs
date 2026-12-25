@@ -648,7 +648,7 @@ impl Game {
         // When hallucinating, hero's brain doesn't register what it's seeing
         // correctly so the gaze is usually ineffective.
         let fails = (self.hero.hallucination() && self.rng.below(4) != 0)
-            || (self.unaware() && !reflects)
+            || (self.hero.unaware(&self.context) && !reflects)
             || m.cancelled;
         // What its failure looks like, and whether it is like that already.
         let mut reaction: Option<(usize, bool)> = None;
@@ -657,7 +657,7 @@ impl Game {
                 if fails || !m.can_see {
                     if !self.can_see_monster(monster) {
                         // Silently.
-                    } else if self.unaware() {
+                    } else if self.hero.unaware(&self.context) {
                         // Can't see attacker even though not blind.
                         reaction = Some((if medusa { 4 } else { 2 }, false));
                     } else if medusa && self.hero.hallucination() && self.rng.below(3) == 0 {
@@ -677,7 +677,7 @@ impl Game {
                 } else if self.can_see_monster(monster)
                     && self.display.vision.could_see(m.position.x, m.position.y)
                     && !self.hero.has_property(STONE_RES)
-                    && !self.unaware()
+                    && !self.hero.unaware(&self.context)
                 {
                     let name = possessive(&self.monster_name(monster));
                     self.you(&format!("meet {name} gaze."));

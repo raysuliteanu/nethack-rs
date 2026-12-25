@@ -980,7 +980,11 @@ impl Game {
                     && Some(object) == self.hero_extras.worn.weapon
                     && self.hero.properties[WARN_OF_MON].extrinsic.contains(W_WEP)
                 {
-                    Some(self.warning_glow(ArtifactNumber(o.artifact.into())))
+                    Some(self.hero.warning_glow(
+                        &self.context,
+                        &mut self.rng,
+                        ArtifactNumber(o.artifact.into()),
+                    ))
                 } else if o.lit && self.objects.artifact_light(object) {
                     Some(format!(
                         "{} lit",

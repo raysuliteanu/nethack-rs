@@ -17,6 +17,7 @@ use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
 use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
 use crate::end_of_game::Killer;
+use crate::game::Context;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
@@ -24,6 +25,7 @@ use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::death::XKILL_NOMSG;
 use crate::monster::traits::Creature;
 use crate::object::names::grammar::{an, plural_suffix};
+use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
 
@@ -421,22 +423,6 @@ impl Game {
         }
     }
 
-    /// The hero makes up a tune, or cannot think of another: whether it is the
-    /// same as last time.
-    /// C: music.c:improvised_notes()
-    fn improvise_notes(&mut self) -> bool {
-        // You can change your tune, usually.
-        if self.hero.has_property(UNCHANGING) && self.context.action.jingle[0] != 0 {
-            return true;
-        }
-        let count = self.rng.roll(self.context.action.jingle.len() as i32 - 1) as usize;
-        for note in 0..count {
-            self.context.action.jingle[note] = b'A' as i8 + self.rng.below(7) as i8;
-        }
-        self.context.action.jingle[count] = 0;
-        false
-    }
-
     /// Tells how the hero starts to play `instrument`.
     /// C: music.c:do_improvisation()
     fn describe_performance(&mut self, instrument: ObjectId) {
@@ -494,7 +480,7 @@ impl Game {
             }
         }
         self.describe_performance(instrument);
-        let familiar = self.improvise_notes();
+        let familiar = self.context.improvise_notes(&self.hero, &mut self.rng);
         let level = self.hero.experience_level;
         let deaf = self.hero.deaf();
         match kind {
@@ -806,6 +792,24 @@ impl Game {
                 self.record_achievement(ACH_TUNE);
             }
         }
+    }
+}
+
+impl Context {
+    /// The hero makes up a tune, or cannot think of another: whether it is the
+    /// same as last time.
+    /// C: music.c:improvised_notes()
+    fn improvise_notes(&mut self, hero: &Hero, rng: &mut GameRng) -> bool {
+        // You can change your tune, usually.
+        if hero.has_property(UNCHANGING) && self.action.jingle[0] != 0 {
+            return true;
+        }
+        let count = rng.roll(self.action.jingle.len() as i32 - 1) as usize;
+        for note in &mut self.action.jingle[..count] {
+            *note = b'A' as i8 + rng.below(7) as i8;
+        }
+        self.action.jingle[count] = 0;
+        false
     }
 }
 

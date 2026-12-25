@@ -2062,7 +2062,10 @@ impl Game {
                     self.update_location(x, y);
                     return true;
                 }
-            } else if self.flags.verbose && !self.unaware() && self.rng.below(3) == 0 {
+            } else if self.flags.verbose
+                && !self.hero.unaware(&self.context)
+                && self.rng.below(3) == 0
+            {
                 self.feel_draft(true);
             }
             return false;

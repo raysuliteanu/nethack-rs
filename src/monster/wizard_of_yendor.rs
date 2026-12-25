@@ -14,6 +14,7 @@
 use crate::dungeon::level::Level;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::RLOC_MSG;
+use crate::game::Context;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
 use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
@@ -569,17 +570,6 @@ impl Game {
         }
     }
 
-    /// The Wizard of Yendor is removed from play, dead or escaped from the
-    /// dungeon.
-    /// C: wizard.c:wizdeadorgone()
-    pub(super) fn wizard_dead_or_gone(&mut self) {
-        self.context.action.wizard_count -= 1;
-        if !self.hero.events.demigod {
-            self.hero.events.demigod = true;
-            self.hero.intervention_countdown = self.rng.range(250, 50) as u32;
-        }
-    }
-
     /// `monster` insults or intimidates the hero.
     /// C: wizard.c:cuss()
     pub(super) fn monster_cusses(&mut self, monster: MonsterId) {
@@ -657,6 +647,19 @@ impl Game {
             }
         }
         self.wake_monsters_near(x, y, 5 * 5);
+    }
+}
+
+impl Hero {
+    /// The Wizard of Yendor is removed from play, dead or escaped from the
+    /// dungeon.
+    /// C: wizard.c:wizdeadorgone()
+    pub(super) fn wizard_dead_or_gone(&mut self, context: &mut Context, rng: &mut GameRng) {
+        context.action.wizard_count -= 1;
+        if !self.events.demigod {
+            self.events.demigod = true;
+            self.intervention_countdown = rng.range(250, 50) as u32;
+        }
     }
 }
 
