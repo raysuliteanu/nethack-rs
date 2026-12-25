@@ -1288,7 +1288,8 @@ impl Game {
     /// C: shk.c:repairable_damage()
     fn can_repair(&self, damage: &Damage, shopkeeper: MonsterId) -> bool {
         let Coord { x, y } = damage.place;
-        if self.shopkeeper_is_impaired(shopkeeper) || self.clock.moves - damage.when < REPAIR_DELAY
+        if self.shopkeeper_is_impaired(shopkeeper)
+            || self.clock.moves.wrapping_sub(damage.when) < REPAIR_DELAY
         {
             return false;
         }

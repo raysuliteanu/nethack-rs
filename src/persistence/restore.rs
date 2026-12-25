@@ -829,7 +829,14 @@ impl Game {
                 terrain: 0,
                 flags: 0,
             })?;
-            damage.when += adjustment;
+            // C indexes the map with the place and puts the terrain back
+            // there; a shop's damage is on the map, of a kind of terrain.
+            if !crate::dungeon::level::is_on_map(damage.place.x, damage.place.y)
+                || u8::try_from(damage.terrain).map_or(true, |t| Terrain::from_c(t).is_none())
+            {
+                return Err(SaveError::Invalid("damage"));
+            }
+            damage.when = damage.when.wrapping_add(adjustment);
             self.level.damage.insert(0, damage);
         }
         self.restore_regions(reader, source)?;
@@ -2612,6 +2619,69 @@ mod tests {
                 .for_each(|s| s.destination.dungeon = 20);
         });
         assert_refused(&save, up_stairs);
+    }
+
+    /// What reading the first level of a new game back as bones, `later`
+    /// turns after `damage` changed it, and then doing `then` panicked with;
+    /// `Some("refused")` if the bones were refused.
+    fn panic_from_bones(
+        damage: impl FnOnce(&mut Game),
+        later: i64,
+        then: impl FnOnce(&mut Game),
+    ) -> Option<String> {
+        use super::LevelSource;
+        use crate::persistence::save_layout::{SaveReader, SaveWriter};
+        let failure = catch_unwind(AssertUnwindSafe(|| {
+            let mut game = game(true, &[]);
+            damage(&mut game);
+            let mut writer = SaveWriter::default();
+            game.catalog.save_fruits(&mut writer);
+            let ledger = game.topology.ledger_no(game.hero.level);
+            game.save_level(&mut writer, ledger, false);
+            game.clock.moves += later;
+            let mut reader = SaveReader::new(writer.finish().0);
+            if game
+                .restore_level(&mut reader, None, LevelSource::Bones)
+                .is_err()
+            {
+                panic!("refused");
+            }
+            then(&mut game);
+        }))
+        .err()?;
+        let text = failure.downcast_ref::<&str>().map(|t| (*t).to_owned());
+        Some(
+            text.or_else(|| failure.downcast_ref::<String>().cloned())
+                .unwrap_or_default(),
+        )
+    }
+
+    /// Damage to a shop of `terrain` at `place` on the turn `when`.
+    fn shop_damage(place: (i16, i16), terrain: i8, when: i64) -> crate::dungeon::level::Damage {
+        crate::dungeon::level::Damage {
+            when,
+            cost: 0,
+            place: nethack_data::support::coord::Coord {
+                x: place.0,
+                y: place.1,
+            },
+            terrain,
+            flags: 0,
+        }
+    }
+
+    #[test]
+    fn impossible_shop_damage_is_refused() {
+        use crate::dungeon::level::Terrain;
+        let wall = Terrain::HorizontalWall as i8;
+        for damage in [shop_damage((0, 3), wall, 1), shop_damage((5, 30), wall, 1)] {
+            assert_refused(&damaged_save(|g| g.level.damage.push(damage)), |_| {});
+        }
+        let save = damaged_save(|g| g.level.damage.push(shop_damage((5, 3), -4, 1)));
+        assert_refused(&save, |_| {});
+        // A time from bones that C's long arithmetic wraps.
+        let late = |g: &mut Game| g.level.damage.push(shop_damage((5, 3), wall, i64::MAX));
+        assert_eq!(panic_from_bones(late, 10, |_| {}), None);
     }
 
     #[test]
