@@ -1,7 +1,7 @@
 default: check
 
 # Run the Rust and shell checks used for each increment.
-check: lua naming-check check-data
+check: lua naming-check panic-check check-data
     cargo fmt --all -- --check
     cargo clippy --all-targets -- -D warnings
     cargo test --all-targets

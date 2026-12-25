@@ -95,6 +95,25 @@ Stage 2 (`docs/refactoring-plan-stage-2.md`) adds, by ADRs 0016 to 0019:
   `just port-coverage` must not fall.
 - No integer width, signedness or fixed capacity changes.
 
+## Panics
+
+Every place where the game's own code can panic shows which of two kinds it
+is, and `just panic-check`, part of `just check`, rejects the forms that
+show neither (`panic!`, `.unwrap()`, `todo!`, an assert or `unreachable!`
+without a message):
+
+- C's own `panic()` is a call of `game_panic()` with C's text. C's
+  `impossible()` is `Game::impossible()`, which reports and goes on.
+- What cannot happen in the port is an `.expect("...")`, `unreachable!("...")`
+  or assert whose message says why it cannot, not what failed.
+
+A value from a save or bones file is neither: the game's code may not panic
+on one. Where C's behaviour on the same bytes is undefined, the save codec
+refuses the file with a `SaveError` (or the code that uses the value is made
+unable to panic); where C calls `impossible()` and goes on, so does the port.
+Such a fix is a `fix(save):` commit with a test that fails before it, and is
+not an entry of `docs/upstream-bugs.md`.
+
 ## Changelog
 
 `just changelog VERSION` writes a release's section of `CHANGELOG.md` with
