@@ -1689,6 +1689,13 @@ impl Game {
         if !usize::try_from(self.hero.level.dungeon).is_ok_and(|d| d < dungeons) {
             return Err(SaveError::Invalid("dungeon"));
         }
+        // C takes a level 0 for one that is being left or saved, and more than
+        // the dungeon has for none; a game's hero is on a level of the
+        // dungeon.
+        let levels = self.topology.dungeons[self.hero.level.dungeon as usize].level_count;
+        if !(1..=levels).contains(&self.hero.level.level) {
+            return Err(SaveError::Invalid("level"));
+        }
         // After the object classes are known.
         self.catalog.object_types.init_class_probabilities();
         let here = self.topology.ledger_no(self.hero.level);
@@ -2174,6 +2181,17 @@ mod tests {
             assert_refused(&damaged_save(damage), |g| {
                 g.save_game();
             });
+        }
+    }
+
+    #[test]
+    fn heroes_on_no_level_of_their_dungeon_are_refused() {
+        use crate::dungeon::LevelAddress;
+        // The Dungeons of Doom have fewer than 60 levels; level 0 of a later
+        // dungeon has the ledger number of a level of the one before.
+        for (dungeon, level) in [(0, 60), (2, 0)] {
+            let save = damaged_save(|g| g.hero.level = LevelAddress { dungeon, level });
+            assert_refused(&save, |_| {});
         }
     }
 
