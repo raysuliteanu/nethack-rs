@@ -2250,7 +2250,7 @@ impl Game {
                     .map(|(_, part)| part)
                     .collect::<Vec<_>>()
                     .join("+");
-                let version = self.status_version(false);
+                let version = self.flags.status_version(&self.program, false);
                 return format!("{}: {parts} ({version:.99})", self.flags.versinfo);
             }
             O::WhatisCoord => match session.position_coordinates as u8 {

@@ -489,7 +489,7 @@ impl Game {
             String::new()
         };
         let version = if self.flags.showvers {
-            self.status_version(true)
+            self.flags.status_version(&self.program, true)
         } else {
             String::new()
         };
@@ -617,7 +617,7 @@ impl Game {
         stats[BL_CAP].text = ENC_STAT[cap as usize].to_owned();
         stats[BL_VERS].value = i64::from(self.flags.versinfo);
         // C has room for this much, which is the size of another field.
-        let mut version = self.status_version(false);
+        let mut version = self.flags.status_version(&self.program, false);
         version.truncate(version.floor_char_boundary(19));
         stats[BL_VERS].text = version;
         stats[BL_CONDITION].value = self.condition_mask() as i64;

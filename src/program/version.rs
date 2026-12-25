@@ -20,8 +20,10 @@
 
 use crate::command::ECMD_OK;
 use crate::dungeon::level::COLNO;
+use crate::flags::Flags;
 use crate::game::Game;
 use crate::interface::window::{TextAttribute, WindowKind};
+use crate::program::Program;
 
 /// The version of NetHack that the port plays as.
 /// C: nomakedefs.version_string
@@ -214,31 +216,6 @@ impl Game {
         ECMD_OK
     }
 
-    /// What the status line shows of the version, as option `versinfo` says;
-    /// with a space before if `indent`.
-    /// C: version.c:status_version()
-    pub(crate) fn status_version(&self, indent: bool) -> String {
-        let shows = |bit| self.flags.versinfo & bit != 0;
-        let mut name =
-            Some(self.program.name.as_str()).filter(|name| shows(SHOW_NAME) && !name.is_empty());
-        let branch = GIT_BRANCH.filter(|_| shows(SHOW_BRANCH));
-        let mut shows_number = shows(SHOW_NUMBER);
-        match (name, branch) {
-            (Some(program), Some(branch)) => {
-                let starts = branch.get(..program.len());
-                if starts.is_some_and(|start| start.eq_ignore_ascii_case(program)) {
-                    name = None;
-                }
-            }
-            (None, None) => shows_number = true,
-            _ => {}
-        }
-        let number = shows_number.then_some(NUMBER);
-        let parts: Vec<&str> = [name, branch, number].into_iter().flatten().collect();
-        let start = if indent { " " } else { "" };
-        format!("{start}{}", parts.join(" "))
-    }
-
     /// The `#wizshownhuuid` command.
     /// C: wizcmds.c:wiz_show_nhuuid()
     pub(crate) fn show_game_id_command(&mut self) -> i32 {
@@ -261,6 +238,33 @@ impl Game {
         let text = format!("Unable to send bug report.  Please visit {place} instead.");
         self.print_message(&text);
         ECMD_OK
+    }
+}
+
+impl Flags {
+    /// What the status line shows of the version, as option `versinfo` says;
+    /// with a space before if `indent`.
+    /// C: version.c:status_version()
+    pub(crate) fn status_version(&self, program: &Program, indent: bool) -> String {
+        let shows = |bit| self.versinfo & bit != 0;
+        let mut name =
+            Some(program.name.as_str()).filter(|name| shows(SHOW_NAME) && !name.is_empty());
+        let branch = GIT_BRANCH.filter(|_| shows(SHOW_BRANCH));
+        let mut shows_number = shows(SHOW_NUMBER);
+        match (name, branch) {
+            (Some(program), Some(branch)) => {
+                let starts = branch.get(..program.len());
+                if starts.is_some_and(|start| start.eq_ignore_ascii_case(program)) {
+                    name = None;
+                }
+            }
+            (None, None) => shows_number = true,
+            _ => {}
+        }
+        let number = shows_number.then_some(NUMBER);
+        let parts: Vec<&str> = [name, branch, number].into_iter().flatten().collect();
+        let start = if indent { " " } else { "" };
+        format!("{start}{}", parts.join(" "))
     }
 }
 
