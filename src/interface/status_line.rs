@@ -349,16 +349,15 @@ impl Game {
         if !reassessment {
             assert!(
                 !self.interface.status_lines.initialized,
-                "2nd status_initialize with full init."
+                "2nd status_initialize with full init.; C reports it with impossible()"
             );
             self.interface.status_lines.fields = Default::default();
             self.window.status_init();
             self.interface.status_lines.initialized = true;
         } else {
-            assert!(
-                self.interface.status_lines.initialized,
-                "status 'reassess' before init"
-            );
+            if !self.interface.status_lines.initialized {
+                crate::end_of_game::game_panic("status 'reassess' before init");
+            }
         }
         let polymorphed = self.hero.is_polymorphed();
         for info in &STATUS_FIELDS {
@@ -525,7 +524,9 @@ impl Game {
 
     /// C: botl.c:bot_via_windowport()
     fn update_status_via_window_port(&mut self) {
-        assert!(self.interface.status_lines.initialized, "bot before init.");
+        if !self.interface.status_lines.initialized {
+            crate::end_of_game::game_panic("bot before init.");
+        }
         // The port lays the fields out by options, such as hitpointbar,
         // that may have changed since it last heard.
         self.tell_port_settings();

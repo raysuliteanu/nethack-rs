@@ -370,7 +370,7 @@ impl Game {
             .interface
             .position_picker
             .highlight_valid_positions
-            .expect("a marking function");
+            .expect("the caller checks there is one");
         if self.interface.position_picker.highlight_state == HighlightState::GoodposSymbol {
             f(self, false);
         }
@@ -637,7 +637,7 @@ impl Game {
         let here = self
             .level
             .cell(self.hero.position)
-            .expect("on the map")
+            .expect("the hero is on the map")
             .terrain;
         let start = if here == Terrain::Door {
             let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
@@ -1193,7 +1193,9 @@ impl Game {
                         all_locations[location_kind] = Some(self.gather_locations(location_kind));
                         cursor_index[location_kind] = 0;
                     }
-                    let locations = all_locations[location_kind].as_ref().expect("gathered");
+                    let locations = all_locations[location_kind]
+                        .as_ref()
+                        .expect("they were gathered above if missing");
                     let n = locations.len();
                     cursor_index[location_kind] = if key_index & 1 == 0 {
                         (cursor_index[location_kind] + 1) % n

@@ -521,7 +521,10 @@ impl Game {
                 break;
             }
         }
-        panic!("the input ended inside a prompt");
+        unreachable!(
+            "the input ended inside a prompt: a session's input hook or script gives every answer \
+             (ADR 0011)"
+        );
     }
 
     /// Asks a question with a few known answers with a menu, if option

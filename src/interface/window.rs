@@ -1031,7 +1031,7 @@ impl WindowPort for HeadlessWindowPort {
     fn poll_key(&mut self) -> Input {
         let value = self
             .next_key()
-            .expect("the headless window port ran out of input");
+            .expect("a headless session's script gives every key the game reads (ADR 0011)");
         self.record(WindowEvent::NhPoskey { value });
         Input::Key(value)
     }

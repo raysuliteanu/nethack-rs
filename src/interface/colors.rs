@@ -433,7 +433,7 @@ pub(crate) fn closest_terminal_color(color: u32) -> u16 {
     exact.unwrap_or_else(|| {
         (16..256)
             .min_by_key(|&index| color_distance(color, terminal_color(index)))
-            .expect("there are colors")
+            .expect("16..256 is not empty")
     })
 }
 
@@ -629,7 +629,7 @@ impl Options {
                 ![i32::from(CLR_BLACK), i32::from(CLR_WHITE), NO_COLOR].contains(&color)
             })
             .map(|&(name, color)| MenuColorRule {
-                pattern: Rc::new(Pattern::new(name).expect("a name is a valid pattern")),
+                pattern: Rc::new(Pattern::new(name).expect("the color names are valid patterns")),
                 style: ColorAttr {
                     color,
                     attribute: TextAttribute::NONE.0,
@@ -659,7 +659,7 @@ impl Options {
 /// C: hacklib.c:mungspaces()
 pub fn collapsed(text: &str) -> String {
     let bytes = nethack_data::support::util::collapse_spaces(text.as_bytes());
-    String::from_utf8(bytes).expect("only spaces were removed")
+    String::from_utf8(bytes).expect("removing ASCII spaces keeps UTF-8")
 }
 
 #[cfg(test)]

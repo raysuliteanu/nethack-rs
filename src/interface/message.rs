@@ -16,6 +16,7 @@
 //! C: pline.c
 
 use crate::command::chronicle::ChronicleEvents;
+use crate::end_of_game::game_panic;
 use crate::game::Hero;
 use crate::game::{Game, Options};
 use crate::interface::Interface;
@@ -245,10 +246,9 @@ impl Game {
     /// set up.
     /// C: pline.c:impossible()
     pub(crate) fn impossible(&mut self, s: &str) {
-        assert!(
-            !self.interface.message_state.in_impossible,
-            "impossible called impossible"
-        );
+        if self.interface.message_state.in_impossible {
+            game_panic("impossible called impossible");
+        }
         self.interface.message_state.in_impossible = true;
         let mut b = s.as_bytes().to_vec();
         b.truncate(BUFSZ - 1);
