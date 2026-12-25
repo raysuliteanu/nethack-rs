@@ -2668,7 +2668,7 @@ impl MonsterStore {
 
 impl HeroExtras {
     /// C macro: skills.h:martial_bonus()
-    fn knows_martial_arts(&self) -> bool {
+    pub(crate) fn knows_martial_arts(&self) -> bool {
         matches!(self.role.species, PM_SAMURAI | PM_MONK)
     }
 }

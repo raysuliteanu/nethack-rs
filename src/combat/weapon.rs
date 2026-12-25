@@ -442,9 +442,8 @@ impl Hero {
 
 impl HeroExtras {
     /// C: weapon.c:skill_name()
-    /// C macro: skills.h:martial_bonus()
     pub(crate) fn skill_name(&self, skill: SkillKind) -> &'static str {
-        if skill == P_BARE_HANDED_COMBAT && matches!(self.role.species, PM_SAMURAI | PM_MONK) {
+        if skill == P_BARE_HANDED_COMBAT && self.knows_martial_arts() {
             "martial arts"
         } else {
             SKILL_NAMES[skill.index()]
