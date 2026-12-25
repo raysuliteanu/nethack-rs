@@ -454,7 +454,10 @@ impl Game {
                         | Terrain::SecretDoor
                 )
         };
-        let cell = self.level.cell_mut(at).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(at)
+            .expect("the caller passes the hero's place, which is on the map");
         let keeps = matches!(
             cell.terrain,
             Terrain::Fountain | Terrain::Grave | Terrain::Door | Terrain::SecretDoor

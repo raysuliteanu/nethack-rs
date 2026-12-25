@@ -220,7 +220,11 @@ impl Game {
         use nethack_data::tables::ids::{W_ARM, W_WEP};
         let o = self.objects.get(object);
         // C reports an object not in a monster's inventory with impossible().
-        assert_eq!(o.location, crate::object::OBJ_MINVENT);
+        assert_eq!(
+            o.location,
+            crate::object::OBJ_MINVENT,
+            "the object is in a monster's inventory; C reports others with impossible()"
+        );
         let unworn_mask = o.worn_mask;
         if unworn_mask.contains(W_ARM) && o.lit && self.objects.artifact_light(object) {
             self.end_burn(object, false);
@@ -1062,7 +1066,7 @@ impl HeroExtras {
             W_TOOL => &mut w.blindfold,
             W_BALL => &mut w.ball,
             W_CHAIN => &mut w.chain,
-            _ => unreachable!("not one equipment slot: {mask:#x}"),
+            _ => unreachable!("callers pass one slot of WORN_MASKS, not {mask:#x}"),
         }
     }
 }

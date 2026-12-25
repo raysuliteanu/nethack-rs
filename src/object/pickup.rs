@@ -245,7 +245,7 @@ impl Game {
                     x: hero_x,
                     y: hero_y,
                 })
-                .expect("on the map");
+                .expect("the hero is on the map");
             use crate::dungeon::level::D_ISOPEN;
             match cell.terrain {
                 Terrain::Throne => {
@@ -874,7 +874,7 @@ impl Game {
             let engulfer = self
                 .hero
                 .stuck_to
-                .expect("a swallowed hero has an engulfer");
+                .expect("the hero is listed only while swallowed, by the engulfer");
             if flags.in_inventory_order && !objects.is_empty() {
                 let how = if self
                     .monsters
@@ -1417,7 +1417,8 @@ impl Game {
                 } else {
                     let saved_quantity = self.objects.get(object).quantity;
                     self.objects.get_mut(object).quantity = n;
-                    let prefix = load_prefix(next).expect("a heavier load");
+                    let prefix =
+                        load_prefix(next).expect("a load above another is not unencumbered");
                     let verb = if container.is_some() {
                         "removing"
                     } else {

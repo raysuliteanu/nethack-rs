@@ -372,7 +372,7 @@ impl ObjectNameParse {
         let end = self.mem[at..]
             .iter()
             .position(|&c| c == 0)
-            .expect("NUL-terminated");
+            .expect("every string is written with its NUL (write_string_at())");
         &self.mem[at..at + end]
     }
 
@@ -658,7 +658,7 @@ impl Game {
             .catalog
             .object_types
             .description(AMULET_OF_YENDOR.index())
-            .expect("the Amulet has a description");
+            .expect("the Amulet of Yendor's description is a description that exists");
         d.scan = d.find_ignore_case(d.cursor, yendor.as_bytes());
         if let Some(p) = d.scan
             && (p == d.cursor || d.mem[p - 1] == b' ')
@@ -719,7 +719,9 @@ impl Game {
             let monster = match d.scan {
                 None => d.s(d.cursor).to_vec(),
                 Some(p) => {
-                    let of = d.find_ignore_case(p, b" of ").expect("found above");
+                    let of = d
+                        .find_ignore_case(p, b" of ")
+                        .expect("the text at p starts with \"glob of \" or \"globs of \"");
                     d.s(of + 4).to_vec()
                 }
             };
@@ -1002,7 +1004,9 @@ impl Game {
                     return Ok(Next::Srch);
                 }
                 // "something <class>"
-                let p = d.scan.expect("set above");
+                let p = d
+                    .scan
+                    .expect("read_specific_names(), which runs before, sets it");
                 if !d.differs_at_ignore_case(p as isize - j as isize, class_word) {
                     d.class = symbol;
                     if symbol != AMULET_CLASS {
@@ -1827,7 +1831,10 @@ impl Catalog {
             d.kind = self.random_type_in_range(rng, r.2, r.3);
             return Next::Typfnd;
         }
-        let p = d.scan.expect("set by postparse1") as isize;
+        let p = d
+            .scan
+            .expect("postparse1 falls through only after read_specific_names() sets it")
+            as isize;
         if !d.differs_at_ignore_case(p - 6, b" stone") || !d.differs_at_ignore_case(p - 4, b" gem")
         {
             let cut = if compare_ignore_case(d.s((p - 4) as usize), b" gem") == 0 {

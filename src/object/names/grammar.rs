@@ -634,7 +634,7 @@ pub(crate) fn capitalized(s: String) -> String {
     if let Some(c) = b.first_mut() {
         *c = nethack_data::support::util::upper_char(*c);
     }
-    String::from_utf8(b).expect("ASCII stays UTF-8")
+    String::from_utf8(b).expect("upper_char() changes only ASCII letters")
 }
 
 /// The present tense of `verb` (given in the plural) for subject `subject`,
@@ -711,7 +711,7 @@ pub(crate) fn verb_tense(subject: Option<&str>, verb: &str) -> String {
     } else {
         copy_case(&mut buf, len, b"s");
     }
-    String::from_utf8(buf).expect("ASCII stays UTF-8")
+    String::from_utf8(buf).expect("only ASCII endings replace ASCII letters")
 }
 
 /// "s" unless `n` is 1.

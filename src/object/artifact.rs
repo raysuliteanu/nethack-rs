@@ -649,7 +649,12 @@ impl Game {
                     extra
                 };
             }
-            let cause = format!("touching {}", artifact.name.expect("a real artifact"));
+            let cause = format!(
+                "touching {}",
+                artifact
+                    .name
+                    .expect("every artifact checked for above has a name")
+            );
             // Magic damage, not physical.
             self.lose_hit_points(damage, crate::end_of_game::Killer::By(&cause));
             self.exercise(A_WIS, false);
@@ -899,9 +904,13 @@ impl Catalog {
     /// C: artifact.c:found_artifact()
     fn found_artifact(&mut self, a: i32) {
         if a < 1 || a > i32::from(NROFARTIFACTS) {
-            panic!("found_artifact: invalid artifact index! ({a})");
+            unreachable!(
+                "found_artifact: invalid artifact index! ({a}); C reports it with impossible()"
+            );
         } else if !self.artifacts.states[a as usize].exists {
-            panic!("found_artifact: artifact doesn't exist yet? ({a})");
+            unreachable!(
+                "found_artifact: artifact doesn't exist yet? ({a}); C reports it with impossible()"
+            );
         } else {
             self.artifacts.states[a as usize].found = true;
         }
@@ -919,7 +928,10 @@ impl Catalog {
             .find(|d| d.is_none() || **d == entry)
         {
             Some(slot) => *slot = entry,
-            None => panic!("couldn't discover artifact ({})", m.0),
+            None => unreachable!(
+                "couldn't discover artifact ({}); C reports it with impossible()",
+                m.0
+            ),
         }
     }
 

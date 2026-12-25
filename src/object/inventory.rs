@@ -447,7 +447,7 @@ impl Game {
                     let name = |item: &SortLootItem| {
                         names[item.index as usize]
                             .as_ref()
-                            .expect("just made")
+                            .expect("both names were made above")
                             .as_bytes()
                     };
                     let d = nethack_data::support::util::compare_ignore_case(name(a), name(b));
@@ -537,7 +537,11 @@ impl Game {
     ) -> i64 {
         let mut top = container;
         while self.objects.get(top).location == crate::object::OBJ_CONTAINED {
-            top = self.objects.get(top).container.expect("contained");
+            top = self
+                .objects
+                .get(top)
+                .container
+                .expect("an object whose location is OBJ_CONTAINED has a container");
         }
         let t = self.objects.get(top);
         let for_sale = !everything
@@ -579,7 +583,8 @@ impl Game {
         let identifies = self.options.wizard_mode && self.options.instance_flags.override_id != 0;
         assert!(
             want_reply || identifies || !lets.is_empty(),
-            "the permanent inventory window is not ported yet"
+            "only #wizidentify asks for the whole inventory without a reply, and it identifies: \
+             the permanent inventory window is not ported"
         );
         let dumping = self.options.instance_flags.in_dumplog;
         if self.interface.cached_pick_inventory_window == WindowId::ERROR && !dumping {
@@ -709,7 +714,7 @@ impl Game {
                 if self.flags.sortpack && class_count == 0 {
                     let shows_symbol =
                         want_reply && self.options.instance_flags.menu_heading_object_symbol;
-                    let class = class.expect("sortpack");
+                    let class = class.expect("with sortpack, each pass is of one class");
                     let header = class_heading_text(class, false, shows_symbol);
                     self.add_menu_heading(win, &header);
                     lines.push(0);
@@ -1627,7 +1632,10 @@ impl Game {
     /// C: dbridge.c:is_drawbridge_wall()
     pub(super) fn feature_at(&mut self, x: i16, y: i16) -> Option<String> {
         use crate::dungeon::level::{D_BROKEN, D_ISOPEN, D_NODOOR};
-        let level = *self.level.cell(Coord { x, y }).expect("a map position");
+        let level = *self
+            .level
+            .cell(Coord { x, y })
+            .expect("callers ask about the hero's place, which is on the map");
         let terrain = level.terrain;
         let mut map_symbol: Option<u32> = None;
         let mut dungeon_feature: Option<String> = None;
@@ -1829,7 +1837,7 @@ impl Game {
             }
             return result;
         }
-        let object = object.expect("objects here");
+        let object = object.expect("the case of no objects returned above");
         if skip_objects {
             if dungeon_feature.is_some() && !skip_feature {
                 self.print_message(&feature_message);

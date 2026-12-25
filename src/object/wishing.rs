@@ -140,7 +140,7 @@ impl Game {
             }
             let wish = self
                 .read_object_name(Some(answer.as_bytes()))
-                .expect("wishes of every kind are ported");
+                .expect("read_object_name() returns no error: every kind of wish is ported");
             match wish {
                 Wish::Object(_) | Wish::Denied | Wish::Terrain => break (wish, answer),
                 // Declined to make a wish.

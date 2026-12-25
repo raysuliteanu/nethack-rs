@@ -20,6 +20,7 @@ use super::JAPANESE_ITEMS;
 use super::grammar::{
     an, capitalized, just_an, make_plural, make_singular, plural_suffix, verb_tense,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
@@ -53,7 +54,7 @@ fn japanese_item_name(i: ObjectTypeId, ordinary_name: &'static str) -> &'static 
         .iter()
         .find(|(item, _)| *item == i)
         .map_or(ordinary_name, |(_, name)| {
-            std::str::from_utf8(name).expect("ASCII names")
+            std::str::from_utf8(name).expect("the table's names are ASCII")
         })
 }
 
@@ -196,10 +197,9 @@ impl Game {
             | GEM_CLASS => buf = self.name_of_jewel_or_magic_item(&o, &naming),
             _ => (buf, pluralize) = self.name_of_physical_item(&o, &naming, pluralize),
         }
-        assert!(
-            buf.len() < crate::interface::message::BUFSZ - PREFIX,
-            "xname: buffer overflow before appending name."
-        );
+        if buf.len() >= crate::interface::message::BUFSZ - PREFIX {
+            game_panic("xname: buffer overflow before appending name.");
+        }
         if pluralize {
             buf = String::from_utf8_lossy(&make_plural(buf.as_bytes())).into_owned();
         }
@@ -383,7 +383,7 @@ impl Game {
                     actual_name.to_owned()
                 };
             }
-            _ => unreachable!("not a jewel or magic item"),
+            _ => unreachable!("the caller matches the jewel and magic classes"),
         }
         buf
     }
@@ -555,8 +555,9 @@ impl Game {
                     }
                 );
             }
-            _ => panic!(
-                "xname_flags: glorkum {} {} {}",
+            _ => unreachable!(
+                "xname_flags: glorkum {} {} {}: a restored object's class has a name; \
+                 C reports others with impossible() (NH-142)",
                 o.class, object_type.0, o.special
             ),
         }
@@ -604,7 +605,8 @@ impl Game {
                 buf.push_str(" of ");
             }
             let monster_type = &self.catalog.monster_types[species as usize];
-            let name = monster_type.names[NEUTRAL as usize].expect("a neuter name");
+            let name =
+                monster_type.names[NEUTRAL as usize].expect("every monster type has a neuter name");
             if monster_type.vegetarian() {
                 buf.push_str(name);
             } else {
@@ -1066,7 +1068,7 @@ impl Game {
                     {
                         let name = self.catalog.monster_types[o.corpse_species as usize].names
                             [NEUTRAL as usize]
-                            .expect("a neuter name");
+                            .expect("every monster type has a neuter name");
                         prefix.push_str(&format!("{name} "));
                         if o.special == 1 {
                             base.push_str(" (laid by you)");
@@ -1716,7 +1718,11 @@ impl Game {
             ARM_SHIRT => "shirt".to_owned(),
             _ => {
                 let s = self.simple_object_names(armor);
-                panic!("unknown armor category ({s} => {})", object_class.subtype);
+                unreachable!(
+                    "unknown armor category ({s} => {}): an armor type's category is one of these; \
+                     C reports others with impossible()",
+                    object_class.subtype
+                );
             }
         }
     }
@@ -1816,7 +1822,7 @@ impl Catalog {
         }
         self.capitalized_monsters
             .as_ref()
-            .expect("initialized")
+            .expect("they were made above if missing")
             .iter()
             .any(|name| {
                 let n = name.as_bytes();
@@ -2199,9 +2205,13 @@ impl ObjectStore {
             let names = &catalog.monster_types[species as usize].names;
             return names[gender as usize]
                 .or(names[NEUTRAL as usize])
-                .expect("a name");
+                .expect("every monster type has a neuter name");
         }
-        panic!("obj_pmname otyp:{},corpsenm:{}", o.kind.0, o.corpse_species);
+        unreachable!(
+            "obj_pmname otyp:{},corpsenm:{}: callers pass a corpse, statue or figurine of a species; \
+             C reports others with impossible()",
+            o.kind.0, o.corpse_species
+        );
     }
 
     /// The end of `object_name_with_flags()` (its `nameit` label): `buf` with `object`'s
@@ -2214,7 +2224,10 @@ impl ObjectStore {
     ) -> String {
         let o = self.get(object);
         let start = buf.len();
-        buf.push_str(o.given_name().expect("a named object"));
+        buf.push_str(
+            o.given_name()
+                .expect("callers check that the object has a name"),
+        );
         // Downcase "The" in "<quest-artifact-item> named The ...".
         if o.artifact != 0 && buf[start..].starts_with("The ") {
             buf.replace_range(start..start + 1, "t");

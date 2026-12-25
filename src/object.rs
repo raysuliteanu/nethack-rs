@@ -230,7 +230,11 @@ impl ObjectStore {
     pub(crate) fn insert(&mut self, object: Object) -> ObjectId {
         let id = object.id();
         let previous = self.objects.insert(id, object);
-        assert!(previous.is_none(), "object id {} is already in use", id.0);
+        assert!(
+            previous.is_none(),
+            "object id {} is already in use: new ids must stay above those of all objects",
+            id.0
+        );
         id
     }
 
@@ -238,7 +242,7 @@ impl ObjectStore {
     pub(crate) fn remove(&mut self, id: ObjectId) -> Object {
         self.objects
             .remove(&id)
-            .unwrap_or_else(|| panic!("no object {}", id.0))
+            .unwrap_or_else(|| unreachable!("no object {}: callers hold ids of live objects", id.0))
     }
 
     /// Moves object `old` to id `new` (which must be free), as C does when
@@ -252,13 +256,13 @@ impl ObjectStore {
     pub fn get(&self, id: ObjectId) -> &Object {
         self.objects
             .get(&id)
-            .unwrap_or_else(|| panic!("no object {}", id.0))
+            .unwrap_or_else(|| unreachable!("no object {}: callers hold ids of live objects", id.0))
     }
 
     pub fn get_mut(&mut self, id: ObjectId) -> &mut Object {
         self.objects
             .get_mut(&id)
-            .unwrap_or_else(|| panic!("no object {}", id.0))
+            .unwrap_or_else(|| unreachable!("no object {}: callers hold ids of live objects", id.0))
     }
 
     pub(crate) fn contains(&self, id: ObjectId) -> bool {

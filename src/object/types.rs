@@ -131,11 +131,10 @@ impl ObjectTypes {
     pub fn init_objects(&mut self, rng: &mut GameRng) {
         for (class, base) in self.bases.iter_mut().enumerate() {
             *base = 0;
-            if class > 0 && class < MAXOCLASSES {
-                assert_eq!(
-                    self.types[class].class as usize, class,
+            if class > 0 && class < MAXOCLASSES && self.types[class].class as usize != class {
+                crate::end_of_game::game_panic(format_args!(
                     "init_objects: class for generic object #{class} doesn't match"
-                );
+                ));
             }
         }
         // Not the terminating entry past NUM_OBJECTS.
@@ -148,10 +147,11 @@ impl ObjectTypes {
         let mut previous_class = -1;
         while first < NUM_OBJECTS {
             let object_class = self.types[first].class;
-            assert!(
-                i32::from(object_class) >= previous_class,
-                "objects[{first}] class #{object_class} not in order!"
-            );
+            if i32::from(object_class) < previous_class {
+                crate::end_of_game::game_panic(format_args!(
+                    "objects[{first}] class #{object_class} not in order!"
+                ));
+            }
             let mut last = first + 1;
             while last < NUM_OBJECTS && self.types[last].class == object_class {
                 last += 1;

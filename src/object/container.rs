@@ -296,7 +296,9 @@ impl Game {
             return;
         }
         let at = self.hero.position;
-        let looted = |g: &Self| g.level.cell(at).expect("a throne").door_flags == THRONE_LOOTED;
+        let looted = |g: &Self| {
+            g.level.cell(at).expect("the hero is on the map").door_flags == THRONE_LOOTED
+        };
         if !looted(self) {
             let species = self.court_monster();
             if let Some(monster) = self.make_monster(species, at, NO_MM_FLAGS) {
@@ -304,7 +306,10 @@ impl Game {
                 self.add_to_monster_inventory(monster, gold);
                 self.print_message("The exchequer accepts your contribution.");
                 if self.rng.below(10) == 0 {
-                    self.level.cell_mut(at).expect("a throne").door_flags = THRONE_LOOTED;
+                    self.level
+                        .cell_mut(at)
+                        .expect("the hero is on the map")
+                        .door_flags = THRONE_LOOTED;
                 }
                 return;
             }
@@ -483,7 +488,10 @@ impl Game {
         let conts = self.level.containers_at(&self.objects, x, y);
         let mut time_passed = CommandResult::OK;
         if conts.is_empty() {
-            let cell = self.level.cell(self.hero.position).expect("on the map");
+            let cell = self
+                .level
+                .cell(self.hero.position)
+                .expect("the hero is on the map");
             if cell.terrain == Terrain::Grave {
                 self.you("need to dig up the grave to effectively loot it...");
             }
@@ -731,7 +739,7 @@ impl Game {
             .context
             .loop_state
             .current_container
-            .expect("using a container");
+            .expect("use_container() sets the current container for its menus");
         let o = self.objects.get(object);
         let (object_type, worn, cursed, quantity) = (o.kind, o.worn_mask, o.cursed, o.quantity);
         let icebox = self.objects.get(container).kind == ICE_BOX;
@@ -852,7 +860,7 @@ impl Game {
             .context
             .loop_state
             .current_container
-            .expect("using a container");
+            .expect("use_container() sets the current container for its menus");
         let is_gold = self.objects.get(item).class == COIN_CLASS;
         if is_gold {
             self.objects.get_mut(item).weight = self.objects.weight(&self.catalog, item) as u32;
@@ -1365,7 +1373,7 @@ impl Game {
                 .context
                 .loop_state
                 .current_container
-                .expect("using a container");
+                .expect("use_container() sets the current container for its menus");
             let (task, head) = if put_in {
                 (Task::PutIn, self.hero_extras.inventory)
             } else {
@@ -1410,7 +1418,7 @@ impl Game {
             .context
             .loop_state
             .current_container
-            .expect("using a container");
+            .expect("use_container() sets the current container for its menus");
         self.context.loop_state.pickup_encumbrance = 0;
         let head = |g: &Game| {
             if put_in {
@@ -1888,7 +1896,7 @@ impl Game {
             && self
                 .level
                 .cell(self.hero.position)
-                .expect("on the map")
+                .expect("the hero is on the map")
                 .terrain
                 == Terrain::Altar;
         let mut terse = !(high_drop || altarizing || in_shop);

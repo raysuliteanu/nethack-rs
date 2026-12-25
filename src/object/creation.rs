@@ -21,6 +21,7 @@
 //! C: shk.c
 
 use crate::dungeon::level::Level;
+use crate::end_of_game::game_panic;
 use crate::game::STATUS_NO_CORPSE;
 use crate::game::{Catalog, Context, Game, Hero, HeroExtras, MonsterId, ObjectId};
 use crate::object::ObjectStore;
@@ -769,7 +770,10 @@ impl Game {
                 }
             }
             COIN_CLASS => {}
-            _ => panic!("mksobj tried to make type {}, class {let_}.", object_type.0),
+            _ => game_panic(format_args!(
+                "mksobj tried to make type {}, class {let_}.",
+                object_type.0
+            )),
         }
         self.add_random_erosion(object);
         if self.objects.is_permanently_poisoned(object) {
@@ -1190,11 +1194,9 @@ impl Game {
     /// pile, or under any boulders there.
     /// C: mkobj.c:place_object()
     pub(crate) fn place_object(&mut self, object: ObjectId, x: i16, y: i16) {
-        assert_eq!(
-            self.object(object).location,
-            OBJ_FREE,
-            "place_object: obj not free"
-        );
+        if self.object(object).location != OBJ_FREE {
+            game_panic("place_object: obj not free");
+        }
         let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         let mut top = self.level.objects_at[index];
         self.object_no_longer_held(object);
@@ -1212,7 +1214,7 @@ impl Game {
                 .into_iter()
                 .take_while(|&o| self.object(o).kind == BOULDER)
                 .last()
-                .expect("the top object is a boulder");
+                .expect("the top of the pile is a boulder, checked above");
             let below = self.object(t).next_here;
             self.object_mut(object).next_here = below;
             self.object_mut(t).next_here = Some(object);
@@ -1251,13 +1253,19 @@ impl Game {
         at: Coord,
     ) {
         let Coord { x, y } = at;
+        if self.object(object).location != OBJ_FREE {
+            game_panic("place_object: obj not free");
+        }
         assert_eq!(
-            self.object(object).location,
-            OBJ_FREE,
-            "place_object: obj not free"
+            self.object(object).kind,
+            BOULDER,
+            "corridor generation places only the boulder it has just made"
         );
-        assert_eq!(self.object(object).kind, BOULDER);
-        assert_eq!(self.object(object).timer_count, 0);
+        assert_eq!(
+            self.object(object).timer_count,
+            0,
+            "a boulder just made has no timers"
+        );
         let index = x as usize * crate::dungeon::level::ROWNO + y as usize;
         let top = level.objects_at[index];
         self.object_no_longer_held(object);
@@ -1367,7 +1375,9 @@ impl Game {
     /// C: mkobj.c:remove_object()
     pub(crate) fn remove_object(&mut self, object: ObjectId) {
         let o = self.object(object);
-        assert_eq!(o.location, OBJ_FLOOR, "remove_object: not on floor");
+        if o.location != OBJ_FLOOR {
+            game_panic("remove_object: not on floor");
+        }
         let index = o.position.x as usize * crate::dungeon::level::ROWNO + o.position.y as usize;
         let mut head = self.level.objects_at[index];
         self.objects.extract_next_here(object, &mut head);
@@ -1399,7 +1409,9 @@ impl Game {
             OBJ_FREE | OBJ_LUAFREE | OBJ_DELETED => {}
             OBJ_FLOOR => self.remove_object(object),
             OBJ_CONTAINED => {
-                let container = o.container.expect("contained object has a container");
+                let container = o
+                    .container
+                    .expect("an object whose location is OBJ_CONTAINED has a container");
                 let mut head = self.object(container).contents;
                 self.objects.extract_from_chain(object, &mut head);
                 self.object_mut(container).contents = head;
@@ -1407,7 +1419,9 @@ impl Game {
                 self.object_mut(object).container = None;
             }
             OBJ_MINVENT => {
-                let monster = o.carrier.expect("carried object has a carrier");
+                let monster = o
+                    .carrier
+                    .expect("an object whose location is OBJ_MINVENT has a carrier");
                 let mut head = self.monsters.get(monster).inventory;
                 self.objects.extract_from_chain(object, &mut head);
                 self.monsters.get_mut(monster).inventory = head;
@@ -1429,7 +1443,7 @@ impl Game {
                 self.off_level_lists.bill_objects = head;
             }
             OBJ_INVENT => self.remove_from_inventory(object),
-            where_ => panic!("obj_extract_self, where={where_}"),
+            where_ => game_panic(format_args!("obj_extract_self, where={where_}")),
         }
     }
 
@@ -1437,11 +1451,9 @@ impl Game {
     /// it has if possible; true if it merged (and `object` is gone).
     /// C: mkobj.c:add_to_minv()
     pub(crate) fn add_to_monster_inventory(&mut self, monster: MonsterId, item: ObjectId) -> bool {
-        assert_eq!(
-            self.object(item).location,
-            OBJ_FREE,
-            "add_to_minv: obj not free"
-        );
+        if self.object(item).location != OBJ_FREE {
+            game_panic("add_to_minv: obj not free");
+        }
         for object in self
             .objects
             .object_chain(self.monsters.get(monster).inventory)
@@ -1464,11 +1476,9 @@ impl Game {
     /// container's weight is not updated.
     /// C: mkobj.c:add_to_container()
     pub(crate) fn add_to_container(&mut self, container: ObjectId, item: ObjectId) -> ObjectId {
-        assert_eq!(
-            self.object(item).location,
-            OBJ_FREE,
-            "add_to_container: obj not free"
-        );
+        if self.object(item).location != OBJ_FREE {
+            game_panic("add_to_container: obj not free");
+        }
         let container_location = self.object(container).location;
         if container_location != OBJ_INVENT && container_location != OBJ_MINVENT {
             self.object_no_longer_held(item);
@@ -1512,7 +1522,9 @@ impl Game {
     /// C: mkobj.c:add_to_migration()
     pub(crate) fn add_to_migration(&mut self, object: ObjectId) {
         let o = self.object(object);
-        assert_eq!(o.location, OBJ_FREE, "add_to_migration: obj not free");
+        if o.location != OBJ_FREE {
+            game_panic("add_to_migration: obj not free");
+        }
         // C also stops the hero unlocking a container that leaves (Phase
         // 7.4.5).
         let (head, hero_level) = (self.off_level_lists.migrating_objects, self.hero.level);
@@ -1733,7 +1745,7 @@ impl Game {
         }
         let object = self
             .delete_object(item, Some(object))
-            .expect("the merged stack survives");
+            .expect("delete_object() keeps an object for a bill only when it merges into none");
         Some(object)
     }
 
@@ -1813,12 +1825,12 @@ impl Game {
     /// C: light.c:obj_sheds_light()
     pub(crate) fn free_object(&mut self, object: ObjectId) -> Object {
         let o = self.object(object);
-        assert!(
-            (o.location == OBJ_FREE || o.location == OBJ_LUAFREE)
-                && o.next.is_none()
-                && o.contents.is_none(),
-            "dealloc_obj: obj not free"
-        );
+        if !((o.location == OBJ_FREE || o.location == OBJ_LUAFREE)
+            && o.next.is_none()
+            && o.contents.is_none())
+        {
+            game_panic("dealloc_obj: obj not free");
+        }
         if o.timer_count != 0 {
             self.object_stop_timers(object);
         }
@@ -1874,8 +1886,18 @@ impl Game {
         // The list head or predecessor that points at the object.
         let head: Option<ObjectId> = match o.location {
             OBJ_FLOOR => self.level.floor_objects,
-            OBJ_CONTAINED => self.object(o.container.expect("contained")).contents,
-            OBJ_MINVENT => self.monsters.get(o.carrier.expect("carried")).inventory,
+            OBJ_CONTAINED => {
+                let container = o
+                    .container
+                    .expect("an object whose location is OBJ_CONTAINED has a container");
+                self.object(container).contents
+            }
+            OBJ_MINVENT => {
+                let carrier = o
+                    .carrier
+                    .expect("an object whose location is OBJ_MINVENT has a carrier");
+                self.monsters.get(carrier).inventory
+            }
             OBJ_MIGRATING => self.off_level_lists.migrating_objects,
             OBJ_BURIED => self.level.buried_objects,
             OBJ_ONBILL => self.off_level_lists.bill_objects,
@@ -1907,11 +1929,16 @@ impl Game {
                 repoint(&mut self.level.objects_at[index]);
             }
             OBJ_CONTAINED => {
-                let container = o.container.expect("contained");
+                let container = o
+                    .container
+                    .expect("an object whose location is OBJ_CONTAINED has a container");
                 repoint(&mut self.object_mut(container).contents);
             }
             OBJ_MINVENT => {
-                let monster = self.monsters.get_mut(o.carrier.expect("carried"));
+                let carrier = o
+                    .carrier
+                    .expect("an object whose location is OBJ_MINVENT has a carrier");
+                let monster = self.monsters.get_mut(carrier);
                 repoint(&mut monster.inventory);
                 repoint(&mut monster.weapon);
             }
@@ -1954,7 +1981,7 @@ impl Game {
             .object_mut(second)
             .extensions
             .as_mut()
-            .expect("just made");
+            .expect("the extensions were made above");
         if let Some(monster) = x1.monster {
             let mut copy = monster.clone();
             copy.next = None;
@@ -1999,11 +2026,9 @@ impl Game {
     /// C: mkobj.c:splitobj()
     pub fn split_object(&mut self, item: ObjectId, count: i64) -> ObjectId {
         let o = self.object(item).clone();
-        assert!(
-            o.contents.is_none() && count > 0 && o.quantity > count,
-            "splitobj [num={count} quan={}]",
-            o.quantity
-        );
+        if !(o.contents.is_none() && count > 0 && o.quantity > count) {
+            game_panic(format_args!("splitobj [num={count} quan={}]", o.quantity));
+        }
         let mut new = o.clone();
         new.extensions = None;
         let object_id = self.next_object_id(item, &new);
@@ -2050,7 +2075,12 @@ impl Game {
         let o = self.object(object);
         let list = match o.location {
             OBJ_INVENT => self.hero_extras.inventory,
-            OBJ_CONTAINED => self.object(o.container.expect("a container")).contents,
+            OBJ_CONTAINED => {
+                let container = o
+                    .container
+                    .expect("an object whose location is OBJ_CONTAINED has a container");
+                self.object(container).contents
+            }
             _ => return None,
         };
         let split = &self.context.action.object_split;
@@ -2333,11 +2363,9 @@ impl ObjectStore {
     /// Buries free object `object`.
     /// C: mkobj.c:add_to_buried()
     pub(crate) fn add_to_buried(&mut self, level: &mut Level, object: ObjectId) {
-        assert_eq!(
-            self.get(object).location,
-            OBJ_FREE,
-            "add_to_buried: obj not free"
-        );
+        if self.get(object).location != OBJ_FREE {
+            game_panic("add_to_buried: obj not free");
+        }
         let head = level.buried_objects;
         let o = self.get_mut(object);
         o.location = OBJ_BURIED;
@@ -2584,7 +2612,10 @@ impl ObjectStore {
         let total_weight = self.weight(catalog, object) as u32;
         self.get_mut(object).weight = total_weight;
         if self.get(object).location == OBJ_CONTAINED {
-            let container = self.get(object).container.expect("contained");
+            let container = self
+                .get(object)
+                .container
+                .expect("an object whose location is OBJ_CONTAINED has a container");
             self.container_weight(catalog, container);
         }
     }
@@ -2642,7 +2673,9 @@ impl ObjectStore {
             previous = current;
             current = self.get(c).next;
         }
-        assert!(current.is_some(), "extract_nobj: object lost");
+        if current.is_none() {
+            game_panic("extract_nobj: object lost");
+        }
         let o = self.get_mut(object);
         o.location = OBJ_FREE;
         o.next = None;
@@ -2665,7 +2698,9 @@ impl ObjectStore {
             previous = current;
             current = self.get(c).next_here;
         }
-        assert!(current.is_some(), "extract_nexthere: object lost");
+        if current.is_none() {
+            game_panic("extract_nexthere: object lost");
+        }
         self.get_mut(object).next_here = None;
     }
 

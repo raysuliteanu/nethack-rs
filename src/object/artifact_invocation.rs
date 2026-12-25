@@ -532,7 +532,7 @@ impl Game {
             // feedback for Sunsword's effect.
             self.light_room(true, Some(object));
             let here = self.hero.position;
-            let lit = self.level.cell(here).expect("on the map").lit;
+            let lit = self.level.cell(here).expect("the hero is on the map").lit;
             self.print_message(
                 if !self.hero.blind() && lit && !self.level.was_lit_at(here) {
                     "It is lit here now."
@@ -653,7 +653,13 @@ impl Game {
         }
         self.level.trap_at(at).is_some()
             || (self.level.terrain_at(x, y) == crate::dungeon::level::Terrain::Door
-                && self.level.cell(at).expect("on the map").door_flags & D_TRAPPED != 0)
+                && self
+                    .level
+                    .cell(at)
+                    .expect("the caller checks is_on_map()")
+                    .door_flags
+                    & D_TRAPPED
+                    != 0)
             || self
                 .objects
                 .next_here_chain(self.level.objects_at[crate::dungeon::level::cell_index(x, y)])
