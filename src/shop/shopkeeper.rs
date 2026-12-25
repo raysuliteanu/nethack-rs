@@ -189,7 +189,7 @@ impl Game {
             .room_by_c_index(usize::from(room - ROOM_OFFSET))
             .map(|r| (r.low_x, r.low_y, r.high_x, r.high_y))
             .as_ref()
-            .expect("a shop has a room");
+            .expect("a shopkeeper's shop room is one of the level's rooms");
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
                 let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];
@@ -893,7 +893,7 @@ impl Game {
             .level
             .room_by_c_index(usize::from(room - ROOM_OFFSET))
             .map(|r| (r.low_x, r.low_y, r.high_x, r.high_y))
-            .expect("a shop has a room");
+            .expect("in_rooms() found the shop room the hero entered");
         let (mut seen, mut present) = (0, 0);
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
@@ -1014,7 +1014,7 @@ impl Game {
         let kind = self
             .level
             .room_by_c_index(usize::from(room - ROOM_OFFSET))
-            .expect("a shop has a room")
+            .expect("in_rooms() found the shop room the hero entered")
             .kind;
         let kind = SHTYPES[kind as usize - RoomKind::Shop as usize].name;
         let player = self.hero_extras.player_name.clone();
@@ -1382,7 +1382,10 @@ impl Game {
                 self.update_location(x, y);
             }
         }
-        let cell = *self.level.cell(damage.place).expect("on the map");
+        let cell = *self
+            .level
+            .cell(damage.place)
+            .expect("a shop's damage lies on the map");
         let was_door = damage.terrain == Terrain::Door as i8;
         let is_wall = (Terrain::Stone as i8 + 1..=Terrain::DrawbridgeWall as i8)
             .contains(&damage.terrain)
@@ -1397,8 +1400,12 @@ impl Game {
             self.level.closed_door(x, y) && self.context.is_picking_lock_at(Coord { x, y });
         // Door or wall repair; trap, if any, is now gone; restore original
         // terrain type and move any items away.
-        let cell = self.level.cell_mut(damage.place).expect("on the map");
-        cell.terrain = Terrain::from_c(damage.terrain as u8).expect("terrain a shop had");
+        let cell = self
+            .level
+            .cell_mut(damage.place)
+            .expect("a shop's damage lies on the map");
+        cell.terrain = Terrain::from_c(damage.terrain as u8)
+            .expect("a shop's damage records a kind of terrain");
         cell.door_flags = if was_door { D_CLOSED } else { damage.flags };
         let updated = self.clear_litter(shopkeeper, x, y);
         self.level.delete_engraving_at(x, y); // In case trap wasn't present.
@@ -1942,7 +1949,7 @@ impl MonsterStore {
             .extensions
             .as_ref()
             .and_then(|x| x.shopkeeper.as_ref())
-            .expect("a shopkeeper has its extension")
+            .expect("the save codec refuses a shopkeeper without its extension")
     }
 
     /// See [`MonsterStore::shop_of`].
@@ -1951,7 +1958,7 @@ impl MonsterStore {
             .extensions
             .as_mut()
             .and_then(|x| x.shopkeeper.as_mut())
-            .expect("a shopkeeper has its extension")
+            .expect("the save codec refuses a shopkeeper without its extension")
     }
 
     /// What kind of shop `shopkeeper` keeps, in words.
@@ -2063,7 +2070,9 @@ impl Level {
     /// Whether `at` is in a shop, not on its wall.
     /// C: shk.c:inside_shop()
     pub(crate) fn inside_shop(&self, at: Coord) -> bool {
-        let cell = self.cell(at).expect("on the map");
+        let cell = self
+            .cell(at)
+            .expect("inside_shop() is given a spot on the map");
         cell.room_no >= ROOM_OFFSET
             && !cell.edge
             && self

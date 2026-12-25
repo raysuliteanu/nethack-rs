@@ -299,7 +299,11 @@ impl Game {
                 let mut top = item;
                 let mut known = true;
                 while self.objects.get(top).location == OBJ_CONTAINED {
-                    top = self.objects.get(top).container.expect("contained");
+                    top = self
+                        .objects
+                        .get(top)
+                        .container
+                        .expect("a contained object has its container");
                     known &= self.objects.get(top).contents_known;
                 }
                 let container = if known {
@@ -471,7 +475,7 @@ impl Game {
             let shopkeeper = all
                 .into_iter()
                 .find(|&s| self.can_spot_monster(s))
-                .expect("one is seen");
+                .expect("seen counted one of them that the hero can spot");
             if Some(shopkeeper) != resident
                 && self
                     .monsters
@@ -868,7 +872,9 @@ impl Game {
                     }
                 }
             } else {
-                let index = lines[i].index.expect("an item is on the bill");
+                let index = lines[i]
+                    .index
+                    .expect("only lines of containers lack a bill index");
                 let used = lines[i].status <= ItemStatus::PartlyUsedUp;
                 let bought = self.buy_object(shopkeeper, index, object, used, itemize, false);
                 if bought == Payment::Bought {
@@ -1046,7 +1052,11 @@ impl Game {
             };
             let mut top = object;
             while self.objects.get(top).location == OBJ_CONTAINED {
-                top = self.objects.get(top).container.expect("contained");
+                top = self
+                    .objects
+                    .get(top)
+                    .container
+                    .expect("a contained object has its container");
             }
             if top != container {
                 continue;
@@ -2270,7 +2280,10 @@ impl Game {
     /// Schedules the shopkeeper's repair of (`x`, `y`), at `cost`.
     /// C: shk.c:add_damage()
     pub(crate) fn add_damage(&mut self, x: i16, y: i16, cost: i64) {
-        let here = *self.level.cell(Coord { x, y }).expect("on the map");
+        let here = *self
+            .level
+            .cell(Coord { x, y })
+            .expect("add_damage() is given a spot on the map");
         if here.terrain == Terrain::Door {
             // Only a real shop entrance is repaired.
             let entrance = self

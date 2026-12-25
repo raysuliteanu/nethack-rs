@@ -16,6 +16,7 @@
 //! C: shk.c
 
 use crate::dungeon::level::Level;
+use crate::end_of_game::game_panic;
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Catalog, Game, MonsterId, ObjectId};
@@ -386,7 +387,11 @@ impl Game {
     ) -> i64 {
         let mut top = container;
         while self.objects.get(top).location == OBJ_CONTAINED {
-            top = self.objects.get(top).container.expect("contained");
+            top = self
+                .objects
+                .get(top)
+                .container
+                .expect("a contained object has its container");
         }
         let location = self.objects.get(top).location;
         let on_floor = location == OBJ_FLOOR || location == OBJ_FREE;
@@ -446,7 +451,11 @@ impl Game {
         }
         let mut top = object;
         while self.objects.get(top).location == OBJ_CONTAINED {
-            top = self.objects.get(top).container.expect("contained");
+            top = self
+                .objects
+                .get(top)
+                .container
+                .expect("a contained object has its container");
         }
         let (x, y) = self.object_location(top)?;
         if self.level.shop_room_at(x, y) != self.hero.shops[0] {
@@ -689,10 +698,9 @@ impl Game {
     /// Free `object` is used up but still to be paid for.
     /// C: shk.c:add_to_billobjs()
     fn add_to_used_up(&mut self, object: ObjectId) {
-        assert!(
-            self.objects.get(object).location == OBJ_FREE,
-            "add_to_billobjs: obj not free"
-        );
+        if self.objects.get(object).location != OBJ_FREE {
+            game_panic("add_to_billobjs: obj not free");
+        }
         if self.objects.get(object).timer_count != 0 {
             self.object_stop_timers(object);
         }
