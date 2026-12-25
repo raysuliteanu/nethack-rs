@@ -143,6 +143,16 @@ impl SaveReader {
         {
             return Err(SaveError::Invalid("monster without its record"));
         }
+        // C changes the map at the spots of a guard's corridor. A guard digs
+        // only on the map, and takes back from the start what it dug.
+        if let Some(guard) = records.and_then(|x| x.guard.as_ref()) {
+            let on_map = |s: &crate::monster::vault::CorridorSpot| {
+                crate::dungeon::level::is_on_map(s.position.x, s.position.y)
+            };
+            if guard.corridor_start > guard.corridor.len() || !guard.corridor.iter().all(on_map) {
+                return Err(SaveError::Invalid("guard's corridor"));
+            }
+        }
         Ok(monster)
     }
 
@@ -3151,6 +3161,50 @@ mod tests {
             });
             assert_refused(&save, |_| {});
         }
+    }
+
+    /// The save file of a new game with a vault guard of this level next to
+    /// the hero, who has dug one spot of corridor where it stands, and whose
+    /// record `damage` changed.
+    fn save_with_guard(damage: fn(&mut crate::monster::vault::GuardInfo)) -> Vec<u8> {
+        use crate::dungeon::level::Terrain;
+        use crate::monster::vault::{CorridorSpot, GuardInfo};
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_GUARD};
+        damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let level = g.hero.level;
+            let guard = g.make_monster(Some(PM_GUARD), at, NO_MM_FLAGS);
+            let guard = g.monsters.get_mut(guard.expect("there is room"));
+            guard.is_guard = true;
+            let mut info = GuardInfo {
+                level,
+                corridor: vec![CorridorSpot {
+                    position: at,
+                    terrain: Terrain::Stone,
+                    flags: 0,
+                }],
+                ..GuardInfo::default()
+            };
+            damage(&mut info);
+            guard.extensions.get_or_insert_with(Default::default).guard = Some(info);
+        })
+    }
+
+    #[test]
+    fn impossible_guard_corridors_are_refused() {
+        assert_refused(&save_with_guard(|i| i.corridor[0].position.x = 0), |_| {});
+        assert_refused(&save_with_guard(|i| i.corridor[0].position.y = -1), |_| {});
+        assert_refused(&save_with_guard(|i| i.corridor_start = 2), |_| {});
+        // All of it taken back, and none dug yet.
+        assert_eq!(
+            panic_from(&save_with_guard(|i| i.corridor_start = 1), |_| {}),
+            None
+        );
+        assert_eq!(
+            panic_from(&save_with_guard(|i| i.corridor.clear()), |_| {}),
+            None
+        );
     }
 
     #[test]
