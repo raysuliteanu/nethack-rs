@@ -118,10 +118,8 @@ impl Game {
     /// starts or stops.
     /// C: display.c:see_objects()
     pub(crate) fn see_objects(&mut self) {
-        let mut object = self.level.floor_objects;
-        while let Some(o) = object {
+        for o in self.objects.object_chain(self.level.floor_objects) {
             let item = self.objects.get(o);
-            object = item.next;
             let (x, y) = (item.position.x, item.position.y);
             if self.level.visible_object_at(x, y) == Some(o) {
                 self.update_location(x, y);

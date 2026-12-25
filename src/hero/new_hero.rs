@@ -1419,10 +1419,8 @@ impl Game {
     /// armor class.
     /// C: u_init.c:u_init_skills_discoveries()
     pub fn hero_init_skills_discoveries(&mut self) {
-        let mut object = self.hero_extras.inventory;
-        while let Some(item) = object {
+        for item in self.objects.object_chain(self.hero_extras.inventory) {
             self.initial_inventory_use_object(item);
-            object = self.objects.get(item).next;
         }
         self.skill_init(self.hero_extras.skills_for_role());
         self.reset_pauper();
@@ -1485,13 +1483,11 @@ impl Game {
                 break 'added merged;
             }
             let mut previous = None;
-            let mut object = self.hero_extras.inventory;
-            while let Some(o) = object {
+            for o in self.objects.object_chain(self.hero_extras.inventory) {
                 if let Some(merged) = self.merged(o, item) {
                     break 'added merged;
                 }
                 previous = Some(o);
-                object = self.objects.get(o).next;
             }
             self.objects
                 .assign_inventory_letter(&mut self.hero_extras, item);
