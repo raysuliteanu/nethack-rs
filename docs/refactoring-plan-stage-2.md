@@ -140,6 +140,9 @@ window port's trait and the types it names to the engine's public surface,
 and the tty port and `program/` to their own crates. Exit: the engine has
 no terminal code and builds without ncurses.
 
+Done on 2026-12-24 for the tty port only, by
+[ADR 0022](adr/0022-tty-port-crate.md): see "Phase D as done".
+
 ### E. Function shape
 
 In the modules that phase C has reached, and not before (reshaping a
@@ -501,6 +504,40 @@ the last commit of each task (NH-176, NH-184 twice, NH-173, NH-185 twice),
 in a copy of the workspace, and `just check` on every commit. The nightly
 soak and the fuzzers named under "Risks" have not run on these commits
 yet: they run from `main` once it is pushed.
+
+## Phase D as done
+
+Phase D ran on 2026-12-24, in three commits (NH-190), and moved less than
+the plan said. Measured after phase C, the tty port was as separable as
+expected: `interface/terminal` was named only from `program/`, and used
+only the window port's trait and plain types of the engine, never `Game`.
+`program/` was not: the engine uses its playground files, configuration,
+system options, version, data library and mail, and the one module nothing
+else uses, `command_line.rs`, reaches about 150 internals of the game.
+[ADR 0022](adr/0022-tty-port-crate.md) therefore narrowed the third crate
+of ADR 0019 to the tty port.
+
+- `command_line::run()` is handed the function that makes its window port,
+  and asks the port whether the terminal has colors (`has_colors()`, a new
+  method of `WindowPort`), so `program/` names no port.
+- What the tty port uses of the engine became `pub`: 155 items in 15 files
+  (the window port's types, the status fields, the menu keys, the glyph
+  and color types, four helper functions), and nothing of `Game`.
+- The tty port (5,000 lines in 6 files) and `main()` moved to
+  `crates/nethack-tty`, which links ncurses. The engine no longer does:
+  its own program, `data_archive`, links none. The engine and the tty
+  crate are the workspace's default members, so a plain `cargo build`
+  still builds `target/*/nethack`.
+
+### Verified
+
+On the commit of the move: `just verify` on macOS, on Linux arm64 (`just
+linux verify`) and on native x86-64 Linux (`just linux-remote verify`),
+each with exit status 0; `just port-coverage` unchanged at 4,881 of 5,453,
+with the tty crate's sources counted. On x86-64 Linux also the tty byte
+comparison (`compare-tty --bytes 1 2 3 4`) and the command-line comparison
+(`compare-arguments`), which are the two that run the moved code in the
+real program, each with exit status 0. `just check` on every commit.
 
 ## Carried over from stage 1
 
