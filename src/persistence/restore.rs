@@ -715,6 +715,9 @@ impl Game {
         let elapsed = self.clock.moves.wrapping_sub(self.clock.level_left_at);
         let here = self.hero.level;
         let relative = self.program.state.restoring != Restoring::GameState;
+        // The game's dungeons, which the save file's first reading of the
+        // current level comes before.
+        let dungeons = relative.then_some(self.topology.dungeons.len() as i32);
         while reader.another(Stairway::SIZE)? {
             let mut stairway = reader.structure(Stairway {
                 position: NOWHERE,
@@ -774,6 +777,25 @@ impl Game {
             })?;
             if trap.position.x == 0 {
                 break;
+            }
+            // C indexes the map with a trap's place, its symbols with its
+            // kind, and its dungeons with the destination of a hole (always
+            // one of them) or another trap (none, -1, or for a portal to Fort
+            // Ludios not yet placed, the dungeon count).
+            let kind = i32::from(trap.kind);
+            let lowest = if crate::dungeon::trap::is_hole(kind) {
+                0
+            } else {
+                -1
+            };
+            if !crate::dungeon::level::is_on_map(trap.position.x, trap.position.y)
+                || !(1..TRAPNUM).contains(&kind)
+                || dungeons.is_some_and(|count| {
+                    let highest = if lowest == 0 { count - 1 } else { count };
+                    !(lowest..=highest).contains(&i32::from(trap.destination.dungeon))
+                })
+            {
+                return Err(SaveError::Invalid("trap"));
             }
             if relative && trap.destination.dungeon == here.dungeon {
                 trap.destination.level += here.level;
@@ -2503,6 +2525,68 @@ mod tests {
         let save = damaged_save(|g| g.hero_extras.role_name.clear());
         let found = |g: &mut Game| assert_eq!(g.hero_extras.role_name, "Valkyrie");
         assert_eq!(panic_from(&save, found), None);
+    }
+
+    /// A place of the room floor away from the hero, with nothing on it.
+    fn floor_spot(game: &Game) -> nethack_data::support::coord::Coord {
+        use crate::dungeon::level::{COLNO, ROWNO, Terrain};
+        use nethack_data::support::coord::Coord;
+        (1..COLNO as i16)
+            .flat_map(|x| (0..ROWNO as i16).map(move |y| Coord { x, y }))
+            .find(|&at| {
+                game.level
+                    .cell(at)
+                    .is_ok_and(|c| c.terrain == Terrain::Room)
+                    && game.hero.distance_to(at.x, at.y) > 2
+                    && game.level.trap_at(at).is_none()
+            })
+            .expect("the first level has floor")
+    }
+
+    /// The save file of a new game with a trap of `kind`, which `damage`
+    /// then changes.
+    fn save_with_trap(kind: i32, damage: impl FnOnce(&mut crate::dungeon::trap::Trap)) -> Vec<u8> {
+        damaged_save(|g| {
+            let trap = g
+                .make_trap(floor_spot(g), kind)
+                .expect("the floor takes a trap");
+            damage(&mut g.level.traps[trap]);
+        })
+    }
+
+    /// Monsters look at every trap of the level.
+    fn see_traps(game: &mut Game) {
+        for trap in 0..game.level.traps.len() {
+            game.monsters_see_trap(trap);
+            game.trap_name(game.level.traps[trap].kind, true);
+        }
+    }
+
+    #[test]
+    fn impossible_traps_are_refused() {
+        use nethack_data::tables::ids::{ARROW_TRAP, HOLE, LEVEL_TELEP, MAGIC_PORTAL};
+        assert_refused(
+            &save_with_trap(ARROW_TRAP, |t| t.position.x = 200),
+            see_traps,
+        );
+        assert_refused(
+            &save_with_trap(ARROW_TRAP, |t| t.position.y = -3),
+            see_traps,
+        );
+        assert_refused(&save_with_trap(ARROW_TRAP, |t| t.kind = 0), see_traps);
+        assert_refused(&save_with_trap(ARROW_TRAP, |t| t.kind = 30), see_traps);
+        assert_refused(
+            &save_with_trap(HOLE, |t| t.destination.dungeon = -1),
+            see_traps,
+        );
+        assert_refused(
+            &save_with_trap(MAGIC_PORTAL, |t| t.destination.dungeon = 40),
+            see_traps,
+        );
+        // A trap that leads nowhere, and a hole, as the game makes them.
+        for kind in [LEVEL_TELEP, HOLE] {
+            assert_eq!(panic_from(&save_with_trap(kind, |_| {}), see_traps), None);
+        }
     }
 
     #[test]
