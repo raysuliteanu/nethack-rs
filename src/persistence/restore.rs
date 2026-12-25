@@ -1923,6 +1923,11 @@ impl LevelExtras {
                 kind: LS_OBJECT,
                 id: LightId::Flash,
             })?;
+            // C indexes its circle tables with the range; a game makes no
+            // light outside 1..=MAX_RADIUS.
+            if !(1..=crate::display::light::MAX_RADIUS).contains(&light.range) {
+                return Err(SaveError::Invalid("light source"));
+            }
             self.lights.insert(0, light);
         }
         Ok(())
@@ -2977,6 +2982,40 @@ mod tests {
         ] {
             let save = damaged_save(|g| g.level_extras.up_destination = off);
             assert_eq!(panic_from(&save, arrive), None);
+        }
+    }
+
+    #[test]
+    fn impossible_light_ranges_are_refused() {
+        let see = |g: &mut Game| {
+            g.display.vision.full_recalc = true;
+            g.recalculate_vision(0);
+        };
+        let mut lamp_light = None;
+        let save = damaged_save(|g| {
+            let lamp = g.make_object(nethack_data::tables::ids::OIL_LAMP, false, false);
+            let at = floor_spot(g);
+            g.place_object(lamp, at.x, at.y);
+            g.begin_burn(lamp, false);
+            lamp_light = g.level_extras.lights.first().copied();
+        });
+        let light = lamp_light.expect("the lamp is lit");
+        // The light's place and range, as the file holds them.
+        let fields = |range: i16| {
+            [light.position.x, light.position.y, range]
+                .iter()
+                .flat_map(|v| v.to_le_bytes())
+                .collect::<Vec<u8>>()
+        };
+        let found = fields(light.range);
+        for range in [0, -3, 40] {
+            let mut damaged = save.clone();
+            let at = damaged
+                .windows(found.len())
+                .position(|w| w == found.as_slice())
+                .expect("the file holds the light");
+            damaged[at..at + found.len()].copy_from_slice(&fields(range));
+            assert_refused(&damaged, see);
         }
     }
 
