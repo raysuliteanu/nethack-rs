@@ -135,7 +135,9 @@ that disagree with the code), add it to `docs/upstream-bugs.md` in the same
 change, with its location, a reproduction, and how the port handles it. Port
 gameplay bugs faithfully; do not fix them in the Rust code. Where Rust code
 reproduces one, add a comment there naming its `UB-NNN` ID and saying that
-the behaviour is bug-compatible with C.
+the behaviour is bug-compatible with C. Upstream's `doc/fixes*.txt` files are
+the DevTeam's own log: never report a mismatch with one, cite one as evidence
+in a report, or suggest changing one.
 
 That document is the only list of upstream bugs: do not make Tracker tasks
 for them. Report a bug upstream when it is found and put the issue's link

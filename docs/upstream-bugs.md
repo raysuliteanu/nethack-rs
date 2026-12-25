@@ -5,6 +5,13 @@ Bugs found in NetHack 5.0.0 (`16ff591`, see
 build, data, and documentation that disagrees with the code. Each entry should
 be enough to file a report without re-investigating.
 
+Upstream's `doc/fixes*.txt` files are not part of this. They are the
+DevTeam's own running log, provided "as is" and not revised as the code
+changes ([NetHack#1912](https://github.com/NetHack/NetHack/issues/1912)). Never
+report a mismatch with one as a bug, cite one as evidence of a bug, or suggest
+changing one. Judge the code by its own history instead: what the last release
+did, and which commit changed it.
+
 The port reproduces gameplay bugs faithfully, because drop-in compatibility
 needs the same behaviour ([ADR 0001](adr/0001-porting-strategy.md)). Each entry
 says how the port handles the bug.
@@ -598,20 +605,19 @@ Move an entry here with a link to its report once it is filed.
 
 ### UB-113: a wizard's terrain wishes still count as wishes
 
-- **Where:** `doc/fixes5-0-1.txt`, line 163, and `src/zap.c`, `makewish()`
-  and `tally_wish()` (5.0.1, `08eef34d8`).
-- **Bug:** the fixes list says "exclude wizard terrain and trap wishes from
-  conduct and livelog", as does the message of commit `71668eb0c`, but that
-  commit only removed the comments "wizard mode terrain wish: skip
-  livelogging, etc". `makewish()` still drops through to `tally_wish()` for
-  `pseudo_terrain` and `pseudo_failedterrain`, which adds to
-  `u.uconduct.wishes` and writes a livelog line.
+- **Where:** `src/zap.c`, `makewish()` and `tally_wish()` (5.0.1,
+  `08eef34d8`).
+- **Bug:** `makewish()` drops through to `tally_wish()` for `pseudo_terrain`
+  and `pseudo_failedterrain`, which adds to `u.uconduct.wishes` and writes a
+  livelog line. In 5.0.0 it returned before that. `b3d5afb34` (2026-11-27)
+  changed it, and `71668eb0c` (2026-12-15), whose message says that these
+  wishes are excluded, only removed the comments "wizard mode terrain wish:
+  skip livelogging, etc".
 - **Reproduction:** in wizard mode, wish for "fountain", then look at
   `#conduct`.
 - **Symptom:** `#conduct` says "You have attempted 1 wish", and the livelog has
   "made his (or her) first wish - \"fountain\"".
-- **Fix:** return before `tally_wish()` for the two terrain results, or
-  drop the line from the fixes list.
+- **Fix:** return before `tally_wish()` for the two terrain results.
 - **Reported:** 2026-12-24, [NetHack#1912](https://github.com/NetHack/NetHack/issues/1912).
 - **Port:** bug-compatible: `Game::make_wish()` tallies them.
 
