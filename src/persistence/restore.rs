@@ -185,6 +185,42 @@ impl SaveReader {
     }
 }
 
+/// Refuses a monster whose kind, shape-shifter's kind or mimicked
+/// appearance indexes nothing, from a level or one an object remembers.
+fn check_kind_of_monster(monster: &Monster) -> Result<(), SaveError> {
+    let species = monster.species_index;
+    if !(LOW_PM.0..NUMMONS).contains(&species.0) {
+        return Err(SaveError::Invalid("kind of monster"));
+    }
+    // C indexes mons[] with it, which is undefined for a file with an
+    // impossible one.
+    let shifter = monster.shapeshifter_species;
+    if shifter != NON_PM && !(LOW_PM.0..NUMMONS).contains(&shifter.0) {
+        return Err(SaveError::Invalid("kind of shape-shifter"));
+    }
+    // C draws what a mimic looks like from these, as an index into
+    // its map symbols or object types, and for a corpse or such, the
+    // monster types; none (NON_PM) is a tengu's. On other monsters
+    // the species means something else.
+    let (kind, appearance) = (monster.appearance_kind(), monster.appearance);
+    let looks_like_corpse = kind == APPEARANCE_OBJECT
+        && [STATUE, FIGURINE, CORPSE, EGG, TIN].contains(&ObjectTypeId(appearance as i16));
+    let fits = match kind {
+        APPEARANCE_FURNITURE => appearance < MAXPCHARS,
+        APPEARANCE_OBJECT => appearance < NUM_OBJECTS as u32,
+        _ => true,
+    } && !(looks_like_corpse
+        && monster.extensions.as_ref().is_some_and(|x| {
+            let species = x.corpse_species;
+            species != i32::from(NON_PM.0)
+                && !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&species)
+        }));
+    if !fits {
+        return Err(SaveError::Invalid("mimic"));
+    }
+    Ok(())
+}
+
 impl Game {
     /// Reads a list of objects, with their contents, and returns the first.
     /// `frozen` is for what is in an ice box, where time stands still.
@@ -224,6 +260,14 @@ impl Game {
             };
             if !fits {
                 return Err(SaveError::Invalid("kind of monster"));
+            }
+            // A corpse or statue's monster comes back to life as it was.
+            let remembered = object
+                .extensions
+                .as_ref()
+                .and_then(|x| x.monster.as_deref());
+            if let Some(monster) = remembered {
+                check_kind_of_monster(monster)?;
             }
             // C indexes its artifacts with this; 0 is none.
             if !(0..=NROFARTIFACTS).contains(&i16::from(object.artifact)) {
@@ -320,36 +364,8 @@ impl Game {
         let mut previous: Option<MonsterId> = None;
         while reader.another(Monster::SIZE)? {
             let mut monster = reader.monster(self.clock.moves)?;
+            check_kind_of_monster(&monster)?;
             let species = monster.species_index;
-            if !(LOW_PM.0..NUMMONS).contains(&species.0) {
-                return Err(SaveError::Invalid("kind of monster"));
-            }
-            // C indexes mons[] with it, which is undefined for a file with an
-            // impossible one.
-            let shifter = monster.shapeshifter_species;
-            if shifter != NON_PM && !(LOW_PM.0..NUMMONS).contains(&shifter.0) {
-                return Err(SaveError::Invalid("kind of shape-shifter"));
-            }
-            // C draws what a mimic looks like from these, as an index into
-            // its map symbols or object types, and for a corpse or such, the
-            // monster types; none (NON_PM) is a tengu's. On other monsters
-            // the species means something else.
-            let (kind, appearance) = (monster.appearance_kind(), monster.appearance);
-            let looks_like_corpse = kind == APPEARANCE_OBJECT
-                && [STATUE, FIGURINE, CORPSE, EGG, TIN].contains(&ObjectTypeId(appearance as i16));
-            let fits = match kind {
-                APPEARANCE_FURNITURE => appearance < MAXPCHARS,
-                APPEARANCE_OBJECT => appearance < NUM_OBJECTS as u32,
-                _ => true,
-            } && !(looks_like_corpse
-                && monster.extensions.as_ref().is_some_and(|x| {
-                    let species = x.corpse_species;
-                    species != i32::from(NON_PM.0)
-                        && !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&species)
-                }));
-            if !fits {
-                return Err(SaveError::Invalid("mimic"));
-            }
             monster.species = species;
             if source == LevelSource::Bones {
                 let id = self.context.next_id(&mut self.rng);
@@ -2270,6 +2286,31 @@ mod tests {
             );
         };
         assert_eq!(panic_from(&save, used), None);
+    }
+
+    #[test]
+    fn impossible_remembered_monsters_are_refused() {
+        use crate::monster::Monster;
+        use nethack_data::tables::Species;
+        use nethack_data::tables::ids::{CORPSE, PM_JACKAL};
+        let corpse_of = |species| {
+            save_with_damaged_object(CORPSE, move |o| {
+                o.corpse_species = i32::from(PM_JACKAL.0);
+                let monster = Monster {
+                    species_index: species,
+                    species,
+                    max_hit_points: 3,
+                    ..Monster::default()
+                };
+                o.extensions.get_or_insert_default().monster = Some(Box::new(monster));
+            })
+        };
+        let revive = |g: &mut Game| {
+            let corpse = carried(g, CORPSE);
+            g.revive(corpse, true);
+        };
+        assert_refused(&corpse_of(Species(9000)), revive);
+        assert_eq!(panic_from(&corpse_of(PM_JACKAL), revive), None);
     }
 
     /// What the hero calls a type is kept in the save file, also for a
