@@ -26,7 +26,7 @@ host := `rustc -vV | sed -n 's/^host: //p'`
 # not in verify: Miri cannot run C, so it leaves out the tests of nearly all
 # the unsafe code (the Lua FFI), which check-asan runs.
 check-miri: lua
-    MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test -p nethack-rs -p nethack-data --lib
+    MIRIFLAGS="-Zmiri-disable-isolation" cargo +{{nightly}} miri test -p nethack-rs -p nethack-data -p nethack-tty --lib
 
 # Run the library tests, including the Lua FFI ones, under AddressSanitizer.
 # Without -Zbuild-std: with it, every binary (even hello world) segfaults at
@@ -34,7 +34,7 @@ check-miri: lua
 # --target keeps build scripts and proc macros uninstrumented.
 check-asan: lua
     RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
-        cargo +{{nightly}} test --target {{host}} -p nethack-rs -p nethack-data --lib
+        cargo +{{nightly}} test --target {{host}} -p nethack-rs -p nethack-data -p nethack-tty --lib
 
 # Everything CI runs: the checks, ASAN, then the C comparisons that pass.
 # CI runs each part below in a job of its own, at the same time.

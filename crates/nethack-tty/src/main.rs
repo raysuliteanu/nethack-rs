@@ -2,8 +2,6 @@
 
 fn main() {
     nethack_rs::program::command_line::run(std::env::args().collect(), |map| {
-        Box::new(nethack_rs::interface::terminal::TerminalWindowPort::new(
-            map,
-        ))
+        Box::new(nethack_tty::TerminalWindowPort::new(map))
     });
 }

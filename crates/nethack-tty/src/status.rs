@@ -13,11 +13,11 @@
 //! C: wintty.c
 
 use super::{TerminalWindowPort, TextAttribute};
-use crate::interface::colors::{HL_BLINK, HL_BOLD, HL_DIM, HL_INVERSE, HL_ITALIC, HL_ULINE};
-use crate::interface::status_line::conditions::{CONDITIONS, conditions_by_rank};
-use crate::interface::status_line::*;
-use crate::interface::window::Redraw;
-use crate::interface::window_helpers::NO_COLOR;
+use nethack_rs::interface::colors::{HL_BLINK, HL_BOLD, HL_DIM, HL_INVERSE, HL_ITALIC, HL_ULINE};
+use nethack_rs::interface::status_line::conditions::{CONDITIONS, conditions_by_rank};
+use nethack_rs::interface::status_line::*;
+use nethack_rs::interface::window::Redraw;
+use nethack_rs::interface::window_helpers::NO_COLOR;
 
 /// The fields of each row, with two or three rows.
 /// C: twolineorder[], threelineorder[]
@@ -644,12 +644,13 @@ impl TerminalWindowPort {
     /// C: wintty.c:condcolor()
     /// C: wintty.c:condattr()
     fn condition_style(&self, mask: u32) -> (i32, i32) {
-        const ATTRIBUTES: usize = crate::interface::colors::COLOR_COUNT as usize + 2;
+        const ATTRIBUTES: usize = nethack_rs::interface::colors::COLOR_COUNT as usize + 2;
         let Some(styles) = &self.status.condition_styles else {
             return (0, NO_COLOR);
         };
         let has = |style: usize| styles[style] & u64::from(mask) != 0;
-        let color = (0..crate::interface::colors::COLOR_COUNT).find(|&color| has(color as usize));
+        let color =
+            (0..nethack_rs::interface::colors::COLOR_COUNT).find(|&color| has(color as usize));
         let bits = [HL_BOLD, HL_DIM, HL_ITALIC, HL_ULINE, HL_BLINK, HL_INVERSE];
         let set = bits.iter().enumerate().filter(|(i, _)| has(ATTRIBUTES + i));
         (set.map(|(_, bit)| bit).sum(), color.unwrap_or(NO_COLOR))

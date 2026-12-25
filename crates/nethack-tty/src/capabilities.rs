@@ -17,9 +17,9 @@
 use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_int, c_long};
 
-use crate::interface::colors::{COLOR_COUNT, HL_BLINK, HL_BOLD, HL_DIM, HL_ULINE};
-use crate::interface::window::TextAttribute;
-use crate::interface::window_helpers::NO_COLOR;
+use nethack_rs::interface::colors::{COLOR_COUNT, HL_BLINK, HL_BOLD, HL_DIM, HL_ULINE};
+use nethack_rs::interface::window::TextAttribute;
+use nethack_rs::interface::window_helpers::NO_COLOR;
 
 /// C: CLR_BLUE, CLR_GRAY
 const BLUE: i32 = 4;

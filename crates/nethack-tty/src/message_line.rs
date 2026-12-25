@@ -14,9 +14,9 @@
 //! C: getline.c
 
 use super::{BASE, CTRL_P, ESC, Kind, MORE, QUIT_KEYS, TerminalWindowPort, TopLine};
-use crate::dungeon::level::COLNO;
-use crate::interface::window::TextAttribute;
-use crate::interface::window_helpers::prompt_text;
+use nethack_rs::dungeon::level::COLNO;
+use nethack_rs::interface::window::TextAttribute;
+use nethack_rs::interface::window_helpers::prompt_text;
 
 /// The longest message.
 /// C: TBUFSZ
@@ -163,7 +163,7 @@ impl TerminalWindowPort {
         let mut text = text;
         if let Some((&symbol, rest)) = text.split_first()
             && symbol & 0x80 != 0
-            && self.settings.handling != crate::display::symbols::SymbolHandling::Utf8
+            && self.settings.handling != nethack_rs::display::symbols::SymbolHandling::Utf8
         {
             // Looking at something shows its symbol.
             self.put_symbol(symbol);
@@ -535,7 +535,7 @@ impl TerminalWindowPort {
         let answer = if self.number != 0 {
             format!("#{}", self.number)
         } else {
-            crate::interface::window_helpers::key_text(key)
+            nethack_rs::interface::window_helpers::key_text(key)
         };
         self.top_text = prompt;
         self.top_text.extend(answer.bytes());
@@ -588,7 +588,7 @@ impl TerminalWindowPort {
             }
             let is_digit = allows_number && key.is_ascii_digit();
             if !choices.contains(&key) && !is_digit {
-                crate::interface::window::WindowPort::ring_bell(self);
+                nethack_rs::interface::window::WindowPort::ring_bell(self);
                 continue;
             }
             if key != b'#' && !is_digit {
@@ -648,7 +648,7 @@ impl TerminalWindowPort {
                 length -= 1;
             } else {
                 value = -1;
-                crate::interface::window::WindowPort::ring_bell(self);
+                nethack_rs::interface::window::WindowPort::ring_bell(self);
                 break;
             }
         }
@@ -730,7 +730,7 @@ impl TerminalWindowPort {
                     self.write(&vec![0x08; length]);
                     guess.clear();
                 } else {
-                    crate::interface::window::WindowPort::ring_bell(self);
+                    nethack_rs::interface::window::WindowPort::ring_bell(self);
                 }
             } else if key == b'\n' || key == b'\r' {
                 break;
@@ -764,7 +764,7 @@ impl TerminalWindowPort {
                 line.clear();
                 guess.clear();
             } else {
-                crate::interface::window::WindowPort::ring_bell(self);
+                nethack_rs::interface::window::WindowPort::ring_bell(self);
             }
         }
         line.extend(guess);
@@ -778,7 +778,7 @@ impl TerminalWindowPort {
         if is_command {
             self.top_text.clear(); // It is not for the history.
         }
-        crate::program::configuration::decode_text(&line)
+        nethack_rs::program::configuration::decode_text(&line)
     }
 
     /// The only command that `start` is the start of.

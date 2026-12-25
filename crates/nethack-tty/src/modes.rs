@@ -111,7 +111,7 @@ impl Modes {
                 let error = std::io::Error::last_os_error();
                 eprintln!(
                     "NetHack (gettty): {}",
-                    crate::program::unix::error_text(&error)
+                    nethack_rs::program::unix::error_text(&error)
                 );
             }
             modes
@@ -165,7 +165,7 @@ fn set(modes: &libc::termios, what: &str) {
         let error = std::io::Error::last_os_error();
         eprintln!(
             "NetHack ({what}): {}",
-            crate::program::unix::error_text(&error)
+            nethack_rs::program::unix::error_text(&error)
         );
     }
 }

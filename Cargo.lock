@@ -534,6 +534,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nethack-tty"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "nethack-data",
+ "nethack-rs",
+]
+
+[[package]]
 name = "nethack-verification"
 version = "0.1.0"
 dependencies = [

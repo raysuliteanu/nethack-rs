@@ -33,8 +33,8 @@ terminal capabilities, and blocking input.
 | Dependency | Where | In a browser |
 |------------|-------|--------------|
 | C Lua 5.5.1, a static library ([ADR 0015](adr/0015-game-data-files.md)) | `src/lua.rs`, `build.rs`, `scripts/build-lua.sh` | Must be compiled to WebAssembly with a C toolchain; needs a libc and `setjmp`/`longjmp` |
-| ncurses, for the termcap calls ([ADR 0010](adr/0010-terminal-library.md)) | `src/interface/terminal/capabilities.rs` | Cross-build it, or replace the module with a fixed table |
-| termios, `ioctl`, `fcntl`, `read`/`write` on the terminal | `src/interface/terminal/modes.rs` (32 `libc::` uses) | Mostly stubbed by Emscripten; input needs its own path |
+| ncurses, for the termcap calls ([ADR 0010](adr/0010-terminal-library.md)) | `crates/nethack-tty/src/capabilities.rs` | Cross-build it, or replace the module with a fixed table |
+| termios, `ioctl`, `fcntl`, `read`/`write` on the terminal | `crates/nethack-tty/src/modes.rs` (32 `libc::` uses) | Mostly stubbed by Emscripten; input needs its own path |
 | Users, groups, setuid, signals, `getpwuid` | `src/program/unix.rs` (27 uses), `src/program/playground.rs` | Stub or compile out |
 | POSIX regular expressions (`regcomp`) | `crates/nethack-data/src/support/regular_expression.rs` | Emscripten's libc has them |
 | The platform's `qsort()` ([ADR 0007](adr/0007-libc-qsort-order.md)) | `crates/nethack-data/src/support/c_qsort.rs` | Emscripten's libc has one, with its own order of ties |
@@ -111,7 +111,7 @@ main thread cannot wait. Three ways, none of which changes game code:
   checking at the time.
 
 In the terminal port, only the read of a key and the two sleeps
-(`src/interface/terminal.rs`, `src/persistence/score_file.rs`) need the new
+(`crates/nethack-tty/src/lib.rs`, `src/persistence/score_file.rs`) need the new
 path. Output is a write of bytes, which the worker posts to the page.
 
 ### 4. Files

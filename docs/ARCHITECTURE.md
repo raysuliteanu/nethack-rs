@@ -11,7 +11,8 @@ port's own vocabulary.
 
 | Where | What |
 | --- | --- |
-| `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game, and the program `nethack` (`src/main.rs`) |
+| `src/` | The `nethack-rs` crate: the library `nethack_rs`, which is the whole game but for its terminal. It has no terminal code and does not link ncurses |
+| `crates/nethack-tty` | The tty window port (the library `nethack_tty`) and the program `nethack` (`src/main.rs`), which hands the port to the game ([ADR 0022](adr/0022-tty-port-crate.md)). A plain `cargo build` builds it with the game |
 | `crates/nethack-data` | The library `nethack_data`, which the game uses and which knows nothing of it ([ADR 0019](adr/0019-three-crates.md)): `tables/`, the static tables, generated from the compiled C tables, and the types they hold (`Species`, `WornSlots`, ...) with their predicates, written by hand; `rng.rs`, the RNG; `support/`, helpers with nothing of the game in them: strings, map positions (`Coord`), the C library's sort, the calendar, regular expressions |
 | `src/bin/data_archive.rs` | The program `data_archive`, which writes the data archive `nhdat` for `just install` |
 | `crates/nethack-verification` | Verification drivers, unpublished and not built by plain `cargo build` ([ADR 0013](adr/0013-separate-compatibility-verification.md)): `replay` plays a keystroke script and writes the traces the C oracle writes, `explore` is the bot that plays whole games, `dump_level`, `dump_levels` and `dump_dungeon` write levels in the oracle's dump format |
@@ -59,7 +60,8 @@ what: they depend on one another freely
 
 ## The program
 
-`main()` calls `command_line::run()`, which follows C's
+`main()` (in `crates/nethack-tty`) calls `command_line::run()` with the
+function that makes the tty port; `run()` follows C's
 `sys/unix/unixmain.c`: early options, the window port, the command line, the
 options file and `NETHACKOPTIONS` (`program/configuration.rs`, `options.rs`,
 `options/`), the playground and its lock (`program/playground.rs`), signals,
@@ -161,7 +163,7 @@ ports:
 - `HeadlessWindowPort` (`interface/window.rs`) records every call as a window
   event and takes its keys from a queue. The drivers and tests use it; the
   comparisons check its events against the C shim oracle's.
-- `TerminalWindowPort` (`interface/terminal.rs`, `interface/terminal/`) is
+- `TerminalWindowPort` (the crate `crates/nethack-tty`) is
   C's tty port on the terminal library C links, ncurses
   ([ADR 0010](adr/0010-terminal-library.md)):
   the message line and `--More--`, menus, the status lines and the map. It
@@ -185,7 +187,7 @@ things:
   `$TERM` names: how it moves the cursor, clears the screen or sets a color.
 
 The tty port decides itself what goes where on the screen, in C as here, and
-needs only the codes. So `interface/terminal/capabilities.rs`, the one module
+needs only the codes. So `crates/nethack-tty/src/capabilities.rs`, the one module
 that calls ncurses, uses seven termcap-level functions and no window function:
 `tgetent()`, `tgetflag()`, `tgetnum()` and `tgetstr()` read what the terminal
 can do, `tgoto()` and `tparm()` fill in a code's parameters, and `tputs()`

@@ -12,11 +12,11 @@
 //! C: wintty.c
 
 use super::{ESC, MORE, TerminalWindowPort, TopLine};
-use crate::interface::window::{MenuPick, TextAttribute};
-use crate::interface::window_helpers::{
+use nethack_rs::interface::window::{MenuPick, TextAttribute};
+use nethack_rs::interface::window_helpers::{
     MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY, PICK_NONE, PICK_ONE,
 };
-use crate::options::{
+use nethack_rs::options::{
     MENU_FIRST_PAGE, MENU_INVERT_ALL, MENU_INVERT_PAGE, MENU_LAST_PAGE, MENU_NEXT_PAGE,
     MENU_PREVIOUS_PAGE, MENU_SEARCH, MENU_SELECT_ALL, MENU_SELECT_PAGE, MENU_SHIFT_LEFT,
     MENU_SHIFT_RIGHT, MENU_UNSELECT_ALL, MENU_UNSELECT_PAGE,
@@ -618,7 +618,7 @@ impl TerminalWindowPort {
     }
 
     fn ring_menu_bell(&mut self) {
-        crate::interface::window::WindowPort::ring_bell(self);
+        nethack_rs::interface::window::WindowPort::ring_bell(self);
     }
 
     /// Selects the items that match what the player types; true if that closes

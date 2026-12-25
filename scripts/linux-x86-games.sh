@@ -38,7 +38,7 @@ docker build --quiet --platform linux/arm64 \
 # The Rust programs link the lane's own Lua.
 run_in linux/amd64 nethack-rs-linux-amd64 ./scripts/build-lua.sh >/dev/null
 run_in linux/arm64 nethack-rs-linux-cross bash -euc '
-    cargo build --quiet --bins -p nethack-rs -p nethack-verification --target x86_64-unknown-linux-gnu
+    cargo build --quiet --bins -p nethack-rs -p nethack-tty -p nethack-verification --target x86_64-unknown-linux-gnu
     mkdir -p target/debug
     find target/x86_64-unknown-linux-gnu/debug -maxdepth 1 -type f -perm -u+x \
         -exec cp {} target/debug/ \;'

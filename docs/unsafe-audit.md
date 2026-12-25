@@ -17,8 +17,8 @@ also calls the C library and the terminal library directly, as C does:
 | Module | What it calls | Why |
 | --- | --- | --- |
 | `lua.rs`, `lua/des.rs` and `lua/des/*.rs`, `lua/selection.rs`, `lua/obj.rs`, `lua/core_state.rs`, `lua/quest.rs` | Lua 5.5.1 C API | Level scripts, `nhcore.lua` and `quest.lua` run unchanged in the pinned Lua (ADR 0008) |
-| `interface/terminal/capabilities.rs` | ncurses `tgetent`, `tgetstr`, `tgoto`, `tparm`, `tputs`, `PC`, `ospeed` | The tty port uses C's terminal library (ADR 0010) |
-| `interface/terminal/modes.rs` | `tcgetattr`, `tcsetattr`, `cfgetospeed`, `ioctl(TIOCGWINSZ)`, `sigaction`, `read` | Terminal modes, window size, signals and input |
+| `crates/nethack-tty/src/capabilities.rs` | ncurses `tgetent`, `tgetstr`, `tgoto`, `tparm`, `tputs`, `PC`, `ospeed` | The tty port uses C's terminal library (ADR 0010) |
+| `crates/nethack-tty/src/modes.rs` | `tcgetattr`, `tcsetattr`, `cfgetospeed`, `ioctl(TIOCGWINSZ)`, `sigaction`, `read` | Terminal modes, window size, signals and input |
 | `program/unix.rs` | `getlogin`, `getpwnam`, `getpwuid`, `setuid`, `setgid`, `seteuid`, `setegid`, `access`, `signal`, `kill`, `atexit`, `ioctl(VT_GETMODE)`, `write`, `pre_exec` | `sys/unix`: the player's name, privileges, the shell and the Linux console |
 | `support/c_qsort.rs` | `qsort` | Ties sort in the platform's C order (ADR 0007) |
 | `support/calendar.rs` | `localtime_r`, `mktime` | The C library's local time, as C's `getlt()` |
@@ -104,9 +104,9 @@ for the leaks above.
 | --- | --- |
 | Lua FFI | Yes, as above |
 | `support/c_qsort.rs`, `support/regular_expression.rs` | Yes, by their own tests |
-| `interface/terminal/capabilities.rs` | Yes: `tgetent` and capability lookup for a fixed `TERM` |
+| `crates/nethack-tty/src/capabilities.rs` | Yes: `tgetent` and capability lookup for a fixed `TERM` |
 | `support/calendar.rs`, `program/unix.rs`, `persistence/score_file.rs`, `program/playground.rs` | Partly: the calls in the paths that tests take. The rest are single C library calls with stack-owned arguments |
-| `interface/terminal/modes.rs` | No: it needs a terminal on standard input. `just compare-tty` and `just exchange-tty` run it in the real program, not under ASAN |
+| `crates/nethack-tty/src/modes.rs` | No: it needs a terminal on standard input. `just compare-tty` and `just exchange-tty` run it in the real program, not under ASAN |
 
 `just check-miri` runs the library tests without the Lua ones, since Miri
 cannot call C. It checks the safe Rust around the FFI, not the FFI.

@@ -9,10 +9,6 @@ description = "A compatibility-first Rust port of NetHack 5.0.1"
 name = "nethack_rs"
 path = "src/lib.rs"
 
-[[bin]]
-name = "nethack"
-path = "src/main.rs"
-
 [dependencies]
 bitflags = "2.13.2"
 libc = "0.2.191"
@@ -24,14 +20,17 @@ criterion = "0.8.2"
 nethack-data = { path = "crates/nethack-data", features = ["test-support"] }
 proptest = "1.12.0"
 
-# The root package stays the default member, so `just check` and the shipped
-# binary never build the test-only oracle crate or the verification drivers.
+# The game and its tty program are the default members, so `just check` and
+# the shipped binary never build the test-only oracle crate or the
+# verification drivers.
 [workspace]
+default-members = [".", "crates/nethack-tty"]
 members = [
     "crates/nethack-data",
     "crates/nethack-fuzzing",
     "crates/nethack-oracle",
     "crates/nethack-oracle-sys",
+    "crates/nethack-tty",
     "crates/nethack-verification",
 ]
 

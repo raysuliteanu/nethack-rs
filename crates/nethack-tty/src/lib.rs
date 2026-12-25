@@ -35,23 +35,23 @@ use std::ffi::CStr;
 use std::io::Write as _;
 use std::rc::Rc;
 
-use crate::display::symbols::SymbolHandling;
-use crate::display::{
-    GLYPH_UNEXPLORED, GlyphBuffer, GlyphInfo, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK,
-    MG_DETECT, MG_FEMALE, MG_OBJPILE, MG_PET,
-};
-use crate::dungeon::level::{COLNO, ROWNO};
-use crate::flags::ColorAttr;
-use crate::interface::colors::BASIC_COLOR;
-use crate::interface::status_line::ConditionStyles;
-use crate::interface::window::{
-    Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute, WindowId, WindowKind,
-    WindowPort,
-};
-use crate::interface::window_helpers::NO_COLOR;
 use capabilities::{Capabilities, sequence};
 use menus::MenuItem;
 use modes::Modes;
+use nethack_rs::display::symbols::SymbolHandling;
+use nethack_rs::display::{
+    GLYPH_UNEXPLORED, GlyphBuffer, GlyphInfo, MG_BW_ENGR, MG_BW_ICE, MG_BW_LAVA, MG_BW_SINK,
+    MG_DETECT, MG_FEMALE, MG_OBJPILE, MG_PET,
+};
+use nethack_rs::dungeon::level::{COLNO, ROWNO};
+use nethack_rs::flags::ColorAttr;
+use nethack_rs::interface::colors::BASIC_COLOR;
+use nethack_rs::interface::status_line::ConditionStyles;
+use nethack_rs::interface::window::{
+    Input, InputEnded, MenuPick, PortSettings, Redraw, Signal, TextAttribute, WindowId, WindowKind,
+    WindowPort,
+};
+use nethack_rs::interface::window_helpers::NO_COLOR;
 
 const ESC: u8 = 0x1b;
 const CTRL_P: u8 = 0x10;
@@ -1497,7 +1497,7 @@ impl WindowPort for TerminalWindowPort {
 
     /// C: tty_procs
     fn capabilities(&self) -> (u64, u64) {
-        use crate::options::capabilities::*;
+        use nethack_rs::options::capabilities::*;
         (
             COLOR | HILITE_PET | INVERSE | EIGHT_BIT_INPUT,
             SELECT_SAVED
@@ -1752,7 +1752,8 @@ impl WindowPort for TerminalWindowPort {
             MenuItem {
                 selectable,
                 count: -1,
-                selected: item_flags & crate::interface::window_helpers::MENU_ITEMFLAGS_SELECTED
+                selected: item_flags
+                    & nethack_rs::interface::window_helpers::MENU_ITEMFLAGS_SELECTED
                     != 0,
                 flags: item_flags,
                 selector: accelerator,
@@ -1760,7 +1761,7 @@ impl WindowPort for TerminalWindowPort {
                 attribute: TextAttribute(attribute),
                 color,
                 text: text.as_bytes().to_vec(),
-                symbol: (glyph.glyph != crate::display::NO_GLYPH)
+                symbol: (glyph.glyph != nethack_rs::display::NO_GLYPH)
                     .then_some((glyph.tty_char, i32::from(glyph.glyph_map.color))),
                 line: None,
             },
@@ -1866,7 +1867,7 @@ impl WindowPort for TerminalWindowPort {
         // Leave the top to the messages of the start, and room for a few lines
         // between this and the questions about the hero.
         self.move_cursor(BASE, 1, 4);
-        for line in crate::program::version::copyright_lines() {
+        for line in nethack_rs::program::version::copyright_lines() {
             self.put_text(BASE, TextAttribute::NONE, line.as_bytes());
         }
         self.put_text(BASE, TextAttribute::NONE, b"");
@@ -2004,7 +2005,7 @@ impl WindowPort for TerminalWindowPort {
         if let Some(message) = self.message {
             self.clear(message);
         }
-        let Ok(text) = crate::program::data_library::read(&self.settings.data_directory, name)
+        let Ok(text) = nethack_rs::program::data_library::read(&self.settings.data_directory, name)
         else {
             self.go_home();
             self.raw_print("");
@@ -2060,7 +2061,7 @@ impl WindowPort for TerminalWindowPort {
     fn get_extended_command(&mut self) -> Result<Option<String>, InputEnded> {
         let prompt = self.settings.command_prompt.clone();
         let line = self.read_line(&prompt, true);
-        let typed = crate::interface::colors::collapsed(&line);
+        let typed = nethack_rs::interface::colors::collapsed(&line);
         if typed.is_empty() || typed == "\x1b" {
             return Ok(None);
         }

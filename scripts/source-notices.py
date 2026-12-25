@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 C_ROOT = ROOT / "reference/NetHack-5.0.1"
 SEARCH = ["src", "include", "sys/unix", "sys/share", "win/tty", "util"]
-RUST = ["src", "crates/nethack-data/src", "crates/nethack-fuzzing/src", "crates/nethack-oracle/src",
+RUST = ["src", "crates/nethack-data/src", "crates/nethack-tty/src", "crates/nethack-fuzzing/src", "crates/nethack-oracle/src",
         "crates/nethack-oracle/tests", "crates/nethack-verification/src"]
 # Files with no `C:` markers that are made from C files all the same.
 SOURCES = {

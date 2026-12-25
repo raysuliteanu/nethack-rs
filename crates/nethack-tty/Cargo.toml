@@ -1,0 +1,19 @@
+[package]
+name = "nethack-tty"
+version = "0.1.0"
+edition = "2024"
+license = "NGPL"
+description = "NetHack on a text terminal: the tty window port and the nethack program"
+publish = false
+
+[lib]
+name = "nethack_tty"
+
+[[bin]]
+name = "nethack"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2.191"
+nethack-data = { path = "../nethack-data" }
+nethack-rs = { path = "../.." }
