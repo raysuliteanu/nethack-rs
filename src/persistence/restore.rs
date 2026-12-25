@@ -2288,6 +2288,26 @@ mod tests {
         assert_eq!(panic_from(&save, used), None);
     }
 
+    /// C weighs objects in int arithmetic, which wraps for the quantity of a
+    /// damaged file.
+    #[test]
+    fn huge_stacks_are_weighed_as_c_does() {
+        use nethack_data::tables::ids::{ARROW, LARGE_BOX};
+        let save = damaged_save(|g| {
+            let arrows = g.make_object(ARROW, false, false);
+            g.objects.get_mut(arrows).quantity = i64::from(i32::MAX);
+            let box_ = g.make_object(LARGE_BOX, false, false);
+            g.objects.get_mut(box_).contents = None;
+            g.add_to_container(box_, arrows);
+            g.add_to_inventory(box_);
+        });
+        let weigh = |g: &mut Game| {
+            let box_ = carried(g, LARGE_BOX);
+            g.objects.weight(&g.catalog, box_);
+        };
+        assert_eq!(panic_from(&save, weigh), None);
+    }
+
     #[test]
     fn impossible_remembered_monsters_are_refused() {
         use crate::monster::Monster;

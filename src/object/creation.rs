@@ -2549,7 +2549,8 @@ impl ObjectStore {
 
     /// The object's weight, contents included.
     ///
-    /// C reports a quantity below 1 with impossible() and returns 0.
+    /// C reports a quantity below 1 with impossible() and returns 0. Its int
+    /// arithmetic wraps here, where a damaged file's quantity overflows it.
     /// C: mkobj.c:weight()
     pub fn weight(&self, catalog: &Catalog, object: ObjectId) -> i32 {
         let o = self.get(object);
@@ -2567,27 +2568,28 @@ impl ObjectStore {
                 let monster_size = i32::from(m.size);
                 let min_weight = (monster_size + monster_size + 1) * 100;
                 total_weight = (3 * m.corpse_weight as i32 / 2).max(min_weight);
-                total_weight *= o.quantity as i32;
+                total_weight = total_weight.wrapping_mul(o.quantity as i32);
             }
             let mut container_weight: i32 = self
                 .object_chain(o.contents)
                 .into_iter()
                 .map(|c| self.weight(catalog, c))
-                .sum();
+                .fold(0, i32::wrapping_add);
             if o.kind == BAG_OF_HOLDING {
                 container_weight = if o.cursed {
-                    container_weight * 2
+                    container_weight.wrapping_mul(2)
                 } else if o.blessed {
-                    (container_weight + 3) / 4
+                    container_weight.wrapping_add(3) / 4
                 } else {
-                    (container_weight + 1) / 2
+                    container_weight.wrapping_add(1) / 2
                 };
             }
-            return total_weight + container_weight;
+            return total_weight.wrapping_add(container_weight);
         }
         if o.kind == CORPSE && is_species {
-            let long_weight = o.quantity
-                * i64::from(catalog.monster_types[o.corpse_species as usize].corpse_weight);
+            let long_weight = o.quantity.wrapping_mul(i64::from(
+                catalog.monster_types[o.corpse_species as usize].corpse_weight,
+            ));
             let total_weight = long_weight.min(LARGEST_INT) as i32;
             return if o.nutrition_left != 0 {
                 self.eaten_portion(catalog, total_weight, object)
@@ -2595,9 +2597,10 @@ impl ObjectStore {
                 total_weight
             };
         } else if o.class == FOOD_CLASS && o.nutrition_left != 0 {
-            return self.eaten_portion(catalog, o.quantity as i32 * total_weight, object);
+            let total_weight = (o.quantity as i32).wrapping_mul(total_weight);
+            return self.eaten_portion(catalog, total_weight, object);
         } else if o.class == COIN_CLASS {
-            return (((o.quantity + 50) / 100) as i32).max(1);
+            return ((o.quantity.wrapping_add(50) / 100) as i32).max(1);
         } else if o.kind == HEAVY_IRON_BALL && o.weight != 0 {
             return o.weight as i32;
         } else if o.kind == CANDELABRUM_OF_INVOCATION && o.special != 0 {
@@ -2605,9 +2608,9 @@ impl ObjectStore {
                 + i32::from(o.special) * catalog.class_of_type(TALLOW_CANDLE).weight as i32;
         }
         if total_weight != 0 {
-            total_weight * o.quantity as i32
+            total_weight.wrapping_mul(o.quantity as i32)
         } else {
-            (o.quantity as i32 + 1) >> 1
+            (o.quantity as i32).wrapping_add(1) >> 1
         }
     }
 
