@@ -382,7 +382,9 @@ impl Game {
         if directory == PLAYGROUND
             && let Some(variable) = crate::program::playground::VARIABLE_PLAYGROUND
         {
-            let prefixes = playground.prefixes_mut().expect("a directory");
+            let prefixes = playground
+                .prefixes_mut()
+                .expect("the playground made above is a directory");
             prefixes.set(FileKind::Score, variable);
             if writes {
                 for kind in [
@@ -400,7 +402,11 @@ impl Game {
         self.program.data_dir = PathBuf::from(".");
         self.options.system_config_file = Some(PathBuf::from(SYSTEM_CONFIG));
         if writes {
-            let record = self.program.playground.path("record").expect("a directory");
+            let record = self
+                .program
+                .playground
+                .path("record")
+                .expect("the playground set above is a directory");
             let opened = std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -694,7 +700,7 @@ impl Game {
             let data_dir = self.program.data_dir.clone();
             let wizard = self.options.wizard_mode;
             if let Err(error) = self.new_game(&data_dir, wizard, Some(0)) {
-                panic!("{error}");
+                crate::end_of_game::game_panic(error);
             }
             self.announce_play_mode();
             self.move_loop_preamble(false);

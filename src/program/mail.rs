@@ -75,7 +75,12 @@ impl Game {
             return;
         }
         self.program.mail.last_check = self.clock.moves;
-        let mailbox = self.program.mail.mailbox.clone().expect("checked above");
+        let mailbox = self
+            .program
+            .mail
+            .mailbox
+            .clone()
+            .expect("a missing mailbox returned above");
         let Ok(data) = std::fs::metadata(&mailbox) else {
             return;
         };

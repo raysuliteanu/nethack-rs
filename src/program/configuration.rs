@@ -104,7 +104,10 @@ impl Program {
 /// the value is wrong.
 type Statement = fn(&mut Game, &str) -> bool;
 
-const _: () = assert!(STATEMENTS.len() < 64, "a bit for each statement");
+const _: () = assert!(
+    STATEMENTS.len() < 64,
+    "disregarded_statements has a bit for each statement"
+);
 
 /// Every statement but `OPTIONS`: its name, how much of it must be given,
 /// whether only `sysconf` can have it, and what it does.
@@ -648,7 +651,9 @@ impl Game {
             |index: usize| self.options.config.disregarded_statements >> index & 1 != 0;
         if matches_name(&collapsed, "OPTIONS", 4, true) && !disregarded(0) {
             // Spaces in values count, so this has the line as it is.
-            let (_, value) = line.split_once(['=', ':']).expect("there is a value");
+            let (_, value) = line
+                .split_once(['=', ':'])
+                .expect("the collapsed line has a separator, so the line has one");
             return self.parse_options(value, true, true);
         }
         let in_system_config =

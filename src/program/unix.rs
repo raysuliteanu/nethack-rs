@@ -188,7 +188,9 @@ pub(super) fn give_up_own_privileges() {
     // SAFETY: plain system calls. The group goes first, while the user may.
     let given_up =
         unsafe { libc::setgid(libc::getgid()) == 0 && libc::setuid(libc::getuid()) == 0 };
-    assert!(given_up, "chdirx: unable to give up permissions");
+    if !given_up {
+        crate::end_of_game::game_panic("chdirx: unable to give up permissions");
+    }
 }
 
 /// Whether the player, not just the program, may read `path`.
@@ -210,7 +212,10 @@ pub(super) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
             // SAFETY: plain system calls. The user comes first, who may be needed
             // to set the group.
             let restored = unsafe { libc::seteuid(self.0) == 0 && libc::setegid(self.1) == 0 };
-            assert!(restored, "the program may take its own rights again");
+            assert!(
+                restored,
+                "a process may always set its effective ids back to its saved ones"
+            );
         }
     }
     // SAFETY: plain system calls.
@@ -219,7 +224,10 @@ pub(super) fn with_player_rights<T>(action: impl FnOnce() -> T) -> T {
         let dropped = libc::setegid(libc::getgid()) == 0 && libc::seteuid(libc::getuid()) == 0;
         (rights, dropped)
     };
-    assert!(dropped, "the program may give its rights up");
+    assert!(
+        dropped,
+        "a process may always set its effective ids to its real ones"
+    );
     let result = action();
     drop(rights);
     result

@@ -253,7 +253,10 @@ impl Playground {
     pub fn read(&self, name: &str) -> std::io::Result<Vec<u8>> {
         match self {
             Self::Memory(files) => files.get(name).cloned().ok_or_else(missing),
-            Self::Directory { .. } => std::fs::read(self.path(name).expect("a directory")),
+            Self::Directory { .. } => std::fs::read(
+                self.path(name)
+                    .expect("path() names the files of a directory"),
+            ),
         }
     }
 
@@ -269,7 +272,9 @@ impl Playground {
                 options.write(true).create(true).truncate(true);
                 #[cfg(unix)]
                 std::os::unix::fs::OpenOptionsExt::mode(&mut options, FILE_MODE);
-                let path = self.path(name).expect("a directory");
+                let path = self
+                    .path(name)
+                    .expect("path() names the files of a directory");
                 options.open(path)?.write_all(contents)
             }
         }
@@ -288,7 +293,10 @@ impl Playground {
             Self::Directory { .. } => std::fs::OpenOptions::new()
                 .append(true)
                 .create(create)
-                .open(self.path(name).expect("a directory"))?
+                .open(
+                    self.path(name)
+                        .expect("path() names the files of a directory"),
+                )?
                 .write_all(text),
         }
     }
@@ -296,7 +304,10 @@ impl Playground {
     pub(crate) fn remove(&mut self, name: &str) -> std::io::Result<()> {
         match self {
             Self::Memory(files) => files.remove(name).map(drop).ok_or_else(missing),
-            Self::Directory { .. } => std::fs::remove_file(self.path(name).expect("a directory")),
+            Self::Directory { .. } => std::fs::remove_file(
+                self.path(name)
+                    .expect("path() names the files of a directory"),
+            ),
         }
     }
 
@@ -308,8 +319,10 @@ impl Playground {
                 Ok(())
             }
             Self::Directory { .. } => std::fs::rename(
-                self.path(from).expect("a directory"),
-                self.path(to).expect("a directory"),
+                self.path(from)
+                    .expect("path() names the files of a directory"),
+                self.path(to)
+                    .expect("path() names the files of a directory"),
             ),
         }
     }
@@ -518,7 +531,7 @@ impl Game {
     fn mark_game_as_running(&mut self) {
         let process_id = self.program.process_id.to_le_bytes();
         if let Err(why) = self.write_level_file(0, &process_id) {
-            panic!("{why}");
+            crate::end_of_game::game_panic(why);
         }
     }
 
@@ -691,7 +704,7 @@ impl Program {
                 return removed.is_ok();
             }
         }
-        unreachable!("the last file is that of ledger 0")
+        unreachable!("the loop ends with ledger 0, which returns")
     }
 
     /// Reads the file of level `ledger`, or says why it can't.
