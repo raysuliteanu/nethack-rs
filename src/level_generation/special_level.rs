@@ -214,7 +214,7 @@ impl Game {
         self.level_generation
             .level_script
             .as_mut()
-            .expect("just made")
+            .expect("the branch above made it if it was missing")
     }
 
     /// Loads and runs level file `name` and finishes its level. C reports
@@ -283,7 +283,10 @@ impl Game {
                 if !self.set_terrain_and_lit_if_allowed(x, y, filling, lit) {
                     continue;
                 }
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y stay inside the maze bounds, on the map");
                 cell.door_flags = 0;
                 cell.horizontal = false;
                 cell.room_no = 0;
@@ -297,7 +300,10 @@ impl Game {
     pub(crate) fn fill_swamp(&mut self, foreground: i8, background: i8, lit: i8) {
         self.fill_solid(background, lit);
         let terrain = |game: &Game, x: i16, y: i16| {
-            game.level.cell(Coord { x, y }).expect("on the map").terrain as i8
+            game.level
+                .cell(Coord { x, y })
+                .expect("the swamp's loops stay inside the maze bounds, on the map")
+                .terrain as i8
         };
         let mut x = 2;
         while x <= self.level_generation.maze_max_x.min(COLNO as i16 - 2) {
@@ -426,7 +432,11 @@ impl Game {
     fn remove_boundary_symbols(&mut self) {
         let has_bounds = (0..COLNO as i16 - 1).any(|x| {
             (0..ROWNO as i16 - 1).any(|y| {
-                self.level.cell(Coord { x, y }).expect("on the map").terrain == Terrain::CrossWall
+                self.level
+                    .cell(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows")
+                    .terrain
+                    == Terrain::CrossWall
             })
         });
         if !has_bounds {
@@ -435,7 +445,10 @@ impl Game {
         for x in 0..self.level_generation.maze_max_x {
             for y in 0..self.level_generation.maze_max_y {
                 let marked = self.des_coder().script_set_locations[cell_index(x, y)];
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y stay inside the maze bounds, on the map");
                 if cell.terrain == Terrain::CrossWall && marked {
                     cell.terrain = Terrain::Room;
                 }
@@ -449,7 +462,11 @@ impl Game {
         use nethack_data::tables::ids::{BOULDER, MAGIC_PORTAL, VIBRATING_SQUARE};
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+                let t = self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows")
+                    .terrain;
                 // C IS_LAVA() and IS_POOL()
                 if !matches!(
                     t,
@@ -493,7 +510,10 @@ impl Game {
         use nethack_data::tables::ids::BOULDER;
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 if cell.terrain == Terrain::Stone
                     && cell.door_flags & (W_NONDIGGABLE | W_NONPASSWALL) != 0
                 {
@@ -528,7 +548,10 @@ impl Game {
         for x in 0..COLNO as i16 {
             for y in 0..ROWNO as i16 {
                 let marked = self.des_coder().script_set_locations[cell_index(x, y)];
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 if cell.terrain <= Terrain::DrawbridgeWall && !marked {
                     cell.door_flags |= W_NONDIGGABLE | W_NONPASSWALL;
                 }
@@ -1086,9 +1109,10 @@ impl Game {
                 }
                 self.hero_on_new_position(x, y);
             }
-            LR_PORTAL => {
-                self.make_portal(Coord { x, y }, level.expect("a portal has a destination"))
-            }
+            LR_PORTAL => self.make_portal(
+                Coord { x, y },
+                level.expect("fixup_special() gives a portal's region its level"),
+            ),
             LR_DOWNSTAIR | LR_UPSTAIR => {
                 self.place_stairs(Coord { x, y }, region_type == LR_UPSTAIR, false)
             }
@@ -1303,7 +1327,7 @@ impl Game {
                             x: wall_x,
                             y: wall_y,
                         })
-                        .expect("isok")
+                        .expect("on_map() was checked for the wall first")
                         .terrain = Terrain::SecretDoor;
                     return true;
                 }
@@ -1341,7 +1365,7 @@ impl Game {
         let wall_info = |game: &Game, x: i16, y: i16| {
             game.level
                 .cell(Coord { x, y })
-                .expect("on the map")
+                .expect("Baalzebub's lair has its walls inside the map's edges, so the scans stay on it")
                 .door_flags
         };
         let (mut in_x1, mut in_y1) = (0, 0);
@@ -1379,11 +1403,15 @@ impl Game {
         let mut second_excluded: Option<Coord> = None;
         for x in in_x1..=in_x2 {
             for y in in_y1..=in_y2 {
-                let t = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+                let t = self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("the lair's bounds were found on the map above")
+                    .terrain;
                 if t == Terrain::Pool {
                     self.level
                         .cell_mut(Coord { x, y })
-                        .expect("on the map")
+                        .expect("the lair's bounds were found on the map above")
                         .terrain = Terrain::HorizontalWall;
                     if first_excluded.is_none() {
                         first_excluded = Some(Coord { x, y });
@@ -1437,10 +1465,13 @@ impl Game {
             } else {
                 Terrain::BottomLeftCorner
             };
-            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = corner;
+            self.level
+                .cell_mut(Coord { x, y })
+                .expect("terrain() found a wall there, on the map")
+                .terrain = corner;
             self.level
                 .cell_mut(Coord { x, y: y + 1 })
-                .expect("isok")
+                .expect("terrain() found a wall there, on the map")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
             if let Some(m) = self.level.monster_at_position(x, y) {
@@ -1459,10 +1490,13 @@ impl Game {
             } else {
                 Terrain::TopLeftCorner
             };
-            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = corner;
+            self.level
+                .cell_mut(Coord { x, y })
+                .expect("terrain() found a wall there, on the map")
+                .terrain = corner;
             self.level
                 .cell_mut(Coord { x, y: y - 1 })
-                .expect("isok")
+                .expect("terrain() found a wall there, on the map")
                 .terrain = Terrain::HorizontalWall;
             // Something at the temporary pool.
             if let Some(m) = self.level.monster_at_position(x, y) {
@@ -1495,7 +1529,7 @@ impl Game {
                     let name = r
                         .destination_name
                         .as_deref()
-                        .expect("a portal names its level");
+                        .expect("the level scripts name the level of every portal");
                     let level_address = if name.as_bytes().first().is_some_and(u8::is_ascii_digit) {
                         // "Chutes and ladders".
                         crate::dungeon::LevelAddress {
@@ -1507,7 +1541,7 @@ impl Game {
                             .named_levels
                             .get(name)
                             .copied()
-                            .expect("a portal goes to a known level")
+                            .expect("a portal's level is one that the dungeon names")
                     };
                     self.place_level_region(r.area, r.excluded_area, r.kind, Some(level_address))?;
                 }
@@ -1588,7 +1622,9 @@ impl Level {
                 } else {
                     filling
                 };
-                self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
+                self.cell_mut(Coord { x, y })
+                    .expect("callers pass bounds on the map")
+                    .terrain = terrain;
             }
         }
     }
@@ -1599,7 +1635,10 @@ impl Level {
     fn link_doors_rooms(&mut self) {
         for y in 0..ROWNO as i16 {
             for x in 0..COLNO as i16 {
-                let t = self.cell(Coord { x, y }).expect("on the map").terrain;
+                let t = self
+                    .cell(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows")
+                    .terrain;
                 if t != Terrain::Door && t != Terrain::SecretDoor {
                     continue;
                 }
@@ -1637,7 +1676,10 @@ impl Level {
     /// C: mkmaze.c:bad_location()
     fn bad_location(&self, at: Coord, excluded: [i16; 4]) -> bool {
         let Coord { x, y } = at;
-        let t = self.cell(Coord { x, y }).expect("on the map").terrain;
+        let t = self
+            .cell(Coord { x, y })
+            .expect("place_level_region() clamps the spot's area to the map")
+            .terrain;
         self.occupied(Coord { x, y })
             || (x >= excluded[0] && x <= excluded[2] && y >= excluded[1] && y <= excluded[3])
             || !((t == Terrain::Corridor && self.is_maze)
@@ -1660,7 +1702,11 @@ impl Catalog {
 
 /// C: sp_lev.c:floodfillchk_match_accessible()
 fn flood_fill_accessible(game: &Game, x: i16, y: i16) -> bool {
-    let terrain = game.level.cell(Coord { x, y }).expect("isok").terrain;
+    let terrain = game
+        .level
+        .cell(Coord { x, y })
+        .expect("the flood fill visits only spots on the map")
+        .terrain;
     // C macro: rm.h:ACCESSIBLE()
     terrain >= Terrain::Door || terrain == Terrain::SecretDoor || terrain == Terrain::SecretCorridor
 }

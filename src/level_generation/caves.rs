@@ -58,18 +58,24 @@ pub struct LevelInit {
 
 impl Level {
     pub(super) fn terrain_on_map(&self, x: i16, y: i16) -> Terrain {
-        self.cell(Coord { x, y }).expect("on the map").terrain
+        self.cell(Coord { x, y })
+            .expect("callers pass a spot of the map array, as C's levl[][] needs")
+            .terrain
     }
 
     pub(crate) fn set_terrain_at(&mut self, x: i16, y: i16, terrain: Terrain) {
-        self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
+        self.cell_mut(Coord { x, y })
+            .expect("callers pass a spot of the map array, as C's levl[][] needs")
+            .terrain = terrain;
     }
 
     /// C: mkmap.c:init_map()
     fn init_map(&mut self, background: Terrain) {
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 cell.room_no = NO_ROOM;
                 cell.terrain = background;
                 cell.lit = false;
@@ -186,7 +192,9 @@ impl Level {
                         || (background == Terrain::Tree && t == background)
                         || (walled && t.is_wall())
                     {
-                        self.cell_mut(Coord { x, y }).expect("on the map").lit = true;
+                        self.cell_mut(Coord { x, y })
+                            .expect("x and y run over the map's columns and rows")
+                            .lit = true;
                     }
                 }
             }
@@ -198,7 +206,9 @@ impl Level {
         // frozen pool rather than a frozen moat.
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 if cell.terrain == Terrain::LavaPool {
                     cell.lit = true;
                 } else if cell.terrain == Terrain::Ice {
@@ -212,7 +222,9 @@ impl Level {
     fn join_map_cleanup(&mut self) {
         for x in 1..COLNO as i16 {
             for y in 0..ROWNO as i16 {
-                self.cell_mut(Coord { x, y }).expect("on the map").room_no = NO_ROOM;
+                self.cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows")
+                    .room_no = NO_ROOM;
             }
         }
         self.rooms.clear();
@@ -227,14 +239,20 @@ impl Game {
     fn join_map(&mut self, background: Terrain, foreground: Terrain) {
         'joinm: for x in 2..=WIDTH {
             for y in 1..HEIGHT {
-                let cell = *self.level.cell(Coord { x, y }).expect("on the map");
+                let cell = *self
+                    .level
+                    .cell(Coord { x, y })
+                    .expect("x and y stay inside WIDTH and HEIGHT, on the map");
                 if cell.terrain != foreground || cell.room_no != NO_ROOM {
                     continue;
                 }
                 let room_number = self.level.rooms.len() + ROOMOFFSET;
                 // C keeps room numbers in 6 bits; its fill would not stop
                 // with more.
-                assert!(room_number < 64, "join_map: more areas than room numbers");
+                assert!(
+                    room_number < 64,
+                    "the level scripts' maps have fewer areas than C's 6-bit room numbers hold"
+                );
                 let room_number = room_number as u8;
                 let mut bounds = crate::level_generation::rooms::Rect {
                     low_x: x,
@@ -267,7 +285,7 @@ impl Game {
                                     x: spot_x,
                                     y: spot_y,
                                 })
-                                .expect("on the map");
+                                .expect("flood_fill_room() keeps an area's bounds on the map");
                             if cell.room_no == room_number {
                                 cell.terrain = background;
                                 cell.room_no = NO_ROOM;

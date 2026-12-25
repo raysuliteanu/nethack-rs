@@ -332,7 +332,7 @@ impl Game {
                 .hero_extras
                 .role
                 .file_code
-                .expect("role_init() chose a role");
+                .expect("every role has a file code, and role_init() chose one");
             let loca = self.topology.named_levels["x-loca"];
             let half = if address.level < loca.level { "a" } else { "b" };
             return self.make_maze(data_dir, &format!("{file_code}-fil{half}"));
@@ -341,7 +341,7 @@ impl Game {
             .topology
             .named_levels
             .get("medusa")
-            .expect("init_dungeons() places Medusa");
+            .expect("a game's dungeon names the Medusa level");
         let below_medusa = address.dungeon == medusa.dungeon
             && self.topology.depth(address) > self.topology.depth(*medusa);
         if self.topology.in_hell(address) {
@@ -828,7 +828,7 @@ impl Game {
             self.set_terrain_if_allowed(x, y, crate::dungeon::level::Terrain::Stairs as i8);
             self.level
                 .cell_mut(Coord { x, y })
-                .expect("on the map")
+                .expect("the branch's spot was picked on the map above")
                 .door_flags = if goes_up {
                 crate::dungeon::level::LA_UP
             } else {
@@ -866,7 +866,7 @@ impl DungeonTopology {
         self.connections
             .iter()
             .position(|branch| branch.id == id)
-            .expect("just inserted")
+            .expect("insert_connection() just added the branch with this id")
     }
 }
 
@@ -882,7 +882,10 @@ impl Game {
         // A "blessed" fountain, which affects drinking from it (C
         // `blessedftn`, which shares `horizontal`).
         if self.rng.below(7) == 0 {
-            self.level.cell_mut(m).expect("in the room").horizontal = true;
+            self.level
+                .cell_mut(m)
+                .expect("find_ok_room_position() picked a spot in the room")
+                .horizontal = true;
         }
         self.level.fountain_count = self.level.fountain_count.wrapping_add(1);
     }
@@ -916,7 +919,10 @@ impl Game {
             0 => 2,
             _ => 4,
         };
-        self.level.cell_mut(m).expect("in the room").door_flags = altar_mask;
+        self.level
+            .cell_mut(m)
+            .expect("find_ok_room_position() picked a spot in the room")
+            .door_flags = altar_mask;
     }
 
     /// A grave with an epitaph, perhaps with buried treasure and a bell.
@@ -1087,14 +1093,22 @@ impl Game {
                         (_, spot) = self
                             .level
                             .random_room_free_spot(current_room, &mut self.rng);
-                        let terrain = self.level.cell(spot).expect("in the room").terrain;
+                        let terrain = self
+                            .level
+                            .cell(spot)
+                            .expect("random_room_free_spot() picks a spot in the room")
+                            .terrain;
                         if !(terrain != crate::dungeon::level::Terrain::Room
                             && self.rng.below(40) == 0)
                         {
                             break;
                         }
                     }
-                    if self.level.cell(spot).expect("in the room").terrain
+                    if self
+                        .level
+                        .cell(spot)
+                        .expect("random_room_free_spot() picks a spot in the room")
+                        .terrain
                         == crate::dungeon::level::Terrain::Room
                     {
                         self.make_engraving_at(
@@ -1343,7 +1357,7 @@ impl Game {
                 .definition
                 .proto_file
                 .clone()
-                .expect("makemaz(\"\") is for proto-file dungeons");
+                .expect("a level with no name of its own is in a dungeon with a proto file");
             if dungeon.level_count > 1 {
                 if variant_count > 0 {
                     format!("{proto}{}-{}", address.level, self.rng.roll(variant_count))
@@ -1384,7 +1398,10 @@ impl Game {
             "mkstairs: bogus stair attempt at <{x},{y}>"
         );
         if force {
-            self.level.cell_mut(Coord { x, y }).expect("isok").terrain = Terrain::Room;
+            self.level
+                .cell_mut(Coord { x, y })
+                .expect("the assert above checked that the spot is on the map")
+                .terrain = Terrain::Room;
         }
         // C reports stairs on anything but floor, corridor or ice with
         // impossible().
@@ -1403,7 +1420,7 @@ impl Game {
         self.set_terrain_if_allowed(x, y, Terrain::Stairs as i8);
         self.level
             .cell_mut(Coord { x, y })
-            .expect("isok")
+            .expect("the assert above checked that the spot is on the map")
             .door_flags = if up {
             crate::dungeon::level::LA_UP
         } else {
@@ -1422,7 +1439,10 @@ impl Game {
         let (min_x, min_y, max_x, max_y) = self.level.extents();
         for x in 0..crate::dungeon::level::COLNO as i16 {
             for y in 0..crate::dungeon::level::ROWNO as i16 {
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 if cell.terrain <= crate::dungeon::level::Terrain::DrawbridgeWall {
                     if y <= min_y || y >= max_y || x <= min_x || x >= max_x {
                         cell.door_flags |= W_NONDIGGABLE;
@@ -1457,7 +1477,10 @@ impl Game {
         }
         let water_level = self.topology.is_named(address, "water");
         let terrain = |game: &Game, x: i16, y: i16| {
-            game.level.cell(Coord { x, y }).expect("on the map").terrain
+            game.level
+                .cell(Coord { x, y })
+                .expect("the loops below keep x and y and their neighbours on the map")
+                .terrain
         };
         for x in 2..crate::dungeon::level::COLNO as i16 - 2 {
             for y in 1..crate::dungeon::level::ROWNO as i16 - 1 {
@@ -1522,7 +1545,7 @@ impl Game {
                 } else if self
                     .level
                     .cell(Coord { x, y })
-                    .expect("on the map")
+                    .expect("the loops keep x and y and their neighbours on the map")
                     .door_flags
                     & crate::dungeon::level::W_NONDIGGABLE
                     == 0

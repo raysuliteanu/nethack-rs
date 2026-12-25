@@ -65,7 +65,7 @@ impl CorridorHooks for LevelOneHooks {
     }
 
     fn door_mimic(&mut self, _: &mut Level, _: &mut GameRng, _: Coord) {
-        unreachable!("door mimics need level difficulty 9");
+        unreachable!("this context's difficulty is 1, and door mimics need 9");
     }
 }
 
@@ -282,7 +282,7 @@ impl Level {
 
             let terrain = self
                 .cell(Coord { x: xx, y: yy })
-                .expect("corridor position in bounds")
+                .expect("the check above keeps the corridor inside the map's edges")
                 .terrain;
             if terrain == boundary_terrain {
                 point_count += 1;
@@ -290,11 +290,11 @@ impl Level {
                     && Self::maybe_secret_door(100, hooks.door_context().depth, rng)
                 {
                     self.cell_mut(Coord { x: xx, y: yy })
-                        .expect("corridor position in bounds")
+                        .expect("the check above keeps the corridor inside the map's edges")
                         .terrain = Terrain::SecretCorridor;
                 } else {
                     self.cell_mut(Coord { x: xx, y: yy })
-                        .expect("corridor position in bounds")
+                        .expect("the check above keeps the corridor inside the map's edges")
                         .terrain = corridor_terrain;
                     if may_dead_end && rng.below(50) == 0 {
                         hooks.boulder(self, rng, Coord { x: xx, y: yy });
@@ -603,7 +603,9 @@ impl Level {
                 Some(crate::dungeon::level::RoomKind::Shop),
             )
             .is_empty();
-        let cell = self.cell_mut(position).expect("door position in bounds");
+        let cell = self
+            .cell_mut(position)
+            .expect("a door goes in a room's wall, which is on the map");
         // Avoid secret doors on already made doors.
         if !cell.terrain.is_wall() {
             door_type = Terrain::Door;
@@ -744,7 +746,9 @@ impl Level {
             for y in room.low_y - 1..=room.high_y + 1 {
                 let position = Coord { x, y };
                 if matches!(
-                    self.cell(position).expect("room perimeter").terrain,
+                    self.cell(position)
+                        .expect("a room's walls are on the map")
+                        .terrain,
                     Terrain::Door | Terrain::SecretDoor
                 ) {
                     self.maybe_add_door(position, reference);
@@ -786,8 +790,11 @@ impl Level {
         let far_door = self.find_door_position(room_index, &room, direction, rng)?;
         let (xx, yy) = (far_door.x, far_door.y);
         let terrain = |y: i16| {
-            crate::dungeon::level::is_on_map(xx, y)
-                .then(|| self.cell(Coord { x: xx, y }).expect("isok").terrain)
+            crate::dungeon::level::is_on_map(xx, y).then(|| {
+                self.cell(Coord { x: xx, y })
+                    .expect("is_on_map() was checked first")
+                    .terrain
+            })
         };
         let ok = terrain(yy + dy) == Some(Terrain::Stone)
             && terrain(yy - dy).is_some_and(|t| {
@@ -882,7 +889,10 @@ impl crate::game::Game {
             };
             let niche = Coord { x: xx, y: yy + dy };
             if trap_type != NO_TRAP || self.rng.below(4) == 0 {
-                self.level.cell_mut(niche).expect("isok").terrain = Terrain::SecretCorridor;
+                self.level
+                    .cell_mut(niche)
+                    .expect("place_niche() found stone there, on the map")
+                    .terrain = Terrain::SecretCorridor;
                 if trap_type != NO_TRAP {
                     if matches!(
                         trap_type,
@@ -912,7 +922,10 @@ impl crate::game::Game {
                 }
                 self.place_door_in_game(room_index, Coord { x: xx, y: yy }, Terrain::SecretDoor);
             } else {
-                self.level.cell_mut(niche).expect("isok").terrain = Terrain::Corridor;
+                self.level
+                    .cell_mut(niche)
+                    .expect("place_niche() found stone there, on the map")
+                    .terrain = Terrain::Corridor;
                 if self.rng.below(7) != 0 {
                     let door = if self.rng.below(5) != 0 {
                         Terrain::SecretDoor

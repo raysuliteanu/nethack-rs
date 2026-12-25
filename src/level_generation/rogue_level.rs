@@ -64,7 +64,10 @@ impl Game {
         level.add_door(room_count, at, &mut rng, self);
         self.level = level;
         self.rng = rng;
-        self.level.cell_mut(at).expect("on the map").door_flags = D_NODOOR;
+        self.level
+            .cell_mut(at)
+            .expect("the rogue level's rooms and their doors lie on the map")
+            .door_flags = D_NODOOR;
     }
 
     /// Where a corridor leaves section `(x, y)`: by a doorway in its
@@ -363,7 +366,9 @@ impl Level {
         } else {
             Terrain::SecretCorridor
         };
-        self.cell_mut(Coord { x, y }).expect("on the map").terrain = terrain;
+        self.cell_mut(Coord { x, y })
+            .expect("corridors join doors of the rogue level's rooms, on the map")
+            .terrain = terrain;
     }
 
     /// Joins two points by a corridor with one bend in its middle.

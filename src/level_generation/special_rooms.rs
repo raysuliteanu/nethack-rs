@@ -26,6 +26,7 @@ use crate::display::AM_SHRINE;
 use crate::dungeon::level::{
     D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROOM_OFFSET, RoomKind, Terrain,
 };
+use crate::end_of_game::game_panic;
 use crate::game::Options;
 use crate::game::{Catalog, Game, MonsterId};
 use crate::level_generation::FILL_NORMAL;
@@ -160,7 +161,7 @@ impl Game {
                 for y in room.low_y - 1..=room.high_y + 1 {
                     self.level
                         .cell_mut(Coord { x, y })
-                        .expect("room in bounds")
+                        .expect("a room and its walls are on the map")
                         .lit = true;
                 }
             }
@@ -189,8 +190,8 @@ impl Game {
                 }
             }
         };
-        self.level.rooms[index].kind =
-            RoomKind::from_c(RoomKind::Shop as u8 + i as u8).expect("a shop type");
+        self.level.rooms[index].kind = RoomKind::from_c(RoomKind::Shop as u8 + i as u8)
+            .expect("i indexes SHTYPES, whose kinds follow RoomKind::Shop");
         self.level
             .topologize_by_reference(crate::dungeon::level::RoomHandle::Room(index));
         self.level.rooms[index].fill = FILL_NORMAL;
@@ -217,7 +218,7 @@ impl Game {
                         x: spot_x,
                         y: spot_y,
                     };
-                    let cell = *self.level.cell(position).expect("room in bounds");
+                    let cell = *self.level.cell(position).expect("a room is on the map");
                     if cell.terrain < Terrain::Room || cell.room_no != room_number {
                         continue;
                     }
@@ -231,7 +232,10 @@ impl Game {
                     }
                     if (spot_x + spot_y) % 2 != 0 {
                         self.level.delete_engraving_at(spot_x, spot_y);
-                        self.level.cell_mut(position).expect("in bounds").terrain = Terrain::Pool;
+                        self.level
+                            .cell_mut(position)
+                            .expect("a room is on the map")
+                            .terrain = Terrain::Pool;
                         if eel_count == 0 || self.rng.below(4) == 0 {
                             // Not mkclass(), which might make a kraken.
                             let eel = if self.rng.below(5) != 0 {
@@ -279,11 +283,20 @@ impl Game {
         self.level.rooms[index].kind = RoomKind::Temple;
         // In temples, shrines are blessed altars in the center of the room.
         let spot = self.level.shrine_position(&mut self.rng, index);
-        self.level.cell_mut(spot).expect("in the room").terrain = Terrain::Altar;
+        self.level
+            .cell_mut(spot)
+            .expect("shrine_position() picked a spot in the room")
+            .terrain = Terrain::Altar;
         let altar_mask = self.hero.induced_align(&self.topology, &mut self.rng, 80);
-        self.level.cell_mut(spot).expect("in the room").door_flags = altar_mask as u8;
+        self.level
+            .cell_mut(spot)
+            .expect("shrine_position() picked a spot in the room")
+            .door_flags = altar_mask as u8;
         self.init_priest(index, spot, false);
-        self.level.cell_mut(spot).expect("in the room").door_flags |= AM_SHRINE;
+        self.level
+            .cell_mut(spot)
+            .expect("shrine_position() picked a spot in the room")
+            .door_flags |= AM_SHRINE;
         self.level.has_temple = true;
     }
 
@@ -328,7 +341,11 @@ impl Game {
         ) else {
             return;
         };
-        let altar_mask = self.level.cell(shrine).expect("in the room").door_flags;
+        let altar_mask = self
+            .level
+            .cell(shrine)
+            .expect("a shrine is a spot of its temple, on the map")
+            .door_flags;
         let shrine_alignment = match altar_mask & 7 {
             0 => crate::game::A_NONE,
             4 => 1,
@@ -340,7 +357,7 @@ impl Game {
             .extensions
             .as_mut()
             .and_then(|x| x.priest.as_mut())
-            .expect("MM_EPRI made EPRI");
+            .expect("make_monster() with MM_EPRI gives the priest its record");
         priest_info.shrine_room = (index as u8 + ROOM_OFFSET) as i8;
         priest_info.shrine_alignment = shrine_alignment;
         priest_info.shrine_position = shrine;
@@ -555,7 +572,11 @@ impl Game {
                 if self.level.is_maze {
                     'search: for x in shop_room.low_x..=shop_room.high_x {
                         for y in shop_room.low_y..=shop_room.high_y {
-                            if self.level.cell(Coord { x, y }).expect("in room").terrain
+                            if self
+                                .level
+                                .cell(Coord { x, y })
+                                .expect("a room is on the map")
+                                .terrain
                                 == Terrain::Throne
                             {
                                 (throne_x, throne_y, placed) = (x, y, true);
@@ -589,7 +610,7 @@ impl Game {
                             x: throne_x,
                             y: throne_y,
                         })
-                        .expect("in room");
+                        .expect("a room's center is in it, on the map");
                     if cell.room_no != room_number || cell.edge {
                         let (_, spot) = self.level.random_room_free_spot(reference, &mut self.rng);
                         (throne_x, throne_y) = (spot.x, spot.y);
@@ -608,7 +629,7 @@ impl Game {
                         x: spot_x,
                         y: spot_y,
                     })
-                    .expect("in room");
+                    .expect("a room is on the map");
                 let d = door(self);
                 if shop_room.irregular {
                     if cell.room_no != room_number
@@ -748,7 +769,7 @@ impl Game {
                         x: throne_x,
                         y: throne_y,
                     })
-                    .expect("in room")
+                    .expect("the throne's spot is in the room, on the map")
                     .terrain = Terrain::Throne;
                 let (_, spot) = self.level.random_room_free_spot(reference, &mut self.rng);
                 let gold = self.make_object(GOLD_PIECE, true, false);
@@ -791,14 +812,20 @@ impl Game {
         };
         // No doorways without doors, and no trapped doors, in shops.
         let first_door = self.level.doors[self.level.room(reference).first_door];
-        let cell = self.level.cell_mut(first_door).expect("door on the map");
+        let cell = self
+            .level
+            .cell_mut(first_door)
+            .expect("a room's doors are in its walls, on the map");
         if cell.door_flags == D_NODOOR {
             cell.door_flags = D_ISOPEN;
         }
         if cell.terrain == Terrain::SecretDoor {
             self.secret_door_to_door(first_door);
         }
-        let cell = self.level.cell_mut(first_door).expect("door on the map");
+        let cell = self
+            .level
+            .cell_mut(first_door)
+            .expect("a room's doors are in its walls, on the map");
         if cell.door_flags & D_TRAPPED != 0 {
             cell.door_flags = D_LOCKED;
         }
@@ -838,14 +865,14 @@ impl Game {
             let terrain = self
                 .level
                 .cell(Coord { x: m, y: n })
-                .expect("by the door")
+                .expect("the spot inside the shop's door is in the shop, on the map")
                 .terrain;
             if terrain != Terrain::Corridor && terrain != Terrain::Room {
                 let room = self.topology.is_special(self.hero.level).is_some()
                     || !self.level.in_rooms(m, n, None).is_empty();
                 self.level
                     .cell_mut(Coord { x: m, y: n })
-                    .expect("by the door")
+                    .expect("the spot inside the shop's door is in the shop, on the map")
                     .terrain = if room {
                     Terrain::Room
                 } else {
@@ -920,7 +947,10 @@ impl Game {
     pub(crate) fn secret_door_to_door(&mut self, position: Coord) {
         use crate::display::WM_MASK;
         let rogue = self.topology.is_named(self.hero.level, "rogue");
-        let cell = self.level.cell_mut(position).expect("on the map");
+        let cell = self
+            .level
+            .cell_mut(position)
+            .expect("callers pass the spot of a secret door on the map");
         let mut new_mask = cell.door_flags & !WM_MASK;
         if rogue {
             // Rogue had no doors, only doorways.
@@ -963,7 +993,7 @@ impl Game {
             .extensions
             .as_mut()
             .and_then(|x| x.shopkeeper.as_mut())
-            .expect("MM_ESHK made ESHK");
+            .expect("make_monster() with MM_ESHK gives the shopkeeper its record");
         shopkeeper_info.shop_room = room_number as i8;
         shopkeeper_info.shop_type = shop_type;
         shopkeeper_info.shop_level = hero_level;
@@ -1072,7 +1102,7 @@ impl Game {
             .extensions
             .as_mut()
             .and_then(|x| x.shopkeeper.as_mut())
-            .expect("a shopkeeper has ESHK");
+            .expect("init_shopkeeper() made the shopkeeper with MM_ESHK");
         // C copies into a PL_NSIZ buffer.
         shopkeeper_info.name = shopkeeper_name.chars().take(PL_NSIZ - 1).collect();
     }
@@ -1273,7 +1303,9 @@ impl Level {
                 let (x, y) = (spot_x + dx, spot_y + dy);
                 crate::dungeon::level::is_on_map(x, y)
                     && matches!(
-                        self.cell(Coord { x, y }).expect("isok").terrain,
+                        self.cell(Coord { x, y })
+                            .expect("is_on_map() was checked first")
+                            .terrain,
                         Terrain::Door | Terrain::SecretDoor
                     )
             })
@@ -1294,7 +1326,7 @@ impl Level {
                 x: spot_x,
                 y: spot_y,
             })
-            .expect("in room");
+            .expect("the spot is in the shop, on the map");
         let d = self.doors[door_index];
         if shop_room.irregular {
             if cell.edge
@@ -1382,7 +1414,9 @@ impl Level {
             y += 1;
         }
         let center = Coord { x, y };
-        let cell = self.cell(center).expect("in the room");
+        let cell = self
+            .cell(center)
+            .expect("a room's center is in it, on the map");
         if cell.room_no != index as u8 + crate::dungeon::level::ROOM_OFFSET
             || !matches!(cell.terrain, Terrain::Room | Terrain::Ice | Terrain::Cloud)
         {
@@ -1425,7 +1459,9 @@ impl Catalog {
             .iter()
             .map(|&i| i32::from(self.object_types.types[i].probability))
             .sum();
-        assert!(max_probability >= 1, "shkveg no veggy objects");
+        if max_probability < 1 {
+            game_panic("shkveg no veggy objects");
+        }
         let mut prob = rng.roll(max_probability);
         let mut j = 0;
         let mut i = ok[0];

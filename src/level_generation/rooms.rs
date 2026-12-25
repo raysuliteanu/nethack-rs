@@ -366,21 +366,25 @@ impl Level {
             for yy in top - 1..=bottom + 1 {
                 if lit {
                     self.cell_mut(Coord { x: xx, y: yy })
-                        .expect("subroom perimeter")
+                        .expect("the level scripts fit a subroom in its parent room, on the map")
                         .lit = true;
                 }
             }
         }
         for xx in left - 1..=right + 1 {
             for yy in [top - 1, bottom + 1] {
-                let cell = self.cell_mut(Coord { x: xx, y: yy }).expect("subroom wall");
+                let cell = self
+                    .cell_mut(Coord { x: xx, y: yy })
+                    .expect("the level scripts fit a subroom in its parent room, on the map");
                 cell.terrain = Terrain::HorizontalWall;
                 cell.horizontal = true;
             }
         }
         for xx in [left - 1, right + 1] {
             for yy in top..=bottom {
-                let cell = self.cell_mut(Coord { x: xx, y: yy }).expect("subroom wall");
+                let cell = self
+                    .cell_mut(Coord { x: xx, y: yy })
+                    .expect("the level scripts fit a subroom in its parent room, on the map");
                 cell.terrain = Terrain::VerticalWall;
                 cell.horizontal = false;
             }
@@ -388,7 +392,7 @@ impl Level {
         for xx in left..=right {
             for yy in top..=bottom {
                 self.cell_mut(Coord { x: xx, y: yy })
-                    .expect("subroom interior")
+                    .expect("the level scripts fit a subroom in its parent room, on the map")
                     .terrain = Terrain::Room;
             }
         }
@@ -473,7 +477,9 @@ impl Level {
         if lit {
             for x in left - 1..=right + 1 {
                 for y in top - 1..=bottom + 1 {
-                    self.cell_mut(Coord { x, y }).expect("room in bounds").lit = true;
+                    self.cell_mut(Coord { x, y })
+                        .expect("the clamps above keep the room and its walls on the map")
+                        .lit = true;
                 }
             }
         }
@@ -736,7 +742,7 @@ impl Level {
                 for y in start_y..=end_y {
                     if self
                         .cell(Coord { x, y })
-                        .expect("room check in bounds")
+                        .expect("the loop skips columns off the map and clamps the rows to it")
                         .terrain
                         != Terrain::Stone
                     {
@@ -789,21 +795,25 @@ impl Level {
             for y in top - 1..=bottom + 1 {
                 if lit {
                     self.cell_mut(Coord { x, y })
-                        .expect("room perimeter in bounds")
+                        .expect("check_room() kept the room and its walls on the map")
                         .lit = true;
                 }
             }
         }
         for x in left - 1..=right + 1 {
             for y in [top - 1, bottom + 1] {
-                let cell = self.cell_mut(Coord { x, y }).expect("room wall in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("check_room() kept the room and its walls on the map");
                 cell.terrain = Terrain::HorizontalWall;
                 cell.horizontal = true;
             }
         }
         for x in [left - 1, right + 1] {
             for y in top..=bottom {
-                let cell = self.cell_mut(Coord { x, y }).expect("room wall in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("check_room() kept the room and its walls on the map");
                 cell.terrain = Terrain::VerticalWall;
                 cell.horizontal = false;
             }
@@ -811,7 +821,7 @@ impl Level {
         for x in left..=right {
             for y in top..=bottom {
                 self.cell_mut(Coord { x, y })
-                    .expect("room interior in bounds")
+                    .expect("check_room() kept the room and its walls on the map")
                     .terrain = Terrain::Room;
             }
         }
@@ -846,7 +856,7 @@ impl Level {
             ),
         ] {
             self.cell_mut(position)
-                .expect("room corner in bounds")
+                .expect("check_room() kept the room and its walls on the map")
                 .terrain = terrain;
         }
         self.rooms.push(Room {
@@ -882,13 +892,15 @@ impl Level {
             for y in room.low_y..=room.high_y {
                 let cell = self
                     .cell_mut(Coord { x, y })
-                    .expect("room interior in bounds");
+                    .expect("a new room and its walls are on the map");
                 cell.room_no = room_no;
             }
         }
         for x in room.low_x - 1..=room.high_x + 1 {
             for y in [room.low_y - 1, room.high_y + 1] {
-                let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("a new room and its walls are on the map");
                 cell.edge = true;
                 if cell.room_no != 0 {
                     cell.room_no = 1;
@@ -899,7 +911,9 @@ impl Level {
         }
         for x in [room.low_x - 1, room.high_x + 1] {
             for y in room.low_y..=room.high_y {
-                let cell = self.cell_mut(Coord { x, y }).expect("room edge in bounds");
+                let cell = self
+                    .cell_mut(Coord { x, y })
+                    .expect("a new room and its walls are on the map");
                 cell.edge = true;
                 if cell.room_no != 0 {
                     cell.room_no = 1;

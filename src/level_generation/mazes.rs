@@ -13,6 +13,7 @@
 //! C: mkmaze.c
 
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use crate::game::MonsterId;
 use crate::level_generation::LevelGeneration;
@@ -36,7 +37,7 @@ fn maze_move(x: &mut i16, y: &mut i16, direction: usize) {
         1 => *x += 1,
         2 => *y += 1,
         3 => *x -= 1,
-        _ => panic!("mz_move: bad direction {direction}"),
+        _ => game_panic(format_args!("mz_move: bad direction {direction}")),
     }
 }
 
@@ -379,7 +380,9 @@ impl Level {
         } else {
             Terrain::Room
         });
-        let cell = self.cell_mut(Coord { x, y }).expect("on the map");
+        let cell = self
+            .cell_mut(Coord { x, y })
+            .expect("the walk starts and steps inside the maze's bounds");
         // It might still be on the edge of a map; don't overwrite.
         if cell.terrain != Terrain::Door {
             cell.terrain = terrain;
@@ -427,7 +430,7 @@ impl Level {
                 }
             }
         }
-        panic!("mazexy: can't find a place!");
+        game_panic("mazexy: can't find a place!");
     }
 }
 
@@ -736,10 +739,13 @@ impl Game {
     /// C: mkmaze.c:setup_waterlevel()
     pub(super) fn setup_water_level(&mut self) {
         let water = self.topology.is_named(self.hero.level, "water");
-        assert!(
-            water || self.topology.is_named(self.hero.level, "air"),
-            "setup_waterlevel(): neither 'Water' nor 'Air'"
-        );
+        if !water && !self.topology.is_named(self.hero.level, "air") {
+            let level = self.hero.level;
+            game_panic(format_args!(
+                "setup_waterlevel(): [{}:{}] neither 'Water' nor 'Air'",
+                level.dungeon, level.level
+            ));
+        }
         let max_x = 78.min(COLNO as i16 - 2);
         let max_y = 20.min(ROWNO as i16 - 1);
         self.level.bubble_area = [3, 1, max_x, max_y];
@@ -756,7 +762,10 @@ impl Game {
             for y in 0..ROWNO as i16 {
                 // The hero remembers the whole level as water or air.
                 self.level.memory[crate::dungeon::level::cell_index(x, y)].glyph = glyph as _;
-                let cell = self.level.cell_mut(Coord { x, y }).expect("on the map");
+                let cell = self
+                    .level
+                    .cell_mut(Coord { x, y })
+                    .expect("x and y run over the map's columns and rows");
                 if cell.terrain == Terrain::Stone {
                     cell.terrain = terrain;
                 }
@@ -881,7 +890,7 @@ impl Game {
                             x: b.top_left.x + i,
                             y: b.top_left.y + j,
                         })
-                        .expect("bubbles stay on the map");
+                        .expect("a bubble lies inside the bubble area, which is on the map");
                     cell.terrain = if water { Terrain::Air } else { Terrain::Cloud };
                     cell.lit = true;
                     // Vision starts over once a level is made.
