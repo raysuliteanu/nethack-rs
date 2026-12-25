@@ -354,7 +354,7 @@ impl Game {
                 }
                 avoid = false;
             }
-        } else if self.hero.hero_invisible() {
+        } else if self.hero.invisible() {
             avoid = false;
         }
         self.move_special_monster(

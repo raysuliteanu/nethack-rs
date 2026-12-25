@@ -408,7 +408,7 @@ impl Game {
                 self.set_mimic_blocking();
                 self.see_monsters();
                 let you = &self.catalog.monster_types[self.hero.current_species.index()];
-                if self.hero.hero_invisible()
+                if self.hero.invisible()
                     && before == 0
                     && self.hero.properties[SEE_INVIS].extrinsic.is_empty()
                     && !you.perceives()

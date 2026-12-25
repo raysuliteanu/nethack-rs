@@ -143,7 +143,7 @@ impl Game {
     /// C macro: vision.h:m_canseeu()
     pub(super) fn monster_sees_hero(&self, monster: MonsterId) -> bool {
         let m = self.monsters.get(monster);
-        (!self.hero.hero_invisible() || self.catalog.monster_types[m.species.index()].perceives())
+        (!self.hero.invisible() || self.catalog.monster_types[m.species.index()].perceives())
             && !self.underwater()
             && self.display.vision.could_see(m.position.x, m.position.y)
     }
@@ -926,12 +926,6 @@ impl MonsterStore {
 }
 
 impl Hero {
-    /// The hero is invisible.
-    /// C macro: youprop.h:Invis
-    pub(crate) fn hero_invisible(&self) -> bool {
-        self.has_property(INVIS) && self.properties[INVIS].blocked.is_empty()
-    }
-
     /// Whether the hero is inside monster `monster`.
     /// C macro: monst.h:engulfing_u()
     pub(crate) fn is_engulfed_by(&self, monster: MonsterId) -> bool {

@@ -1880,7 +1880,7 @@ impl Hero {
     /// Whether the hero is invisible and can't see that.
     /// C macro: youprop.h:Invisible
     fn is_unseen_by_self(&self) -> bool {
-        self.hero_invisible() && !self.see_invisible()
+        self.invisible() && !self.see_invisible()
     }
 }
 

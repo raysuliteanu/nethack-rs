@@ -178,7 +178,7 @@ impl Game {
     fn report_wild_miss(&mut self, monster: MonsterId, attack: &Attack) {
         let t = self.monsters.monster_type_of(&self.catalog, monster);
         let m = self.monsters.get(monster).clone();
-        let invisible = self.hero.hero_invisible();
+        let invisible = self.hero.invisible();
         let unseen = !m.can_see || (invisible && !t.perceives());
         let displaced = self.hero.displaced();
         let submerged = self.underwater();
@@ -517,7 +517,7 @@ impl Game {
         if self.context.multi_turn < 0 {
             to_hit += 4;
         }
-        if (self.hero.hero_invisible() && !t.perceives()) || !m.can_see {
+        if (self.hero.invisible() && !t.perceives()) || !m.can_see {
             to_hit -= 2;
         }
         if m.trapped {

@@ -1845,7 +1845,7 @@ impl Game {
         if self.monsters.get(monster).can_see
             && t.has_eyes()
             && self.rng.below(3) != 0
-            && (t.perceives() || !self.hero.hero_invisible())
+            && (t.perceives() || !self.hero.invisible())
         {
             if self.hero.blind() {
                 let kind = species_name(&self.hero_type(), self.flags.female);

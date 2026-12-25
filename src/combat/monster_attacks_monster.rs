@@ -1950,7 +1950,7 @@ impl Game {
             return 0;
         }
         let (gender, invisible) = match aggressor {
-            Creature::Hero => (self.hero_form_gender(), self.hero.hero_invisible()),
+            Creature::Hero => (self.hero_form_gender(), self.hero.invisible()),
             Creature::Monster(a) => {
                 let a = self.monsters.get(a);
                 (a.gender(&self.catalog.monster_types), a.invisible)

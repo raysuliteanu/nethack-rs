@@ -262,7 +262,7 @@ impl Game {
         }
         let flows_under_doors =
             (t.amorphous() || self.can_turn_to_fog(monster)) && !self.hero.is_engulfed_by(monster);
-        let sees_hero = m.can_see && (!self.hero.hero_invisible() || t.perceives());
+        let sees_hero = m.can_see && (!self.hero.invisible() || t.perceives());
         let mut positions = Vec::new();
         loop {
             // A eel that finds no water tries again without wanting any.

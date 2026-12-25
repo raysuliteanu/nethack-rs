@@ -576,7 +576,7 @@ impl Game {
         // sanctuary or engraving where the hero really is.
         let m = self.monsters.get(monster);
         let unseen = !m.can_see
-            || (self.hero.hero_invisible()
+            || (self.hero.invisible()
                 && !self
                     .monsters
                     .monster_type_of(&self.catalog, monster)
@@ -1870,7 +1870,7 @@ impl Game {
             };
             if !m.can_see
                 || (should_see
-                    && self.hero.hero_invisible()
+                    && self.hero.invisible()
                     && !t.perceives()
                     && self.rng.below(11) != 0)
                 || hero_mimics(STRANGE_OBJECT)
@@ -2515,7 +2515,7 @@ impl Game {
             return;
         }
         let t = self.monsters.monster_type_of(&self.catalog, monster);
-        let unseen = !m.can_see || (self.hero.hero_invisible() && !t.perceives());
+        let unseen = !m.can_see || (self.hero.invisible() && !t.perceives());
         let displaced = self.hero.displaced()
             && t.index != i32::from(nethack_data::tables::ids::PM_DISPLACER_BEAST.0);
         let spread: i32 = if self.underwater() {

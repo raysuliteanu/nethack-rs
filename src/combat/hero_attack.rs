@@ -2344,7 +2344,7 @@ impl Game {
         }
         let hands = plural(self.hero.body_part(&self.catalog, HAND));
         let unseen =
-            self.hero.blind() || (self.hero.hero_invisible() && !self.hero.has_property(SEE_INVIS));
+            self.hero.blind() || (self.hero.invisible() && !self.hero.has_property(SEE_INVIS));
         let last = self.hero.confusing_touch == 1;
         match (last, unseen) {
             (true, true) => self.your(&format!("{hands} stop tingling.")),
