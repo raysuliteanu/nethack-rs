@@ -143,6 +143,23 @@ impl SaveReader {
         {
             return Err(SaveError::Invalid("monster without its record"));
         }
+        // C indexes its kinds of shop and the bill with these, and moves the
+        // shopkeeper to the post by the door; shkinit() sets them from a shop
+        // of the map.
+        if let Some(shop) = records.and_then(|x| x.shopkeeper.as_ref())
+            && monster.is_shopkeeper
+        {
+            use crate::dungeon::level::RoomKind;
+            let kinds = RoomKind::Shop as i32..=RoomKind::CandleShop as i32;
+            let on_map = |at: Coord| crate::dungeon::level::is_on_map(at.x, at.y);
+            if !kinds.contains(&shop.shop_type)
+                || !(0..=crate::monster::BILLSZ as i32).contains(&shop.bill_count)
+                || !on_map(shop.usual_position)
+                || !on_map(shop.door)
+            {
+                return Err(SaveError::Invalid("shopkeeper"));
+            }
+        }
         // C changes the map at the spots of a guard's corridor. A guard digs
         // only on the map, and takes back from the start what it dug.
         if let Some(guard) = records.and_then(|x| x.guard.as_ref()) {
@@ -3263,6 +3280,47 @@ mod tests {
             segments.insert(0, nethack_data::support::coord::Coord { x: 0, y: 0 });
         };
         assert_eq!(panic_from(&save_with_worm(off), |_| {}), None);
+    }
+
+    /// The save file of a new game with a shopkeeper next to the hero, of a
+    /// general store with its door and post there, whose record `damage`
+    /// changed.
+    fn save_with_shopkeeper(damage: fn(&mut crate::monster::ShopkeeperInfo)) -> Vec<u8> {
+        use crate::dungeon::level::RoomKind;
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_SHOPKEEPER};
+        damaged_save(|g| {
+            let mut at = g.hero.position;
+            at.x += 1;
+            let keeper = g.make_monster(Some(PM_SHOPKEEPER), at, NO_MM_FLAGS);
+            let keeper = g.monsters.get_mut(keeper.expect("there is room"));
+            keeper.is_shopkeeper = true;
+            let mut shop = crate::monster::ShopkeeperInfo {
+                shop_type: RoomKind::Shop as i32,
+                usual_position: at,
+                door: at,
+                ..Default::default()
+            };
+            damage(&mut shop);
+            keeper
+                .extensions
+                .get_or_insert_with(Default::default)
+                .shopkeeper = Some(shop);
+        })
+    }
+
+    #[test]
+    fn impossible_shopkeepers_are_refused() {
+        let damages: [fn(&mut crate::monster::ShopkeeperInfo); 5] = [
+            |s| s.shop_type = 1,
+            |s| s.bill_count = 201,
+            |s| s.bill_count = -1,
+            |s| s.usual_position.x = 0,
+            |s| s.door.y = 30,
+        ];
+        for damage in damages {
+            assert_refused(&save_with_shopkeeper(damage), |_| {});
+        }
+        assert_eq!(panic_from(&save_with_shopkeeper(|_| {}), |_| {}), None);
     }
 
     /// The hero dies with gold and an angry guard of this level about.
