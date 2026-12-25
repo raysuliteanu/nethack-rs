@@ -707,6 +707,7 @@ impl Game {
         self.remove_object(gold);
         self.update_location(x, y);
         let to = self.level.random_vault_spot(&mut self.rng, room);
+        let to = to.expect("restore_vault_walls() moves gold only into a vault it found");
         self.place_object(gold, to.x, to.y);
         self.stack_object(gold);
         self.update_location(to.x, to.y);
@@ -716,10 +717,12 @@ impl Game {
     /// C: vault.c:wallify_vault()
     fn restore_vault_walls(&mut self, guard: MonsterId) {
         let vault = self.monsters.guard_info(guard).vault_room;
-        let room = self
-            .level
-            .room_by_c_index(vault)
-            .expect("a guard's vault is a room of the level");
+        // A guard's vault is a room of its level, which C indexes its rooms
+        // with; from a damaged file it may name none, and then there are no
+        // walls to restore.
+        let Some(room) = self.level.room_by_c_index(vault) else {
+            return;
+        };
         let (low_x, high_x) = (room.low_x - 1, room.high_x + 1);
         let (low_y, high_y) = (room.low_y - 1, room.high_y + 1);
         let mut fixed = false;
@@ -1329,15 +1332,21 @@ impl Game {
                 self.print_message(&format!("{name} remits your gold to the vault."));
             }
             let vault = self.monsters.guard_info(guard).vault_room;
-            let to = self.level.random_vault_spot(&mut self.rng, vault);
-            let t = self.catalog.monster_types[self.hero.original_species.index()];
-            let text = format!(
-                "To Croesus: here's the gold recovered from {} the {}.",
-                self.hero_extras.player_name,
-                crate::monster::names::species_name(&t, self.flags.female)
-            );
-            self.make_grave_at(to, Some(&text));
-            to
+            // From a damaged file the vault may name no room of the level;
+            // the gold then stays where the hero is.
+            match self.level.random_vault_spot(&mut self.rng, vault) {
+                None => self.hero.position,
+                Some(to) => {
+                    let t = self.catalog.monster_types[self.hero.original_species.index()];
+                    let text = format!(
+                        "To Croesus: here's the gold recovered from {} the {}.",
+                        self.hero_extras.player_name,
+                        crate::monster::names::species_name(&t, self.flags.female)
+                    );
+                    self.make_grave_at(to, Some(&text));
+                    to
+                }
+            }
         };
         for coins in self.objects.object_chain(self.hero_extras.inventory) {
             if self.objects.get(coins).class == COIN_CLASS {
@@ -1551,14 +1560,13 @@ impl Level {
     }
 
     /// A spot in vault `room`, which is two squares wide and high.
-    fn random_vault_spot(&self, rng: &mut GameRng, room: usize) -> Coord {
-        let room = self
-            .room_by_c_index(room)
-            .expect("a guard's vault is a room of the level");
+    /// None if `room` is not a room of the level.
+    fn random_vault_spot(&self, rng: &mut GameRng, room: usize) -> Option<Coord> {
+        let room = self.room_by_c_index(room)?;
         let (low_x, low_y) = (room.low_x, room.low_y);
         let x = low_x + rng.below(2) as i16;
         let y = low_y + rng.below(2) as i16;
-        Coord { x, y }
+        Some(Coord { x, y })
     }
 }
 

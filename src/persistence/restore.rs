@@ -3207,6 +3207,31 @@ mod tests {
         );
     }
 
+    /// The hero dies with gold and an angry guard of this level about.
+    fn pay_angry_guard(game: &mut Game) {
+        use nethack_data::tables::ids::GOLD_PIECE;
+        let guard = game.find_vault_guard().expect("the guard is restored");
+        game.monsters.get_mut(guard).peaceful = false;
+        let gold = game.make_object(GOLD_PIECE, false, false);
+        game.objects.get_mut(gold).quantity = 100;
+        game.add_to_inventory(gold);
+        game.pay_vault_guard();
+    }
+
+    /// The gold stays with the hero when the guard's vault names no room.
+    #[test]
+    fn guards_without_vaults_leave_the_gold() {
+        let save = save_with_guard(|i| i.vault_room = 30);
+        let left = |g: &mut Game| {
+            pay_angry_guard(g);
+            let at = g.hero.position;
+            assert!(g.level.gold_at(&g.objects, at.x, at.y).is_some());
+        };
+        assert_eq!(panic_from(&save, left), None);
+        // A real vault: the first room stands in for one.
+        assert_eq!(panic_from(&save_with_guard(|_| {}), pay_angry_guard), None);
+    }
+
     #[test]
     fn impossible_classes_of_objects_are_refused() {
         let save = damaged_save(|g| {
