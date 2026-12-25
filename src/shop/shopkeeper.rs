@@ -184,12 +184,12 @@ impl Game {
         if self.level.search_special(None).is_none() {
             self.level.has_shop = false;
         }
-        let bounds = *self
-            .level
-            .room_by_c_index(usize::from(room - ROOM_OFFSET))
-            .map(|r| (r.low_x, r.low_y, r.high_x, r.high_y))
-            .as_ref()
-            .expect("a shopkeeper's shop room is one of the level's rooms");
+        // C indexes its rooms with the shop; from a damaged file it may be
+        // no room of the level, and then no objects are in it.
+        let bounds = usize::from(room)
+            .checked_sub(usize::from(ROOM_OFFSET))
+            .and_then(|index| self.level.room_by_c_index(index))
+            .map_or((0, 0, -1, -1), |r| (r.low_x, r.low_y, r.high_x, r.high_y));
         for x in bounds.0..=bounds.2 {
             for y in bounds.1..=bounds.3 {
                 let pile = self.level.objects_at[crate::dungeon::level::cell_index(x, y)];

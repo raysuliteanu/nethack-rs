@@ -3417,6 +3417,7 @@ mod tests {
                 shop_type: RoomKind::Shop as i32,
                 usual_position: at,
                 door: at,
+                shop_level: g.hero.level,
                 ..Default::default()
             };
             damage(&mut shop);
@@ -3470,6 +3471,24 @@ mod tests {
         }
         for id in SPE_DIG.0..SPE_BLANK_PAPER.0 {
             assert_eq!(panic_from(&spell(ObjectTypeId(id), None), |_| {}), None);
+        }
+    }
+
+    /// A shopkeeper whose shop is no room of the level leaves this life.
+    #[test]
+    fn shopkeepers_without_shops_can_go() {
+        let gone = |g: &mut Game| {
+            let keepers = g.monsters.monster_chain(g.level.monsters).into_iter();
+            let keeper = keepers.clone().find(|&m| g.monsters.get(m).is_shopkeeper);
+            g.shopkeeper_gone(keeper.expect("the shopkeeper is restored"));
+        };
+        let damages: [fn(&mut crate::monster::ShopkeeperInfo); 3] = [
+            |s| s.shop_room = 2,
+            |s| s.shop_room = 50,
+            |s| s.shop_room = -5,
+        ];
+        for damage in damages {
+            assert_eq!(panic_from(&save_with_shopkeeper(damage), gone), None);
         }
     }
 
