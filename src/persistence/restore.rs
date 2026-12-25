@@ -1854,9 +1854,13 @@ impl LevelExtras {
                 needs_fixup: false,
             })?;
             // C calls its timer functions through a table with this index,
-            // and each takes its argument as an object, or the ice's place.
+            // and each takes its argument as an object, or the ice's place,
+            // which indexes its map: a game's ice is on the map.
             let fits = match timer.argument {
-                TimerArg::Location(_) => timer.function_index == MELT_ICE_AWAY,
+                TimerArg::Location(at) => {
+                    timer.function_index == MELT_ICE_AWAY
+                        && crate::dungeon::level::is_on_map(at.x, at.y)
+                }
                 TimerArg::Object(_) => (0..MELT_ICE_AWAY).contains(&timer.function_index),
                 TimerArg::Monster(_) | TimerArg::Global(_) => false,
             };
@@ -2848,6 +2852,25 @@ mod tests {
                 span.door_flags = direction;
             });
             assert_refused(&save, |g| g.open_drawbridge(Coord { x, y }));
+        }
+    }
+
+    #[test]
+    fn ice_that_melts_off_the_map_is_refused() {
+        use crate::timer::{MELT_ICE_AWAY, TIMER_LEVEL, TimerArg};
+        use nethack_data::support::coord::Coord;
+        for at in [
+            Coord { x: 300, y: 4 },
+            Coord { x: 5, y: -2 },
+            Coord { x: 0, y: 3 },
+        ] {
+            let save = damaged_save(|g| {
+                g.start_timer(1, TIMER_LEVEL, MELT_ICE_AWAY, TimerArg::Location(at));
+            });
+            assert_refused(&save, |g| {
+                g.clock.moves += 5;
+                g.run_timers();
+            });
         }
     }
 
