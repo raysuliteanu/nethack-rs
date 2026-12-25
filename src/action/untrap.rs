@@ -691,10 +691,8 @@ impl Game {
                 }
             }
             if boxes != 0 {
-                let mut next = self.level.objects_at[index];
-                while let Some(object) = next {
+                for object in self.objects.next_here_chain(self.level.objects_at[index]) {
                     let o = self.objects.get(object);
-                    next = o.next_here;
                     if !matches!(o.kind, LARGE_BOX | CHEST) || (o.trap_known && !o.trapped) {
                         continue;
                     }

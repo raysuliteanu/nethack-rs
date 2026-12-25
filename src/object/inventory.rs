@@ -1918,9 +1918,8 @@ impl Game {
                 crate::interface::window::TextAttribute::NONE,
                 &buf,
             );
-            let mut o = Some(object);
             let mut felt = None;
-            while let Some(item) = o {
+            for item in self.objects.next_here_chain(Some(object)) {
                 if self.will_feel_cockatrice(item) {
                     felt = Some(item);
                     let name = if puzzling {
@@ -1946,7 +1945,6 @@ impl Game {
                     crate::interface::window::TextAttribute::NONE,
                     &name,
                 );
-                o = self.objects.get(item).next_here;
             }
             self.window.display_window(text_window, true);
             self.destroy_window(text_window);
