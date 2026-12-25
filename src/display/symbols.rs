@@ -402,7 +402,7 @@ impl Game {
             .symbols
             .reader
             .take()
-            .expect("the reader was just set");
+            .expect("the reader was set above, and only this function takes it");
         let name = self.display.symbols.sets[set as usize].name.clone();
         if !reader.started && !reader.ended {
             if let Some(name) = &name
@@ -446,7 +446,7 @@ impl Game {
             .symbols
             .reader
             .as_mut()
-            .expect("a file is being read");
+            .expect("symbol lines are parsed only while read_symbol_file() holds a reader");
         let Some((_, value)) = line.split_once(['=', ':']) else {
             if line
                 .get(..6)
@@ -733,7 +733,11 @@ impl Display {
     /// that it describes, for a menu of all sets.
     /// C: symbols.c:parse_sym_line()
     fn list_symbol_set(&mut self, statement: i32, value: &str) {
-        let reader = self.symbols.reader.as_mut().expect("a file is being read");
+        let reader = self
+            .symbols
+            .reader
+            .as_mut()
+            .expect("symbol lines are parsed only while read_symbol_file() holds a reader");
         if statement == SYMBOL_FILE_START {
             reader.listed.push(SymbolSet {
                 name: Some(value.to_owned()),
@@ -764,7 +768,11 @@ impl Display {
     /// C: symbols.c:set_symhandling()
     fn control_symbol_file(&mut self, set: GraphicsSet, statement: i32, value: &str) {
         let wanted = self.symbols.sets[set as usize].name.as_deref();
-        let reader = self.symbols.reader.as_mut().expect("a file is being read");
+        let reader = self
+            .symbols
+            .reader
+            .as_mut()
+            .expect("symbol lines are parsed only while read_symbol_file() holds a reader");
         if statement == SYMBOL_FILE_START {
             if wanted.is_some_and(|name| name.eq_ignore_ascii_case(value)) {
                 reader.started = true;

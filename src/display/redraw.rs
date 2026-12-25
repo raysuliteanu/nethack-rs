@@ -262,7 +262,11 @@ impl Game {
                 let was_lit = self.level.was_lit_at(position);
                 let can_see = self.display.vision.can_see_location(x, y);
                 let seen_angles = self.level.seen_angles_at(position);
-                let terrain = self.level.cell(position).expect("on the map").terrain;
+                let terrain = self
+                    .level
+                    .cell(position)
+                    .expect("the loops stay on the map")
+                    .terrain;
                 let mut glyph = self.level.memory[index].glyph;
                 if !self.flags.dark_room {
                     if glyph == self.topology.map_symbol_glyph(&self.hero, S_corr) && was_lit {
@@ -447,7 +451,11 @@ impl Game {
             && self.display.glyph_buffer.borrow().rows[y as usize][x as usize].glyph
                 != GLYPH_UNEXPLORED
         {
-            let terrain = self.level.cell(position).expect("on the map").terrain;
+            let terrain = self
+                .level
+                .cell(position)
+                .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked")
+                .terrain;
             let was_lit = self.level.was_lit_at(position);
             let mut index = match terrain {
                 Terrain::SecretCorridor | Terrain::Stone => {

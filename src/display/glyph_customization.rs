@@ -173,7 +173,7 @@ pub(crate) fn glyph_name(glyph: i32) -> Option<String> {
         let &(start, prefix) = of_monsters
             .iter()
             .find(|&&(start, _)| glyph >= start)
-            .expect("the last range starts with 0");
+            .expect("the last range starts at glyph 0, and callers pass no negative glyph");
         let offset = glyph - start;
         match start {
             GLYPH_OBJ_PILETOP_OFF => format!("piletop_{}", object_glyph_name(offset)?),

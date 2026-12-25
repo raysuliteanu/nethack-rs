@@ -21,6 +21,7 @@
 
 use crate::display::Display;
 use crate::dungeon::level::{COLNO, Level, ROWNO, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::Game;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::ids::*;
@@ -824,10 +825,9 @@ impl Vision {
             };
         }
         let limits = if range != 0 {
-            assert!(
-                (1..=VISION_MAX_RADIUS).contains(&range),
-                "view_from called with range {range}"
-            );
+            if !(1..=VISION_MAX_RADIUS).contains(&range) {
+                game_panic(format_args!("view_from called with range {range}"));
+            }
             left = left.max(start_column32 - range);
             right = right.min(start_column32 + range);
             Some(circle_start(range) + 1)
@@ -884,7 +884,7 @@ impl Game {
         let cell = *self
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
-            .expect("a map position");
+            .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked");
         use crate::dungeon::level::{D_CLOSED, D_LOCKED, D_TRAPPED};
         let terrain = cell.terrain;
         if terrain.is_obstructed()
@@ -941,7 +941,11 @@ impl Game {
                     x: x as i16,
                     y: y as i16,
                 };
-                let terrain = self.level.cell(position).expect("a map position").terrain;
+                let terrain = self
+                    .level
+                    .cell(position)
+                    .expect("the loops stay on the map")
+                    .terrain;
                 *b = terrain.is_obstructed() || self.does_block(x as i16, y as i16) != 0;
             }
         }
@@ -1209,10 +1213,18 @@ impl Game {
                         self.update_location(column, row as i16);
                     }
                 } else if next_v & COULD_SEE != 0
-                    && (self.level.cell(position).expect("on the map").lit
+                    && (self
+                        .level
+                        .cell(position)
+                        .expect("the vision loops stay on the map")
+                        .lit
                         || next_v & TEMP_LIT != 0)
                 {
-                    let terrain = self.level.cell(position).expect("on the map").terrain;
+                    let terrain = self
+                        .level
+                        .cell(position)
+                        .expect("the vision loops stay on the map")
+                        .terrain;
                     let mut seen = true;
                     if (terrain == Terrain::Door
                         || terrain == Terrain::SecretDoor
@@ -1228,7 +1240,7 @@ impl Game {
                                 x: far_x as i16,
                                 y: far_y as i16,
                             })
-                            .expect("on the map")
+                            .expect("a step from a seen position toward the hero stays on the map")
                             .lit;
                         seen = flit
                             || self.display.vision.tables[next].rows[far_y][far_x] & TEMP_LIT != 0;
@@ -1280,7 +1292,7 @@ impl Game {
                 x: hero_x,
                 y: hero_y,
             })
-            .expect("the hero is on the map");
+            .expect("the hero is on the map: the save codec checks the hero's position");
         let room_index = i32::from(here.room_no) - i32::from(crate::dungeon::level::ROOM_OFFSET);
         if room_index >= 0 {
             let room = self.level.rooms[room_index as usize].clone();
@@ -1353,10 +1365,9 @@ impl Game {
         let override_vision = detecting
             && (self.topology.is_named(self.hero.level, "water")
                 || self.topology.is_named(self.hero.level, "air"));
-        assert!(
-            (1..=VISION_MAX_RADIUS).contains(&range),
-            "do_clear_area:  illegal range {range}"
-        );
+        if !(1..=VISION_MAX_RADIUS).contains(&range) {
+            game_panic(format_args!("do_clear_area:  illegal range {range}"));
+        }
         if self.display.vision.full_recalc {
             self.recalculate_vision(0);
         }
@@ -1506,7 +1517,10 @@ impl Game {
             OBJ_INVENT => Some((self.hero.position.x, self.hero.position.y)),
             OBJ_FLOOR => Some((o.position.x, o.position.y)),
             OBJ_MINVENT => {
-                let m = self.monsters.get(o.carrier.expect("carried"));
+                let m = self.monsters.get(
+                    o.carrier
+                        .expect("an object in a monster's inventory records its carrier"),
+                );
                 (m.position.x != 0).then_some((m.position.x, m.position.y))
             }
             _ => None,

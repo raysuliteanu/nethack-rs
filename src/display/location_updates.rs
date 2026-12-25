@@ -25,6 +25,7 @@ use super::{
 use crate::display::random_object_glyph;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{ROWNO, Terrain};
+use crate::end_of_game::game_panic;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::level_generation::LevelGeneration;
 use crate::monster::MonsterStore;
@@ -42,7 +43,11 @@ impl Game {
     pub(crate) fn magic_map_background(&mut self, x: i16, y: i16, show: bool) {
         let mut glyph = self.back_to_glyph(x, y);
         let position = Coord { x, y };
-        let terrain = self.level.cell(position).expect("on the map").terrain;
+        let terrain = self
+            .level
+            .cell(position)
+            .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked")
+            .terrain;
         if !self.display.vision.can_see_location(x, y) && !self.level.was_lit_at(position) {
             if terrain == Terrain::Room
                 && glyph == self.topology.map_symbol_glyph(&self.hero, S_room)
@@ -211,7 +216,11 @@ impl Game {
             } else {
                 self.map_background(x, y, false);
             }
-            let terrain = self.level.cell(position).expect("on the map").terrain;
+            let terrain = self
+                .level
+                .cell(position)
+                .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked")
+                .terrain;
             if !self.level.was_lit_at(position)
                 && self.level.memory[index].glyph
                     == self.topology.map_symbol_glyph(&self.hero, S_room)
@@ -396,7 +405,9 @@ impl Game {
         } else if self.match_warn_of_monster(monster) {
             self.monster_glyph_at(monster, GLYPH_MON_MALE_OFF, GLYPH_MON_FEM_OFF)
         } else {
-            panic!("display_warning did not match warning type?");
+            unreachable!(
+                "display_warning did not match warning type?: both callers check monster_warning() first"
+            );
         };
         self.show_monster_or_warning(x, y, glyph);
     }
@@ -488,7 +499,10 @@ impl Game {
         let seen_angles = self.level.seen_angles_at(position);
         self.level.set_seen_angles(position, seen_angles | angles);
 
-        let cell = *self.level.cell(position).expect("on the map");
+        let cell = *self
+            .level
+            .cell(position)
+            .expect("feel_location() returned above for a position off the map");
         if !self.can_reach_floor(false) {
             // Levitating: walls, closed doors and boulders can be felt,
             // and whether the hero is in a room, doorway or corridor.
@@ -627,7 +641,9 @@ impl Game {
         if !crate::dungeon::level::is_on_map(x, y) {
             let problem = format!("newsym: attempting screen update for <{x},{y}>");
             // Misuse of column 0 is less severe.
-            assert!(x == 0 && (0..ROWNO as i16).contains(&y), "{problem}");
+            if !(x == 0 && (0..ROWNO as i16).contains(&y)) {
+                game_panic(&problem);
+            }
             self.impossible(&problem);
             return;
         }
@@ -648,7 +664,11 @@ impl Game {
         let index = crate::dungeon::level::cell_index(x, y);
         if self.display.vision.can_see_location(x, y) {
             let region = self.level.visible_region_at(x, y);
-            let lit = self.level.cell(position).expect("on the map").lit;
+            let lit = self
+                .level
+                .cell(position)
+                .expect("update_location() returned above for a position off the map")
+                .lit;
             self.level.set_was_lit(position, lit);
             let monster = self.level.monster_at_position(x, y);
             let worm_tail = monster.is_some_and(|m| self.monsters.is_worm_tail(m, x, y));
@@ -656,7 +676,11 @@ impl Game {
                 self.level.engravings[e].revealed = true;
             }
             if let Some(r) = region {
-                let terrain = self.level.cell(position).expect("on the map").terrain;
+                let terrain = self
+                    .level
+                    .cell(position)
+                    .expect("update_location() returned above for a position off the map")
+                    .terrain;
                 let visible = self.level.regions[r].visible;
                 if (terrain >= Terrain::Door
                     || (visible && (self.is_pool(x, y) || self.level.is_lava(x, y))))
@@ -736,7 +760,11 @@ impl Game {
             // The hero remembers lit floor and corridors that are out of
             // sight as dark if they were not lit when last seen.
             let glyph = self.level.memory[index].glyph;
-            let terrain = self.level.cell(position).expect("on the map").terrain;
+            let terrain = self
+                .level
+                .cell(position)
+                .expect("update_location() returned above for a position off the map")
+                .terrain;
             let was_lit = self.level.was_lit_at(position);
             let darken = if self.topology.is_named(self.hero.level, "rogue") {
                 if glyph == self.topology.map_symbol_glyph(&self.hero, S_litcorr)

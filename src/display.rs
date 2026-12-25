@@ -409,7 +409,7 @@ fn glyph_kind(glyph: i32) -> (&'static str, i32) {
     let &(first, text) = kinds
         .iter()
         .find(|(first, _)| glyph >= *first)
-        .expect("the last kind starts at glyph 0");
+        .expect("the last kind starts at glyph 0, and a negative glyph returned above");
     (text, glyph - first)
 }
 
@@ -438,7 +438,10 @@ impl Game {
     /// C: display.c:back_to_glyph()
     pub(crate) fn back_to_glyph(&mut self, x: i16, y: i16) -> i32 {
         let position = Coord { x, y };
-        let cell = *self.level.cell(position).expect("on the map");
+        let cell = *self
+            .level
+            .cell(position)
+            .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked");
         let seen_angles = self.level.seen_angles_at(position);
         let flags = cell.door_flags;
         let index = match cell.terrain {
@@ -868,7 +871,7 @@ impl ObjectStore {
             return false;
         }
         let top = level.objects_at[o.position.x as usize * ROWNO + o.position.y as usize]
-            .expect("a floor object is on the floor");
+            .expect("place_object() put this floor object on its square's pile");
         match self.get(top).next_here {
             Some(next) => o.kind != BOULDER || self.get(next).kind == BOULDER,
             None => false,
@@ -1219,7 +1222,11 @@ impl Game {
     /// C macro: display.h:covers_objects()
     /// C macro: display.h:covers_traps()
     pub(crate) fn covers_objects(&self, x: i16, y: i16) -> bool {
-        let terrain = self.level.cell(Coord { x, y }).expect("on the map").terrain;
+        let terrain = self
+            .level
+            .cell(Coord { x, y })
+            .expect("callers pass a position on the map, as C indexes levl[x][y] unchecked")
+            .terrain;
         (self.is_pool(x, y) && !self.underwater())
             || terrain == Terrain::LavaPool
             || terrain == Terrain::LavaWall
@@ -1271,7 +1278,9 @@ impl Level {
     /// C macro: engrave.h:spot_shows_engravings()
     fn spot_shows_engravings(&self, at: Coord) -> bool {
         matches!(
-            self.cell(at).expect("on the map").terrain,
+            self.cell(at)
+                .expect("callers pass the position on the map that they display")
+                .terrain,
             Terrain::Corridor | Terrain::Ice | Terrain::Room
         )
     }

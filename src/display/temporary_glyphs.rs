@@ -15,6 +15,7 @@ use super::{
     DISP_TETHER, GLYPH_UNEXPLORED, TMP_AT_MAX_GLYPHS, TemporaryGlyph, zap_direction_glyph,
 };
 use crate::display::Display;
+use crate::end_of_game::game_panic;
 use crate::game::{Game, Hero};
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -65,7 +66,7 @@ impl Game {
             _ => {}
         }
         let Some(temporary) = self.display.statics.temporary_glyphs.last().cloned() else {
-            panic!("tmp_at: tglyph not initialized");
+            game_panic("tmp_at: tglyph not initialized");
         };
         match x {
             DISP_CHANGE => {
@@ -144,7 +145,9 @@ impl Game {
                             .current_temporary_glyph()
                             .shown_on_map
                             .last_mut()
-                            .expect("a previous position") = previous_shown;
+                            .expect(
+                                "saved and shown_on_map grow together, and saved has a position",
+                            ) = previous_shown;
                     }
                     let shown = self.display.vision.can_see_location(x, y);
                     if !shown {
@@ -343,7 +346,10 @@ impl Game {
 impl Display {
     /// The innermost `temporary_glyph_at()` effect.
     fn current_temporary_glyph(&mut self) -> &mut TemporaryGlyph {
-        self.statics.temporary_glyphs.last_mut().expect("an effect")
+        self.statics
+            .temporary_glyphs
+            .last_mut()
+            .expect("temporary_glyph_at() checked that an effect is in progress")
     }
 }
 

@@ -72,8 +72,9 @@ fn warn_of_bad_wall(level: &crate::dungeon::level::Cell) {
         Terrain::BottomRightCorner => "brcorner",
         _ => "unknown",
     };
-    panic!(
-        "wall_angle: {wall_name}: case {}: (impossible)",
+    unreachable!(
+        "wall_angle: {wall_name}: case {}: (impossible): back_to_glyph() calls wall_angle() only \
+         for seen walls, and the cases before this match every nonzero set of seen angles",
         level.door_flags & WM_MASK
     );
 }
@@ -274,7 +275,9 @@ pub(super) fn wall_angle(
                             C_TLWALL
                         }
                     } else {
-                        panic!("wall_angle: bottom of crwall check");
+                        unreachable!(
+                            "wall_angle: bottom of crwall check: the cases above match every angle left once SV4 is taken out"
+                        );
                     };
                     row[column]
                 }
@@ -303,7 +306,9 @@ pub(super) fn wall_angle(
             }
             _ => return Err("wall_angle: unknown crosswall mode".to_owned()),
         },
-        other => panic!("wall_angle: unexpected wall type {other:?}"),
+        other => unreachable!(
+            "wall_angle: unexpected wall type {other:?}: back_to_glyph() calls this only for walls and secret doors"
+        ),
     })
 }
 

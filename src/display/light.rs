@@ -108,7 +108,12 @@ impl Game {
     /// A camera's flash lights `at` a moment.
     /// C: light.c:show_transient_light()
     pub(crate) fn show_transient_light(&mut self, at: Coord) {
-        if self.level.cell(at).expect("on the map").lit {
+        if self
+            .level
+            .cell(at)
+            .expect("callers flash at a position on the map")
+            .lit
+        {
             return;
         }
         self.level_extras.lights.insert(
@@ -156,7 +161,7 @@ impl Game {
             .iter()
             .find(|l| l.kind == LS_OBJECT && l.id == LightId::Object(object))
             .map(|l| i32::from(l.range))
-            .expect("what is lit is a light source");
+            .expect("a lit object has a light source; C reports one without with impossible()");
         // Put lit candle or lamp temporarily on the map.
         self.place_object(object, x, y);
         // Full recalc; finds the light sources' places.
