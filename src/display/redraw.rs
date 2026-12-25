@@ -38,10 +38,8 @@ impl Game {
         }
         const MON_STILL_ARRIVING: i64 = 0x100;
         let mut new_warned_objects = 0;
-        let mut monster = self.level.monsters;
-        while let Some(m) = monster {
+        for m in self.monsters.monster_chain(self.level.monsters) {
             let monster_info = self.monsters.get(m);
-            monster = monster_info.next;
             // A vault guard parked off the map.
             let parked = monster_info.is_guard && monster_info.position.x == 0;
             if monster_info.hit_points < 1 || parked || monster_info.state & MON_STILL_ARRIVING != 0
@@ -105,9 +103,7 @@ impl Game {
 
     /// C: display.c:set_mimic_blocking()
     pub(crate) fn set_mimic_blocking(&mut self) {
-        let mut monster = self.level.monsters;
-        while let Some(m) = monster {
-            monster = self.monsters.get(m).next;
+        for m in self.monsters.monster_chain(self.level.monsters) {
             if self.monsters.get(m).hit_points > 0 {
                 self.mimic_light_blocking(m);
             }
