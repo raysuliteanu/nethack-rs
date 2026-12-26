@@ -31,7 +31,6 @@ use crate::hero::attributes::TIMEOUT;
 use crate::monster::traits::Creature;
 use crate::object::inventory::Chosen;
 use nethack_data::support::coord::Coord;
-use nethack_data::tables::SpeciesStatus;
 use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::*;
 
@@ -106,7 +105,6 @@ impl Game {
             _ => None,
         };
         if let Some(species) = occupant {
-            const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
             let v = &self.catalog.monster_vitals[species.index()];
             let chance = 13 + 2 * i32::from(v.born);
             if !v.flags.intersects(G_GONE) && self.rng.below(chance) == 0 {

@@ -39,7 +39,6 @@ use nethack_data::tables::ArtifactNumber;
 use nethack_data::tables::ObjectTypeId;
 use nethack_data::tables::SkillKind;
 use nethack_data::tables::Species;
-use nethack_data::tables::SpeciesStatus;
 use nethack_data::tables::ids::*;
 
 /// What T-shirts say.
@@ -2028,7 +2027,6 @@ impl Game {
             }
             return;
         }
-        const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
         let species = if scroll_cursed {
             PM_BLACK_LIGHT
         } else {

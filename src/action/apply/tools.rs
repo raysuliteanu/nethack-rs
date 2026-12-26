@@ -40,7 +40,6 @@ use crate::object::names::grammar::{an, plural_suffix, verb_tense};
 use crate::timer::{FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TimerArg};
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::GenerationFlags;
-use nethack_data::tables::SpeciesStatus;
 use nethack_data::tables::WornSlots;
 use nethack_data::tables::ids::*;
 
@@ -1161,7 +1160,6 @@ impl Game {
             self.ring_bell_of_opening(object);
             return;
         }
-        const G_GONE: SpeciesStatus = SpeciesStatus::from_bits_retain(0x03);
         let nymphs = [PM_WOOD_NYMPH, PM_WATER_NYMPH, PM_MOUNTAIN_NYMPH];
         if cursed
             && self.rng.below(4) == 0
