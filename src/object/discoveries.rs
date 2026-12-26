@@ -637,3 +637,128 @@ impl Flags {
         known.map_or_else(String::new, |(_, text)| (*text).to_owned())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::rng::GameRng;
+
+    fn started_catalog() -> Catalog {
+        let mut catalog = Catalog::default();
+        catalog.object_types.init_objects(&mut GameRng::new(1, 1));
+        catalog
+    }
+
+    /// C's interesting_to_discover() in o_init.c: a Samurai's Japanese
+    /// items, anything called something, and anything with a description
+    /// that the hero knows or has met.
+    #[test]
+    fn only_types_with_something_to_learn_are_listed() {
+        let mut catalog = started_catalog();
+        let mut hero_extras = HeroExtras::default();
+        hero_extras.role.species = PM_VALKYRIE;
+        let listed = |catalog: &Catalog, hero_extras: &HeroExtras, kind: ObjectTypeId| {
+            catalog.is_worth_listing(hero_extras, kind)
+        };
+        assert!(!listed(&catalog, &hero_extras, POT_BOOZE));
+        assert!(!listed(&catalog, &hero_extras, LONG_SWORD));
+        assert!(!listed(&catalog, &hero_extras, SHORT_SWORD));
+        catalog.object_types.encountered[POT_BOOZE.index()] = true;
+        assert!(listed(&catalog, &hero_extras, POT_BOOZE));
+        catalog.object_types.types[RIN_ADORNMENT.index()].name_known = true;
+        assert!(listed(&catalog, &hero_extras, RIN_ADORNMENT));
+        // No description: nothing to learn, even met.
+        catalog.object_types.encountered[LONG_SWORD.index()] = true;
+        assert!(!listed(&catalog, &hero_extras, LONG_SWORD));
+        catalog.object_types.called_names[LONG_SWORD.index()] = Some("sharp".to_owned());
+        assert!(listed(&catalog, &hero_extras, LONG_SWORD));
+        hero_extras.role.species = PM_SAMURAI;
+        assert!(listed(&catalog, &hero_extras, SHORT_SWORD));
+        assert!(listed(&catalog, &hero_extras, FOOD_RATION));
+        assert!(!listed(&catalog, &hero_extras, DAGGER));
+    }
+
+    /// C's disco_typename() in o_init.c for a Samurai: the ordinary name in
+    /// brackets before " called", else before " (", else at the end; an
+    /// undiscovered harp is just "harp".
+    #[test]
+    fn a_samurai_is_told_the_ordinary_name_too() {
+        let mut catalog = Catalog::default();
+        let add =
+            |catalog: &Catalog, kind, name: &str| catalog.add_ordinary_name(kind, name.to_owned());
+        assert_eq!(
+            add(&catalog, FOOD_RATION, "gunyoki"),
+            "gunyoki [food ration]"
+        );
+        assert_eq!(
+            add(&catalog, SHORT_SWORD, "wakizashi called sharp"),
+            "wakizashi [short sword] called sharp"
+        );
+        assert_eq!(
+            add(&catalog, POT_BOOZE, "sake (brown)"),
+            "sake [booze] (brown)"
+        );
+        assert_eq!(
+            add(&catalog, MAGIC_HARP, "koto called loud (one of a kind)"),
+            "koto [harp] called loud (one of a kind)"
+        );
+        assert_eq!(add(&catalog, WOODEN_HARP, "koto"), "koto [harp]");
+        catalog.object_types.types[MAGIC_HARP.index()].name_known = true;
+        assert_eq!(
+            add(&catalog, MAGIC_HARP, "magic koto"),
+            "magic koto [magic harp]"
+        );
+    }
+
+    /// C's disco_fmt_uniq() in o_init.c: a unique item's name when known,
+    /// else its look, with " spellbook" after a book's.
+    #[test]
+    fn unique_items_show_their_name_or_their_look() {
+        let mut catalog = started_catalog();
+        for (kind, line) in [
+            (SPE_BOOK_OF_THE_DEAD, "  papyrus spellbook"),
+            (CANDELABRUM_OF_INVOCATION, "  candelabrum"),
+            (BELL_OF_OPENING, "  silver bell"),
+            (AMULET_OF_YENDOR, "  Amulet of Yendor"),
+        ] {
+            assert_eq!(catalog.unique_item_line(kind), line, "{kind:?}");
+        }
+        for kind in [SPE_BOOK_OF_THE_DEAD, BELL_OF_OPENING] {
+            catalog.object_types.types[kind.index()].name_known = true;
+        }
+        assert_eq!(
+            catalog.unique_item_line(SPE_BOOK_OF_THE_DEAD),
+            "  Book of the Dead"
+        );
+        assert_eq!(
+            catalog.unique_item_line(BELL_OF_OPENING),
+            "  Bell of Opening"
+        );
+    }
+
+    /// C's get_sortdisco() in o_init.c: the order's letter for a file, its
+    /// description otherwise; an unknown letter becomes 'o'.
+    #[test]
+    fn the_discoveries_order_is_described_or_reset() {
+        let mut flags = crate::option_defaults::flags();
+        for (letter, text) in [
+            (b'o', "by order of discovery within each class"),
+            (
+                b's',
+                "sortloot order (by class with some sub-class groupings)",
+            ),
+            (b'c', "alphabetical within each class"),
+            (b'a', "alphabetical across all classes"),
+        ] {
+            flags.discoveries_sort = letter as i8;
+            assert_eq!(flags.discoveries_order_text(false), text);
+            assert_eq!(
+                flags.discoveries_order_text(true),
+                char::from(letter).to_string()
+            );
+        }
+        flags.discoveries_sort = b'x' as i8;
+        assert_eq!(flags.discoveries_order_text(true), "o");
+        assert_eq!(flags.discoveries_sort, b'o' as i8);
+    }
+}
