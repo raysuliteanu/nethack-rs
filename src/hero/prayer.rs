@@ -2862,3 +2862,87 @@ impl Hero {
         current <= 5 || current * divisor <= most
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::ROLES;
+
+    /// C's align_gname() in pray.c: the pantheon's god for the alignment,
+    /// without the leading `_` that marks a goddess, and Moloch for none.
+    #[test]
+    fn gods_are_named_from_the_pantheon() {
+        const CAVE_DWELLER: usize = 2;
+        const TOURIST: usize = 10;
+        let caveman = HeroExtras {
+            role: ROLES[CAVE_DWELLER],
+            ..HeroExtras::default()
+        };
+        assert_eq!(caveman.alignment_god_name(1), "Anu");
+        assert_eq!(caveman.alignment_god_name(0), "Ishtar");
+        assert_eq!(caveman.alignment_god_name(-1), "Anshar");
+        assert_eq!(caveman.alignment_god_name(-128), "Moloch");
+        let tourist = HeroExtras {
+            role: ROLES[TOURIST],
+            ..HeroExtras::default()
+        };
+        assert_eq!(tourist.alignment_god_name(0), "The Lady");
+    }
+
+    /// C's critically_low_hp() in pray.c: 5 or fewer hit points, or a
+    /// fraction of the maximum (held to 15 per level) that shrinks as the
+    /// level's rank rises.
+    #[test]
+    fn low_hit_points_are_critical_by_rank() {
+        // (level, hit points, maximum, only if injured, expected)
+        for (level, hit_points, max_hit_points, only_if_injured, expected) in [
+            (1, 5, 20, false, true),
+            // The maximum is held to 15: 6 * 5 > 15.
+            (1, 6, 20, false, false),
+            (1, 3, 15, false, true),
+            (10, 20, 150, false, true),
+            (10, 26, 150, false, false),
+            (14, 20, 200, false, true),
+            (14, 29, 200, false, false),
+            (30, 50, 500, false, true),
+            (30, 51, 500, false, false),
+            (5, 5, 5, true, false),
+            (5, 5, 5, false, true),
+            (5, 4, 5, true, true),
+        ] {
+            let hero = Hero {
+                experience_level: level,
+                hit_points,
+                max_hit_points,
+                ..Hero::default()
+            };
+            assert_eq!(
+                hero.hit_points_are_critical(only_if_injured),
+                expected,
+                "{level} {hit_points}/{max_hit_points} {only_if_injured}"
+            );
+        }
+    }
+
+    /// C's critically_low_hp() in pray.c reads the form's hit points when
+    /// the hero is polymorphed.
+    #[test]
+    fn a_polymorphed_hero_counts_the_form_s_hit_points() {
+        let hero = Hero {
+            experience_level: 10,
+            original_species: PM_HUMAN,
+            current_species: PM_JACKAL,
+            hit_points: 1,
+            max_hit_points: 100,
+            polymorph_hit_points: 30,
+            polymorph_max_hit_points: 40,
+            ..Hero::default()
+        };
+        assert!(!hero.hit_points_are_critical(true));
+        let hero = Hero {
+            polymorph_hit_points: 6,
+            ..hero
+        };
+        assert!(hero.hit_points_are_critical(true));
+    }
+}
