@@ -1896,6 +1896,21 @@ impl Level {
             at: Option<usize>,
         ) -> Result<Room, SaveError> {
             let mut room = reader.structure(Room::ordinary(0, 0, 0, 0))?;
+            // C indexes the map with a room's floor and walls, and picks
+            // spots between its bounds. A game makes a room inside the map's
+            // edge (mklev.c:do_room_or_subroom()), and flipping a level
+            // keeps it there.
+            let columns = 1..=crate::dungeon::level::COLNO as i16 - 2;
+            let rows = 1..=crate::dungeon::level::ROWNO as i16 - 2;
+            if !(columns.contains(&room.low_x)
+                && columns.contains(&room.high_x)
+                && rows.contains(&room.low_y)
+                && rows.contains(&room.high_y)
+                && room.low_x <= room.high_x
+                && room.low_y <= room.high_y)
+            {
+                return Err(SaveError::Invalid("room"));
+            }
             if let Some(at) = at {
                 put(subrooms, at, room.clone());
             }
@@ -3911,5 +3926,25 @@ mod tests {
             panic_from(&save_with_trap(SQKY_BOARD, |_| {}), squeak),
             None
         );
+    }
+
+    /// A game's rooms and subrooms lie inside the map's edge, low bounds
+    /// before high.
+    #[test]
+    fn rooms_off_the_map_are_refused() {
+        let damages: [fn(&mut crate::dungeon::level::Room); 6] = [
+            |r| r.low_x = 0,
+            |r| r.high_x = 79,
+            |r| r.low_y = -1,
+            |r| r.high_y = 20,
+            |r| r.low_x = r.high_x + 1,
+            |r| r.high_y = r.low_y - 1,
+        ];
+        for damage in damages {
+            let save = damaged_save(|g| damage(&mut g.level.rooms[0]));
+            assert_refused(&save, |g| {
+                g.level.random_room_spot_by_index(0, &mut g.rng);
+            });
+        }
     }
 }
