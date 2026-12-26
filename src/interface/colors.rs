@@ -321,28 +321,45 @@ pub(crate) fn enhanced_color(text: &str) -> Option<u32> {
         return Some(color as u32 | BASIC_COLOR);
     }
     if let Some(digits) = text.strip_prefix('#') {
-        // As C's scanf() reads it, each part is one or two digits.
-        let mut rest = digits;
+        // As C's sscanf("#%02x%02x%02x%c") reads it: each part skips white
+        // space, then takes an optional sign and hexadecimal digits, two
+        // characters at most; '-' negates it as an unsigned int.
+        let mut rest = digits.as_bytes();
         let mut parts = [0u32; 3];
         let mut complete = true;
         for part in &mut parts {
-            let length = rest
-                .bytes()
-                .take(2)
-                .take_while(u8::is_ascii_hexdigit)
-                .count();
-            match u32::from_str_radix(&rest[..length], 16) {
-                Ok(value) => *part = value,
-                Err(_) => {
-                    complete = false;
-                    break;
-                }
+            while let [b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r', after @ ..] = rest {
+                rest = after;
             }
-            rest = &rest[length..];
+            let sign = usize::from(matches!(rest.first(), Some(b'+' | b'-')));
+            let length = rest[sign..]
+                .iter()
+                .take(2 - sign)
+                .take_while(|c| c.is_ascii_hexdigit())
+                .count();
+            if length == 0 {
+                complete = false;
+                break;
+            }
+            let value = rest[sign..sign + length].iter().fold(0, |value, &c| {
+                value * 16
+                    + char::from(c)
+                        .to_digit(16)
+                        .expect("take_while() kept only hexadecimal digits")
+            });
+            *part = if rest[0] == b'-' {
+                value.wrapping_neg()
+            } else {
+                value
+            };
+            rest = &rest[sign + length..];
         }
         if complete {
             let [r, g, b] = parts;
-            return rest.is_empty().then_some((r << 16) | (g << 8) | b);
+            let color = (r << 16) | (g << 8) | b;
+            // C returns the int32 -1, its "no color", for trailing text and
+            // for parts whose bits make -1.
+            return (rest.is_empty() && color != u32::MAX).then_some(color);
         }
     }
     let other_spelling =
@@ -774,6 +791,40 @@ mod tests {
             ("#fff", None),
             ("#ff8000 ", None),
             ("#1g2233", None),
+        ] {
+            assert_eq!(enhanced_color(text), color, "{text:?}");
+        }
+    }
+
+    /// C's check_enhanced_colors() in coloratt.c scans "#%02x%02x%02x%c":
+    /// each part skips white space, then takes at most two characters, a
+    /// sign counting as one; a minus negates the part as an unsigned int,
+    /// whose bits run into the parts before it. A total of -1 is C's "no
+    /// color"; a character after the third part refuses the text without
+    /// trying it as a name.
+    #[test]
+    fn hex_color_parts_are_read_as_scanf_reads_them() {
+        for (text, color) in [
+            ("#+1+2+3", Some(0x01_0203)),
+            ("# 1 2 3", Some(0x01_0203)),
+            ("#1 2 3", Some(0x01_0203)),
+            ("#\t1\n2\x0b3", Some(0x01_0203)),
+            ("#+f+f+f", Some(0x0f_0f0f)),
+            ("#12345", Some(0x12_3405)),
+            ("#ff80 0", Some(0x00ff_8000)),
+            ("#-0-0-0", Some(0)),
+            ("#-1ff00", Some(u32::MAX << 8)),
+            ("#-1-1-1", None),
+            ("# +1 -1 ff", None),
+            ("#+-12", None),
+            ("#++1", None),
+            ("#+", None),
+            ("# ", None),
+            ("#0x1234", None),
+            ("#12340x", None),
+            ("#12-g", None),
+            ("#12 34 56 ", None),
+            ("#1234567", None),
         ] {
             assert_eq!(enhanced_color(text), color, "{text:?}");
         }

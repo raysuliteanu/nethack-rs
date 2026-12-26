@@ -1770,10 +1770,13 @@ impl Game {
                 continue;
             };
             let color = |text: &str| {
-                crate::interface::colors::enhanced_color(text).map_or_else(
-                    || text.to_owned(),
-                    crate::interface::colors::enhanced_color_name,
-                )
+                // C keeps the text unless the color is 0 or more as an int32.
+                crate::interface::colors::enhanced_color(text)
+                    .filter(|&color| color as i32 >= 0)
+                    .map_or_else(
+                        || text.to_owned(),
+                        crate::interface::colors::enhanced_color_name,
+                    )
             };
             let colors = &mut self.options.instance_flags.window_colors[at];
             if !foreground.contains(' ') {
@@ -2427,5 +2430,23 @@ impl Flags {
                 ALIGNS[i].adjective.unwrap_or_default()
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's wc_set_window_colors() in options.c keeps the text as given
+    /// unless check_enhanced_colors() returns a color of 0 or more, so a
+    /// "#rrggbb" whose signed parts make a negative int32 stays as written.
+    /// set_window_colors() is a method of Game, so this builds one.
+    #[test]
+    fn window_colors_keep_text_that_scans_negative() {
+        let mut game = Game::new(1, 1);
+        assert!(game.set_window_colors("menu #-1ff00/#+1+2+3"));
+        let colors = &game.options.instance_flags.window_colors[0];
+        assert_eq!(colors.foreground.as_deref(), Some("#-1ff00"));
+        assert_eq!(colors.background.as_deref(), Some("#010203"));
     }
 }
