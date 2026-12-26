@@ -468,4 +468,59 @@ mod body_part_tests {
         assert_eq!(part(PM_FLOATING_EYE, EYE), "cornea");
         assert_eq!(part(PM_COCKATRICE, HAIR), "scales");
     }
+
+    /// C's mbodypart() in polyself.c, through each of its special cases
+    /// and each table of parts.
+    #[test]
+    fn every_kind_of_body_names_its_parts() {
+        for (species, which, expected) in [
+            (PM_JACKAL, HANDED, "pawed"),
+            (PM_KITTEN, FOOT, "rear paw"),
+            (PM_OWLBEAR, ARM, "foreleg"),
+            (PM_JACKAL, HAIR, "fur"),
+            (PM_SEWER_RAT, NOSE, "nose"),
+            (PM_APE, HAND, "hand"),
+            (PM_YETI, HAIR, "hair"),
+            (PM_GARGOYLE, HAND, "claw"),
+            (PM_TROLL, HANDED, "clawed"),
+            (PM_GARGOYLE, ARM, "arm"),
+            (PM_HUMAN_MUMMY, HAND, "hand"),
+            (PM_STONE_GOLEM, HAND, "hand"),
+            (PM_AMOROUS_DEMON, HANDED, "handed"),
+            (PM_MUMAK, NOSE, "trunk"),
+            (PM_MUMAK, HAND, "foreclaw"),
+            (PM_SHARK, HAIR, "skin"),
+            (PM_SHARK, ARM, "fin"),
+            (PM_JELLYFISH, TOE, "tentacle"),
+            (PM_KRAKEN, HAND, "tentacle"),
+            (PM_COCKATRICE, ARM, "wing"),
+            (PM_RAVEN, NOSE, "bill"),
+            (PM_PLAINS_CENTAUR, HAND, "hand"),
+            (PM_PLAINS_CENTAUR, FOOT, "rear hoof"),
+            (PM_KI_RIN, HAIR, "mane"),
+            (PM_ROTHE, HAIR, "fur"),
+            (PM_ROTHE, SPINE, "backbone"),
+            (PM_YELLOW_LIGHT, HANDED, "rayed"),
+            (PM_YELLOW_LIGHT, FINGER, "ray"),
+            (PM_YELLOW_LIGHT, EYE, "beam"),
+            (PM_STALKER, HEAD, "head"),
+            (PM_STALKER, FACE, "front"),
+            (PM_LONG_WORM, HEAD, "anterior segment"),
+            (PM_GIANT_SPIDER, BLOOD, "hemolymph"),
+            (PM_SNAKE, HAND, "scale gap"),
+            (PM_RED_DRAGON, HAIR, "scales"),
+            (PM_RED_DRAGON, HEAD, "head"),
+            (PM_FLOATING_EYE, ARM, "appendage"),
+            (PM_BLUE_JELLY, HAND, "grasp"),
+            (PM_AIR_ELEMENTAL, HEAD, "central core"),
+            (PM_LICHEN, STOMACH, "interior"),
+            (PM_NEWT, HAND, "foreclaw"),
+        ] {
+            assert_eq!(
+                body_part_of(&MONSTERS[species.index()], which),
+                expected,
+                "{species:?} {which}"
+            );
+        }
+    }
 }

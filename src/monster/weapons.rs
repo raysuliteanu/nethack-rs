@@ -739,4 +739,132 @@ mod tests {
         assert_eq!(MELEE_WEAPONS[44], WORM_TOOTH);
         assert_eq!(RETURNING_WEAPONS[0].range, 16);
     }
+
+    /// C's arti_light_radius() and arti_light_description() in light.c,
+    /// with artifact_light() in artifact.c: Sunsword, or gold dragon armor
+    /// worn as body armor, shines 3, 2 or 1 by blessing, one more for scale
+    /// mail, and 1 for scales that are the hero's skin.
+    #[test]
+    fn lit_artifacts_shine_by_blessing() {
+        use crate::object::Object;
+        use nethack_data::tables::WornSlots;
+        // (kind, Sunsword, lit, blessed, cursed, worn, skin, radius, text)
+        let none = WornSlots::empty();
+        for (kind, sunsword, lit, blessed, cursed, worn, skin, radius, text) in [
+            (
+                LONG_SWORD,
+                true,
+                true,
+                true,
+                false,
+                none,
+                false,
+                3,
+                "brilliantly",
+            ),
+            (
+                LONG_SWORD, true, true, false, false, none, false, 2, "brightly",
+            ),
+            (LONG_SWORD, true, true, false, true, none, false, 1, "dimly"),
+            (
+                LONG_SWORD,
+                true,
+                false,
+                true,
+                false,
+                none,
+                false,
+                0,
+                "strangely",
+            ),
+            (
+                LONG_SWORD,
+                false,
+                true,
+                true,
+                false,
+                none,
+                false,
+                0,
+                "strangely",
+            ),
+            (
+                GOLD_DRAGON_SCALE_MAIL,
+                false,
+                true,
+                true,
+                false,
+                W_ARM,
+                false,
+                4,
+                "radiantly",
+            ),
+            (
+                GOLD_DRAGON_SCALE_MAIL,
+                false,
+                true,
+                false,
+                true,
+                W_ARM,
+                false,
+                2,
+                "brightly",
+            ),
+            (
+                GOLD_DRAGON_SCALE_MAIL,
+                false,
+                true,
+                true,
+                false,
+                none,
+                false,
+                0,
+                "strangely",
+            ),
+            (
+                GOLD_DRAGON_SCALES,
+                false,
+                true,
+                false,
+                false,
+                W_ARM,
+                false,
+                2,
+                "brightly",
+            ),
+            (
+                GOLD_DRAGON_SCALES,
+                false,
+                true,
+                true,
+                false,
+                W_ARM,
+                true,
+                1,
+                "dimly",
+            ),
+        ] {
+            let mut objects = ObjectStore::default();
+            let id = objects.insert(Object {
+                id: 1,
+                kind,
+                artifact: if sunsword { ART_SUNSWORD.0 as i8 } else { 0 },
+                lit,
+                blessed,
+                cursed,
+                worn_mask: worn,
+                ..Object::default()
+            });
+            let mut hero_extras = HeroExtras::default();
+            if skin {
+                hero_extras.worn.skin = Some(id);
+            }
+            assert_eq!(
+                objects.artifact_light_radius(&hero_extras, id),
+                radius,
+                "{kind:?} {sunsword} {lit} {blessed} {cursed}"
+            );
+            assert_eq!(objects.artifact_light_description(&hero_extras, id), text);
+        }
+    }
 }
