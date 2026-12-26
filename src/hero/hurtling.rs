@@ -494,3 +494,57 @@ impl Game {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(x: i16, y: i16) -> Coord {
+        Coord { x, y }
+    }
+
+    /// Walks from `source` to `destination`, stopping at `stop`: the spots
+    /// checked and what walk_path() returns.
+    fn walk(source: Coord, destination: Coord, stop: Option<Coord>) -> (Vec<Coord>, Option<Coord>) {
+        let mut seen = Vec::new();
+        let result = walk_path(source, destination, |x, y| {
+            seen.push(at(x, y));
+            Some(at(x, y)) != stop
+        });
+        (seen, result)
+    }
+
+    /// C's walk_path() in dothrow.c: Bresenham's line along the longer
+    /// axis, stepping the shorter one when twice the error passes the
+    /// longer distance.
+    #[test]
+    fn paths_follow_c_s_bresenham_line() {
+        assert_eq!(
+            walk(at(0, 0), at(3, 0), None),
+            (vec![at(1, 0), at(2, 0), at(3, 0)], None)
+        );
+        assert_eq!(
+            walk(at(0, 0), at(4, 2), None),
+            (vec![at(1, 0), at(2, 1), at(3, 1), at(4, 2)], None)
+        );
+        assert_eq!(
+            walk(at(5, 5), at(4, 8), None),
+            (vec![at(5, 6), at(4, 7), at(4, 8)], None)
+        );
+        assert_eq!(walk(at(2, 2), at(2, 2), None), (vec![], None));
+    }
+
+    /// C's walk_path() in dothrow.c gives back the spot before the one the
+    /// check refused.
+    #[test]
+    fn a_refused_step_leaves_the_spot_before_it() {
+        assert_eq!(
+            walk(at(0, 0), at(5, 0), Some(at(3, 0))),
+            (vec![at(1, 0), at(2, 0), at(3, 0)], Some(at(2, 0)))
+        );
+        assert_eq!(
+            walk(at(2, 2), at(2, 0), Some(at(2, 1))),
+            (vec![at(2, 1)], Some(at(2, 2)))
+        );
+    }
+}

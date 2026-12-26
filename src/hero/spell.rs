@@ -1743,3 +1743,31 @@ impl HeroExtras {
             .unwrap_or(MAXSPELL)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's spell_let_to_idx() in spell.c: a to z are 0 to 25, A to Z 26 to
+    /// 51, anything else none.
+    #[test]
+    fn spell_letters_index_the_spellbook() {
+        for (letter, expected) in [
+            (b'a', Some(0)),
+            (b'z', Some(25)),
+            (b'A', Some(26)),
+            (b'Z', Some(51)),
+            (b'0', None),
+            (b'@', None),
+            (b'[', None),
+            (b'{', None),
+        ] {
+            assert_eq!(
+                spell_letter_to_index(letter),
+                expected,
+                "{}",
+                letter as char
+            );
+        }
+    }
+}

@@ -1853,3 +1853,32 @@ impl HeroExtras {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::ROLES;
+
+    /// C's max_rank_sz() in botl.c: the longest of the role's male and
+    /// female rank titles.
+    #[test]
+    fn the_longest_rank_title_counts_both_genders() {
+        const ARCHEOLOGIST: usize = 0;
+        const KNIGHT: usize = 4;
+        const TOURIST: usize = 10;
+        const VALKYRIE: usize = 11;
+        for (role, expected) in [
+            (ARCHEOLOGIST, 12),
+            (KNIGHT, 10),
+            (TOURIST, 13),
+            (VALKYRIE, 13),
+        ] {
+            let mut extras = HeroExtras {
+                role: ROLES[role],
+                ..HeroExtras::default()
+            };
+            extras.set_max_rank_title_length();
+            assert_eq!(extras.max_rank_title_length, expected, "{role}");
+        }
+    }
+}

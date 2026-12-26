@@ -1747,3 +1747,37 @@ impl Level {
         t.once && t.seen && rng.below(15) == 0
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's into_vs_onto() in trap.c: one falls into pits, holes, webs,
+    /// bear traps and the teleporting traps, and onto the rest.
+    #[test]
+    fn some_traps_are_entered_not_stepped_on() {
+        for kind in [
+            BEAR_TRAP,
+            PIT,
+            SPIKED_PIT,
+            HOLE,
+            TELEP_TRAP,
+            LEVEL_TELEP,
+            MAGIC_PORTAL,
+            WEB,
+        ] {
+            assert!(enters_into(kind), "{kind}");
+        }
+        for kind in [
+            NO_TRAP,
+            ARROW_TRAP,
+            SQKY_BOARD,
+            LANDMINE,
+            TRAPDOOR,
+            ANTI_MAGIC,
+            VIBRATING_SQUARE,
+        ] {
+            assert!(!enters_into(kind), "{kind}");
+        }
+    }
+}
