@@ -799,8 +799,7 @@ impl Level {
         let ok = terrain(yy + dy) == Some(Terrain::Stone)
             && terrain(yy - dy).is_some_and(|t| {
                 // IS_POOL() and IS_FURNITURE()
-                !matches!(t, Terrain::Pool | Terrain::Moat | Terrain::Water)
-                    && !(Terrain::Stairs..=Terrain::Altar).contains(&t)
+                !t.is_pool_type() && !(Terrain::Stairs..=Terrain::Altar).contains(&t)
             })
             && self.cardinal_next_to_room(room_index, xx, yy);
         ok.then_some((dy, far_door))
@@ -1020,6 +1019,36 @@ mod tests {
             .expect("in the array")
             .room_no = 3;
         assert!(!level.cardinal_next_to_room(0, 1, 5));
+    }
+
+    /// C's place_niche() in mklev.c: the square inside the room behind the
+    /// niche's wall may not be IS_POOL() (pool, moat, water or a raised
+    /// drawbridge) or furniture. The room is one square, so finddpos()
+    /// draws nothing and either wall puts that square behind the niche.
+    #[test]
+    fn a_niche_is_not_placed_behind_water_or_a_raised_drawbridge() {
+        let cases = [
+            (Terrain::Room, true),
+            (Terrain::Pool, false),
+            (Terrain::Moat, false),
+            (Terrain::Water, false),
+            (Terrain::DrawbridgeUp, false),
+            (Terrain::LavaPool, true),
+            (Terrain::Fountain, false),
+        ];
+        for (terrain, placed) in cases {
+            for seed in 0..4 {
+                let mut level = Level::default();
+                level.add_generated_room(10, 5, 10, 5, true);
+                level.topologize();
+                level
+                    .cell_mut(Coord { x: 10, y: 5 })
+                    .expect("on the map")
+                    .terrain = terrain;
+                let niche = level.place_niche(0, &mut GameRng::new(seed, seed));
+                assert_eq!(niche.is_some(), placed, "{terrain:?}, seed {seed}");
+            }
+        }
     }
 
     #[test]
