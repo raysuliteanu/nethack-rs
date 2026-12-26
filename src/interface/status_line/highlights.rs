@@ -1023,4 +1023,220 @@ mod tests {
         assert_eq!(color(0, 80), Some("green"));
         assert_eq!(color(1, 20), Some("blue"));
     }
+
+    /// C's fldname_to_bl_indx() in botl.c: a field's name (ignoring case,
+    /// spaces, hyphens and underscores), else an alias, else the start of
+    /// exactly one name.
+    #[test]
+    fn fields_are_found_by_name_alias_or_one_prefix() {
+        use crate::interface::status_line::{
+            BL_CO, BL_DX, BL_ENEMAX, BL_EXP, BL_HD, BL_HPMAX, BL_TIME, BL_XP,
+        };
+        for (name, field) in [
+            ("hitpoints", Some(BL_HP)),
+            ("Hit Points", Some(BL_HP)),
+            ("hitpoints max", Some(BL_HPMAX)),
+            ("power_max", Some(BL_ENEMAX)),
+            ("hd", Some(BL_HD)),
+            ("hp", Some(BL_HP)),
+            ("hit dice", Some(BL_HD)),
+            ("xp", Some(BL_EXP)),
+            ("exp", Some(BL_EXP)),
+            ("dx", Some(BL_DX)),
+            // The alias, though "constitution" and "condition" start so.
+            ("co", Some(BL_CO)),
+            ("str", Some(BL_STR)),
+            ("hu", Some(BL_HUNGER)),
+            ("TIME", Some(BL_TIME)),
+            ("experience-l", Some(BL_XP)),
+            ("experience l", None),
+            ("e", None),
+            ("h", None),
+            ("c", None),
+            ("t", None),
+            ("", None),
+            ("nothing", None),
+        ] {
+            assert_eq!(field_by_name(name), field, "{name:?}");
+        }
+    }
+
+    const MOVEMENT: u64 = 1 << 6 | 1 << 14 | 1 << 16;
+    const MAJOR_TROUBLES: u64 = 1 << 7 | 1 << 9 | 1 << 13 | 1 << 18 | 1 << 20 | 1 << 21 | 1 << 24;
+    const MINOR_TROUBLES: u64 = 1 << 1 | 1 << 3 | 1 << 4 | 1 << 10 | 1 << 15 | 1 << 22 | 1 << 23;
+    const OPT_IN: u64 = 1
+        | 1 << 2
+        | 1 << 8
+        | 1 << 11
+        | 1 << 12
+        | 1 << 15
+        | 1 << 17
+        | 1 << 19
+        | 1 << 23
+        | 1 << 25
+        | 1 << 26
+        | 1 << 27
+        | 1 << 28
+        | 1 << 29;
+    const ALL: u64 = (1 << 30) - 1;
+
+    /// C's match_str2conditionbitmask() in botl.c: conditions by their
+    /// names, else by aliases, else by the start of aliases, every match
+    /// adding its conditions. Bits are C's `BL_MASK_*`.
+    #[test]
+    fn conditions_are_found_by_name_alias_or_alias_prefix() {
+        for (name, mask) in [
+            ("blind", 1 << 1),
+            ("BLIND", 1 << 1),
+            ("zzz", 1 << 17),
+            ("Strngl", 1 << 21),
+            ("strangled", 1 << 21),
+            ("major troubles", MAJOR_TROUBLES),
+            ("Major-Troubles", MAJOR_TROUBLES),
+            ("movement", MOVEMENT),
+            ("mo", MOVEMENT),
+            ("m", MAJOR_TROUBLES | MINOR_TROUBLES | MOVEMENT),
+            ("s", 1 << 21),
+            ("o", OPT_IN),
+            ("all", ALL),
+            // Only aliases are matched by their start.
+            ("bl", 0),
+            ("nothing", 0),
+            ("", 0),
+        ] {
+            assert_eq!(condition_mask_for_name(name), mask, "{name:?}");
+        }
+    }
+
+    /// C's conditionbitmask2str() in botl.c: the last alias (but the first,
+    /// "strangled") with exactly the mask, else the names joined by "+" in
+    /// the order of the table.
+    #[test]
+    fn condition_masks_are_named_by_an_alias_or_joined() {
+        for (mask, text) in [
+            (0, ""),
+            (1 << 1, "Blind"),
+            (1 << 1 | 1 << 3, "Blind+Conf"),
+            (1 << 14 | 1 << 6, "Fly+Lev"),
+            (1 << 21, "Strngl"),
+            (MOVEMENT, "movement"),
+            (MAJOR_TROUBLES, "major_troubles"),
+            (MINOR_TROUBLES, "minor_troubles"),
+            (OPT_IN, "opt_in"),
+            (ALL, "all"),
+        ] {
+            assert_eq!(condition_names(mask), text, "{mask:#x}");
+        }
+    }
+
+    /// C's splitsubfields() in botl.c: parts between "+" and "&", without an
+    /// empty last one; 15 separators or more are too many.
+    #[test]
+    fn parts_are_split_at_plus_and_ampersand() {
+        let parts = |text| split_parts(text).map(|parts| parts.join("|"));
+        for (text, split) in [
+            ("bold", Some("bold")),
+            ("", Some("")),
+            ("bold+inverse", Some("bold|inverse")),
+            ("red&bold+dim", Some("red|bold|dim")),
+            ("bold+", Some("bold")),
+            ("+bold", Some("|bold")),
+            ("a++b", Some("a||b")),
+            ("+", Some("")),
+        ] {
+            assert_eq!(parts(text).as_deref(), split, "{text:?}");
+        }
+        let fourteen_separators = vec!["a"; 15].join("+");
+        assert_eq!(
+            split_parts(&fourteen_separators).map(|parts| parts.len()),
+            Some(15)
+        );
+        let fifteen_separators = vec!["a"; 16].join("+");
+        assert_eq!(split_parts(&fifteen_separators), None);
+    }
+
+    /// C's is_ltgt_percentnumber() in botl.c: `[<>]?=?[-+]?[0-9]+%?`.
+    #[test]
+    fn thresholds_are_a_relation_a_number_and_perhaps_percent() {
+        for (text, is) in [
+            ("50", true),
+            ("<50%", true),
+            ("<=50%", true),
+            (">=-5", true),
+            ("=+5%", true),
+            ("5%", true),
+            ("", false),
+            ("<", false),
+            ("%", false),
+            ("-%", false),
+            ("50%%", false),
+            ("5a", false),
+            ("=<5", false),
+            ("--5", false),
+            ("%5", false),
+            ("- 5", false),
+        ] {
+            assert_eq!(is_threshold(text), is, "{text:?}");
+        }
+    }
+
+    /// C's s_to_anything() in botl.c: atol() for a long field, atoi() for
+    /// the others.
+    #[test]
+    fn numbers_are_read_as_c_reads_ints_and_longs() {
+        for (text, kind, number) in [
+            (" 42", StatusValueKind::Long, 42),
+            ("-17x", StatusValueKind::Long, -17),
+            ("+5", StatusValueKind::Long, 5),
+            ("9999999999", StatusValueKind::Long, 9_999_999_999),
+            ("abc", StatusValueKind::Long, 0),
+            ("", StatusValueKind::Long, 0),
+            ("12abc", StatusValueKind::Int, 12),
+            (" +7", StatusValueKind::Int, 7),
+            ("-3", StatusValueKind::Int, -3),
+            ("x1", StatusValueKind::Int, 0),
+        ] {
+            assert_eq!(field_number(text, kind), number, "{text:?}");
+        }
+    }
+
+    /// C's noneoftheabove() in botl.c: the three spellings of the title
+    /// rule for a polymorphed hero.
+    #[test]
+    fn polymorphed_titles_have_three_spellings() {
+        for (text, is) in [
+            ("None of the above", true),
+            ("\"none-of_the above\"", true),
+            ("noneoftheabove", true),
+            ("(polymorphed)", true),
+            ("Polymorphed", true),
+            ("none of the above (polymorphed)", true),
+            ("none", false),
+            ("polymorph", false),
+            ("none of the above polymorphed!", false),
+        ] {
+            assert_eq!(is_for_other_titles(text), is, "{text:?}");
+        }
+    }
+
+    /// C's split_clridx() and hlattr2attrname() in botl.c, as
+    /// status_hilite2str() writes them: the color's name with hyphens, then
+    /// "&" and the attributes, "normal" for HL_NONE alone.
+    #[test]
+    fn a_style_reads_as_its_color_and_attributes() {
+        for (style, text) in [
+            (1, "red"),
+            (8, "no-color"),
+            (9 | HL_BOLD << 8, "orange&bold"),
+            (12 | (HL_BOLD | HL_INVERSE) << 8, "light-blue&bold+inverse"),
+            (HL_NONE << 8, "black&normal"),
+            (2 | (HL_NONE | HL_BOLD) << 8, "green&bold"),
+            (
+                15 | (HL_BOLD | HL_DIM | HL_ITALIC | HL_ULINE | HL_BLINK | HL_INVERSE) << 8,
+                "white&bold+dim+italic+underline+blink+inverse",
+            ),
+        ] {
+            assert_eq!(style_text(style), text, "{style:#x}");
+        }
+    }
 }

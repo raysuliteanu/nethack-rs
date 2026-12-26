@@ -1158,7 +1158,7 @@ fn second_status_layout(parts: [&str; 6]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::second_status_layout;
+    use super::*;
 
     #[test]
     fn second_status_line_keeps_a_space_for_each_missing_field() {
@@ -1179,5 +1179,100 @@ mod tests {
             second_status_layout(parts),
             "Dlvl:1 $:0  HP:1(1) Pw:1(1) AC:8  Xp:1 T:5  Blind"
         );
+    }
+
+    /// C's do_statusline2() in botl.c: when the parts do not fit across the
+    /// map, time goes last, then experience, then the place; the line is
+    /// then put through mungspaces().
+    #[test]
+    fn second_status_line_moves_the_least_important_parts_last() {
+        let (place, health) = ("P".repeat(30), "H".repeat(30));
+        let parts = |place: &str, time, conditions| {
+            [place, health.as_str(), "Xp:1", time, conditions, ""].map(str::to_owned)
+        };
+        let layout =
+            |parts: [String; 6]| second_status_layout(parts.each_ref().map(String::as_str));
+        // 30 + 30 + 4 + 3 + 6 and the four spaces make 77: all fit.
+        assert_eq!(
+            layout(parts(&place, "T:5", " Blind")),
+            format!("{place} {health} Xp:1 T:5  Blind")
+        );
+        // With a longer time they make 81: time goes after the conditions.
+        assert_eq!(
+            layout(parts(&place, "T:12345", " Blind")),
+            format!("{place} {health} Xp:1 Blind T:12345")
+        );
+        // Place, health and conditions fit, experience does not.
+        let conditions = " Blind Deaf Stun Conf";
+        let short_place = "P".repeat(25);
+        assert_eq!(
+            layout(parts(&short_place, "T:12345", conditions)),
+            format!("{short_place} {health} Blind Deaf Stun Conf Xp:1 T:12345")
+        );
+        // Not even those: the place goes after the conditions.
+        assert_eq!(
+            layout(parts(&place, "T:12345", conditions)),
+            format!("{health} Blind Deaf Stun Conf {place} Xp:1 T:12345")
+        );
+    }
+
+    /// C's xlev_to_rank() in botl.c: levels 1 and 2 are rank 0, each four
+    /// levels from 3 the next, and 30 is rank 8.
+    #[test]
+    fn experience_levels_fall_in_ranks() {
+        for (level, rank) in [
+            (-5, 0),
+            (0, 0),
+            (1, 0),
+            (2, 0),
+            (3, 1),
+            (5, 1),
+            (6, 2),
+            (9, 2),
+            (10, 3),
+            (13, 3),
+            (14, 4),
+            (29, 7),
+            (30, 8),
+            (31, 8),
+        ] {
+            assert_eq!(level_to_rank(level), rank, "level {level}");
+        }
+    }
+
+    /// C's rank_to_xlev() in botl.c: the lowest level of each rank.
+    #[test]
+    fn a_rank_starts_at_its_lowest_level() {
+        for (rank, level) in [
+            (-1, 1),
+            (0, 1),
+            (1, 3),
+            (2, 6),
+            (3, 10),
+            (7, 26),
+            (8, 30),
+            (9, 30),
+        ] {
+            assert_eq!(rank_to_level(rank), level, "rank {rank}");
+        }
+    }
+
+    /// C's percentage() in botl.c: truncated, 0 when the maximum is 0, and
+    /// never 0 for a value that is not.
+    #[test]
+    fn a_percentage_of_a_nonzero_value_is_never_zero() {
+        for (value, max, percent) in [
+            (50, 100, 50),
+            (999, 1000, 99),
+            (100, 100, 100),
+            (150, 100, 150),
+            (1, 1000, 1),
+            (-1, 1000, 1),
+            (-50, 100, -50),
+            (0, 100, 0),
+            (5, 0, 0),
+        ] {
+            assert_eq!(percentage(value, max), percent, "{value}/{max}");
+        }
     }
 }
