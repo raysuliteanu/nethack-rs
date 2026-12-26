@@ -2015,3 +2015,220 @@ impl Game {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    fn at(x: i16, y: i16) -> Coord {
+        Coord { x, y }
+    }
+
+    /// A timer `function_index` of `kind` for `argument`, going off on
+    /// turn `timeout`, with id `id`.
+    fn timer(timeout: i64, id: u64, kind: i16, function_index: i16, argument: TimerArg) -> Timer {
+        Timer {
+            timeout,
+            id,
+            kind,
+            function_index,
+            argument,
+            needs_fixup: false,
+        }
+    }
+
+    fn ids(extras: &LevelExtras) -> Vec<u64> {
+        extras.timers.iter().map(|t| t.id).collect()
+    }
+
+    /// A game with objects of ids 1 to 3, on turn `moves`. Starting and
+    /// stopping timers are `Game` methods: they count an object's timers
+    /// in the object and read the turn from the clock.
+    fn game_on_turn(moves: i64) -> Game {
+        let mut game = Game::new(1, 1);
+        game.clock.moves = moves;
+        for id in 1..=3 {
+            game.objects.insert(Object {
+                id,
+                kind: nethack_data::tables::ids::EGG,
+                quantity: 1,
+                ..Object::default()
+            });
+        }
+        game
+    }
+
+    /// C's insert_timer() in timeout.c: the queue stays in timeout order,
+    /// and a timer goes before those already due on the same turn.
+    #[test]
+    fn timers_queue_by_timeout_newest_first_on_a_turn() {
+        let mut extras = LevelExtras::default();
+        let arg = TimerArg::Global(0);
+        for (timeout, id) in [(10, 1), (5, 2), (10, 3), (20, 4), (1, 5), (5, 6)] {
+            extras.insert_timer(timer(timeout, id, TIMER_GLOBAL, ROT_ORGANIC, arg));
+        }
+        assert_eq!(ids(&extras), [5, 6, 2, 3, 1, 4]);
+    }
+
+    /// C's remove_timer() and peek_timer() in timeout.c: they find the
+    /// first timer with the function and argument, whatever its kind;
+    /// peek_timer() gives its timeout, or 0 if there is none.
+    #[test]
+    fn timers_are_found_by_function_and_argument() {
+        let mut extras = LevelExtras::default();
+        let egg = TimerArg::Object(ObjectId(7));
+        let other = TimerArg::Object(ObjectId(8));
+        extras.insert_timer(timer(30, 1, TIMER_OBJECT, HATCH_EGG, egg));
+        extras.insert_timer(timer(40, 2, TIMER_OBJECT, HATCH_EGG, other));
+        extras.insert_timer(timer(50, 3, TIMER_OBJECT, ROT_CORPSE, egg));
+        assert_eq!(extras.peek_timer(HATCH_EGG, egg), 30);
+        assert_eq!(extras.peek_timer(ROT_CORPSE, egg), 50);
+        assert_eq!(extras.peek_timer(ROT_CORPSE, other), 0);
+        assert_eq!(extras.peek_timer(BURN_OBJECT, egg), 0);
+        assert_eq!(extras.remove_timer(ROT_CORPSE, other), None);
+        assert_eq!(extras.remove_timer(HATCH_EGG, other).map(|t| t.id), Some(2));
+        assert_eq!(ids(&extras), [1, 3]);
+        assert_eq!(extras.peek_timer(HATCH_EGG, other), 0);
+    }
+
+    /// C's spot_time_left() and spot_time_expires() in timeout.c: the turns
+    /// left of the level timer with that function at that spot, and 0 if
+    /// there is none; timers of other kinds do not count.
+    #[test]
+    fn a_spot_timer_tells_the_turns_left() {
+        let mut extras = LevelExtras::default();
+        let clock = Clock {
+            moves: 100,
+            ..Clock::default()
+        };
+        let spot = TimerArg::Location(at(5, 6));
+        extras.insert_timer(timer(150, 1, TIMER_LEVEL, MELT_ICE_AWAY, spot));
+        extras.insert_timer(timer(
+            170,
+            2,
+            TIMER_GLOBAL,
+            MELT_ICE_AWAY,
+            TimerArg::Location(at(7, 7)),
+        ));
+        assert_eq!(extras.spot_time_left(&clock, at(5, 6), MELT_ICE_AWAY), 50);
+        assert_eq!(extras.spot_time_left(&clock, at(6, 5), MELT_ICE_AWAY), 0);
+        assert_eq!(extras.spot_time_left(&clock, at(5, 6), ROT_ORGANIC), 0);
+        assert_eq!(extras.spot_time_left(&clock, at(7, 7), MELT_ICE_AWAY), 0);
+    }
+
+    /// C's spot_stop_timers() in timeout.c: every level timer with that
+    /// function at that spot goes; the rest stay.
+    #[test]
+    fn stopping_a_spot_removes_only_its_level_timers() {
+        let mut extras = LevelExtras::default();
+        let spot = TimerArg::Location(at(3, 4));
+        extras.insert_timer(timer(10, 1, TIMER_LEVEL, MELT_ICE_AWAY, spot));
+        extras.insert_timer(timer(
+            20,
+            2,
+            TIMER_LEVEL,
+            MELT_ICE_AWAY,
+            TimerArg::Location(at(4, 3)),
+        ));
+        extras.insert_timer(timer(30, 3, TIMER_LEVEL, ROT_ORGANIC, spot));
+        extras.insert_timer(timer(40, 4, TIMER_GLOBAL, MELT_ICE_AWAY, spot));
+        extras.insert_timer(timer(50, 5, TIMER_LEVEL, MELT_ICE_AWAY, spot));
+        extras.spot_stop_timers(3, 4, MELT_ICE_AWAY);
+        assert_eq!(ids(&extras), [2, 3, 4]);
+    }
+
+    /// C's start_timer() in timeout.c: a timer goes off `when` turns from
+    /// now, takes the next id, and counts in its object's `timed`; a
+    /// second timer with the same kind, function and argument is refused
+    /// without using up an id. Needs a whole `Game` (see `game_on_turn`).
+    #[test]
+    fn starting_a_timer_queues_it_once() {
+        let mut game = game_on_turn(100);
+        game.level_extras.next_timer_id = 7;
+        let egg = TimerArg::Object(ObjectId(1));
+        assert!(game.start_timer(50, TIMER_OBJECT, HATCH_EGG, egg));
+        assert!(game.start_timer(10, TIMER_OBJECT, ROT_CORPSE, egg));
+        assert!(game.start_timer(5, TIMER_GLOBAL, ROT_ORGANIC, TimerArg::Global(3)));
+        assert!(!game.start_timer(1, TIMER_OBJECT, HATCH_EGG, egg));
+        let queue: Vec<_> = game
+            .level_extras
+            .timers
+            .iter()
+            .map(|t| (t.timeout, t.id, t.function_index))
+            .collect();
+        assert_eq!(
+            queue,
+            [
+                (105, 9, ROT_ORGANIC),
+                (110, 8, ROT_CORPSE),
+                (150, 7, HATCH_EGG)
+            ]
+        );
+        assert_eq!(game.level_extras.next_timer_id, 10);
+        assert_eq!(game.objects.get(ObjectId(1)).timer_count, 2);
+    }
+
+    /// C's stop_timer() in timeout.c: the turns the timer had left, or 0
+    /// if there was none; its object counts one timer less. Needs a whole
+    /// `Game` (see `game_on_turn`).
+    #[test]
+    fn stopping_a_timer_gives_the_turns_it_had_left() {
+        let mut game = game_on_turn(100);
+        let egg = TimerArg::Object(ObjectId(1));
+        game.start_timer(50, TIMER_OBJECT, HATCH_EGG, egg);
+        game.start_timer(80, TIMER_OBJECT, ROT_CORPSE, egg);
+        game.clock.moves = 120;
+        assert_eq!(game.stop_timer(HATCH_EGG, egg), 30);
+        assert_eq!(game.objects.get(ObjectId(1)).timer_count, 1);
+        assert_eq!(game.stop_timer(HATCH_EGG, egg), 0);
+        assert_eq!(
+            game.stop_timer(ROT_CORPSE, TimerArg::Object(ObjectId(2))),
+            0
+        );
+        assert_eq!(game.objects.get(ObjectId(1)).timer_count, 1);
+    }
+
+    /// C's obj_split_timers() and obj_stop_timers() in timeout.c: a split
+    /// stack gets a copy of each of the object's timers, due on the same
+    /// turn; stopping an object's timers removes them all and clears its
+    /// count, leaving other objects' timers. Needs a whole `Game` (see
+    /// `game_on_turn`).
+    #[test]
+    fn split_objects_share_timers_and_stopped_ones_lose_them() {
+        let mut game = game_on_turn(100);
+        let (one, two, three) = (ObjectId(1), ObjectId(2), ObjectId(3));
+        game.start_timer(50, TIMER_OBJECT, HATCH_EGG, TimerArg::Object(one));
+        game.start_timer(80, TIMER_OBJECT, ROT_CORPSE, TimerArg::Object(one));
+        game.start_timer(60, TIMER_OBJECT, ROT_CORPSE, TimerArg::Object(three));
+        game.clock.moves = 110;
+        game.object_split_timers(one, two);
+        assert_eq!(
+            game.level_extras
+                .peek_timer(HATCH_EGG, TimerArg::Object(two)),
+            150
+        );
+        assert_eq!(
+            game.level_extras
+                .peek_timer(ROT_CORPSE, TimerArg::Object(two)),
+            180
+        );
+        assert_eq!(game.objects.get(two).timer_count, 2);
+        game.object_stop_timers(one);
+        assert_eq!(game.objects.get(one).timer_count, 0);
+        let left: Vec<_> = game
+            .level_extras
+            .timers
+            .iter()
+            .map(|t| t.argument)
+            .collect();
+        assert_eq!(
+            left,
+            [
+                TimerArg::Object(two),
+                TimerArg::Object(three),
+                TimerArg::Object(two)
+            ]
+        );
+    }
+}
