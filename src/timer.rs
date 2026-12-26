@@ -1433,6 +1433,13 @@ impl Game {
     /// C: apply.c:fig_transform()
     fn transform_figurine(&mut self, object: ObjectId, timeout: i64) {
         let o = self.objects.get(object);
+        // A damaged file can put this timer on an object that is not a
+        // figurine, whose field is no species (C makes a monster of it):
+        // nothing comes to life.
+        let species = nethack_data::tables::ids::LOW_PM.0..nethack_data::tables::ids::NUMMONS;
+        if !i16::try_from(o.corpse_species).is_ok_and(|s| species.contains(&s)) {
+            return;
+        }
         let (carried, species) = (
             matches!(
                 o.location,

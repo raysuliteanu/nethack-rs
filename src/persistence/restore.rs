@@ -3797,4 +3797,30 @@ mod tests {
             }
         }
     }
+
+    /// Timers to revive, raise, hatch or bring to life an object go off on
+    /// a sword, whose field of a species holds none.
+    #[test]
+    fn creature_timers_on_objects_of_no_species_do_not_panic() {
+        use crate::timer::{
+            FIG_TRANSFORM, HATCH_EGG, REVIVE_MON, TIMER_OBJECT, TimerArg, ZOMBIFY_MON,
+        };
+        use nethack_data::tables::ids::LONG_SWORD;
+        for function in [REVIVE_MON, ZOMBIFY_MON, HATCH_EGG, FIG_TRANSFORM] {
+            for species in [-5, 5000] {
+                let save = damaged_save(|g| {
+                    let sword = g.make_object(LONG_SWORD, false, false);
+                    g.objects.get_mut(sword).corpse_species = species;
+                    g.add_to_inventory(sword);
+                    let when = g.clock.moves + 1;
+                    g.start_timer(when, TIMER_OBJECT, function, TimerArg::Object(sword));
+                });
+                let go_off = |g: &mut Game| {
+                    g.clock.moves = g.level_extras.timers[0].timeout;
+                    g.run_timers();
+                };
+                assert_eq!(panic_from(&save, go_off), None);
+            }
+        }
+    }
 }

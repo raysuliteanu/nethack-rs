@@ -684,6 +684,12 @@ impl Game {
     /// C: timeout.c:obj_has_timer()
     pub(crate) fn corpse_timer_revives(&mut self, corpse: ObjectId) {
         let o = self.objects.get(corpse);
+        // A damaged file can put this timer on an object that is not a
+        // corpse, whose field is no species (C indexes its monsters with
+        // it, here and in naming it): nothing revives.
+        if !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&o.corpse_species) {
+            return;
+        }
         let t = self.catalog.monster_types[o.corpse_species as usize];
         // Corpse will revive somewhere else if there is a monster in the way;
         // Riders get a chance to try to bump the obstacle out of their way.
@@ -739,8 +745,14 @@ impl Game {
     /// `corpse`'s timer makes it rise as a zombie.
     /// C: do.c:zombify_mon()
     pub(crate) fn corpse_timer_zombifies(&mut self, corpse: ObjectId) {
-        let species = self.objects.get(corpse).corpse_species as usize;
-        let zombie = crate::object::creation::zombie_form(&self.catalog.monster_types[species]);
+        let species = self.objects.get(corpse).corpse_species;
+        // On an object of no species, from a damaged file, nothing rises
+        // (C indexes its monsters with it).
+        if !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&species) {
+            return;
+        }
+        let zombie =
+            crate::object::creation::zombie_form(&self.catalog.monster_types[species as usize]);
         if zombie != i32::from(NON_PM.0)
             && !self.catalog.monster_vitals[zombie as usize]
                 .flags
@@ -758,8 +770,9 @@ impl Game {
     /// C: timeout.c:hatch_egg()
     pub(crate) fn hatch_egg(&mut self, egg: ObjectId, timeout: i64) {
         let o = self.objects.get(egg);
-        // Sterilized while waiting.
-        if o.corpse_species == i32::from(NON_PM.0) {
+        // Sterilized while waiting; or, from a damaged file, of no species
+        // at all, which C indexes its monsters with.
+        if !(i32::from(LOW_PM.0)..i32::from(NUMMONS)).contains(&o.corpse_species) {
             return;
         }
         let species = crate::monster::monster_type::big_to_little(o.corpse_species);
