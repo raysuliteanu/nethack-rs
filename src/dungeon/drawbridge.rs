@@ -893,3 +893,72 @@ impl Level {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's is_drawbridge_wall(), find_drawbridge() and get_wall_for_db() in
+    /// dbridge.c: a door or drawbridge wall is a portcullis when the span
+    /// beside it points back at it with its direction bits, whatever lies
+    /// under the span; from either end one finds the span, and from the
+    /// span its portcullis.
+    #[test]
+    fn a_drawbridge_span_and_its_portcullis_find_each_other() {
+        let span = Coord { x: 10, y: 5 };
+        let cases = [
+            (DB_NORTH, Coord { x: 10, y: 4 }),
+            (DB_SOUTH, Coord { x: 10, y: 6 }),
+            (DB_EAST, Coord { x: 11, y: 5 }),
+            (DB_WEST | DB_ICE, Coord { x: 9, y: 5 }),
+        ];
+        for (flags, portcullis) in cases {
+            for (bridge, wall) in [
+                (Terrain::DrawbridgeUp, Terrain::DrawbridgeWall),
+                (Terrain::DrawbridgeDown, Terrain::Door),
+            ] {
+                let mut level = Level::default();
+                let cell = level.cell_mut(span).expect("on the map");
+                cell.terrain = bridge;
+                cell.door_flags = flags;
+                level.cell_mut(portcullis).expect("on the map").terrain = wall;
+                assert_eq!(level.portcullis_of(span), portcullis, "{flags:#x}");
+                assert!(
+                    level.is_drawbridge_wall(portcullis.x, portcullis.y),
+                    "{flags:#x}"
+                );
+                assert_eq!(
+                    level.drawbridge_span(portcullis.x, portcullis.y),
+                    Some(span)
+                );
+                assert_eq!(level.drawbridge_span(span.x, span.y), Some(span));
+                assert_eq!(
+                    level.is_portcullis(portcullis.x, portcullis.y),
+                    wall == Terrain::DrawbridgeWall
+                );
+                // The wall on the other side is not this bridge's.
+                let opposite = Coord {
+                    x: 2 * span.x - portcullis.x,
+                    y: 2 * span.y - portcullis.y,
+                };
+                level.cell_mut(opposite).expect("on the map").terrain = wall;
+                assert!(
+                    !level.is_drawbridge_wall(opposite.x, opposite.y),
+                    "{flags:#x}"
+                );
+                assert_eq!(level.drawbridge_span(opposite.x, opposite.y), None);
+            }
+        }
+        // Only a door or a drawbridge wall can be a portcullis.
+        let mut level = Level::default();
+        let cell = level.cell_mut(span).expect("on the map");
+        cell.terrain = Terrain::DrawbridgeUp;
+        cell.door_flags = DB_WEST;
+        level
+            .cell_mut(Coord { x: 9, y: 5 })
+            .expect("on the map")
+            .terrain = Terrain::Room;
+        assert!(!level.is_drawbridge_wall(9, 5));
+        assert_eq!(level.drawbridge_span(9, 5), None);
+    }
+}

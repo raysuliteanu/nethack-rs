@@ -734,3 +734,47 @@ impl Level {
             .position(|r| r.visible && r.time_to_live != -2 && r.contains(x, y))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's add_rect_to_reg(), inside_region() and inside_rect() in
+    /// region.c: a region grows its bounding box with each rectangle, edges
+    /// included, and holds a spot that is in one of its rectangles; a new
+    /// region holds nothing.
+    #[test]
+    fn a_region_holds_the_spots_of_its_rectangles() {
+        let mut region = Region::new();
+        assert!(!region.contains(5, 5));
+        assert!(!region.contains(0, 0));
+        region.add_rect(Rect {
+            low_x: 10,
+            low_y: 2,
+            high_x: 12,
+            high_y: 4,
+        });
+        region.add_rect(Rect {
+            low_x: 20,
+            low_y: 6,
+            high_x: 20,
+            high_y: 8,
+        });
+        let b = region.bounding_box;
+        assert_eq!((b.low_x, b.low_y, b.high_x, b.high_y), (10, 2, 20, 8));
+        let cases = [
+            ((10, 2), true),
+            ((12, 4), true),
+            ((11, 3), true),
+            ((20, 8), true),
+            ((20, 5), false),
+            ((15, 5), false), // in the bounding box only
+            ((13, 4), false),
+            ((9, 2), false),
+            ((21, 7), false),
+        ];
+        for ((x, y), inside) in cases {
+            assert_eq!(region.contains(x, y), inside, "({x}, {y})");
+        }
+    }
+}

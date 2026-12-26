@@ -1007,6 +1007,24 @@ impl DungeonState {
 mod tests {
     use super::*;
 
+    /// C's endgamelevelname() in dungeon.c: the five planes by their
+    /// negative depth, and "unknown plane" with the number for any other.
+    #[test]
+    fn endgame_levels_are_named_by_depth() {
+        let cases = [
+            (-5, "Astral Plane"),
+            (-4, "Plane of Water"),
+            (-3, "Plane of Fire"),
+            (-2, "Plane of Air"),
+            (-1, "Plane of Earth"),
+            (0, "unknown plane #0"),
+            (-6, "unknown plane #-6"),
+        ];
+        for (depth, name) in cases {
+            assert_eq!(endgame_level_name(depth), name);
+        }
+    }
+
     #[test]
     fn features_are_counted_up_to_many() {
         let mut n = 0;
