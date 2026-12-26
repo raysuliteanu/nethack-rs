@@ -865,6 +865,11 @@ impl SavedLayout for SavedObjectType<'_> {
         if t.property > nethack_data::tables::ids::LAST_PROP || !classes.contains(&t.class) {
             f.fail("object type");
         }
+        // A spellbook's level, which C's spells index and multiply with; no
+        // game changes this field of any type.
+        if f.reading() && t.extra2 != objects[index].extra2 {
+            f.fail("object type");
+        }
         let QuotedPrices { to_buy, to_sell } = &mut self.types.quoted_prices[index];
         prices(f, to_sell);
         prices(f, to_buy);

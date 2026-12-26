@@ -3708,4 +3708,17 @@ mod tests {
             None
         );
     }
+
+    /// No game changes a type's spellbook level, which C's spells index and
+    /// multiply with.
+    #[test]
+    fn changed_spellbook_levels_are_refused() {
+        use nethack_data::tables::ids::SPE_FORCE_BOLT;
+        for level in [0, 8, 100] {
+            let save = damaged_save(|g| {
+                g.catalog.object_types.types[SPE_FORCE_BOLT.index()].extra2 = level;
+            });
+            assert_refused(&save, |_| {});
+        }
+    }
 }
