@@ -1896,3 +1896,102 @@ enum RayMeets {
     /// It ends here.
     Absorbed,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    /// C's zaptype() in zap.c: a monster's wand (-39..-30) becomes the
+    /// hero's (0..9); every other type loses its sign.
+    #[test]
+    fn a_ray_type_loses_who_sent_it() {
+        for (kind, plain) in [
+            (0, 0),
+            (9, 9),
+            (15, 15),
+            (29, 29),
+            (-1, 1),
+            (-10, 10),
+            (-19, 19),
+            (-20, 20),
+            (-29, 29),
+            (-30, 0),
+            (-35, 5),
+            (-39, 9),
+            (-40, 40),
+        ] {
+            assert_eq!(ray_type(kind), plain, "{kind}");
+        }
+    }
+
+    /// C's BZ_OFS_AD() in hack.h: |damage type - AD_MAGM| % 10, so that
+    /// magic missile is 0 and AD_SPC2 is 9; AD_PHYS wraps to 1 and
+    /// AD_BLND to 0.
+    #[test]
+    fn a_damage_type_has_its_place_among_the_rays() {
+        for (damage_type, place) in [
+            (AD_MAGM, 0),
+            (AD_FIRE, 1),
+            (AD_COLD, 2),
+            (AD_SLEE, 3),
+            (AD_DISN, 4),
+            (AD_ELEC, 5),
+            (AD_DRST, 6),
+            (AD_ACID, 7),
+            (AD_SPC1, 8),
+            (AD_SPC2, 9),
+            (AD_PHYS, 1),
+            (AD_BLND, 0),
+        ] {
+            assert_eq!(ray_of_damage(damage_type), place, "{damage_type:?}");
+        }
+    }
+
+    /// C's death_inflicted_by() in mcastu.c: "a"/"an" before the true
+    /// form's name unless it is a personal name, "the " for a unique
+    /// shown form, and " imitating ..." for a shapeshifter. The names
+    /// follow the monster's gender; a high priest is not "the" one
+    /// (the_unique_pm() in objnam.c).
+    #[test]
+    fn the_story_names_who_inflicted_the_death() {
+        // (species, true form of a shapeshifter, female, story)
+        let cases = [
+            (PM_LICH, NON_PM, false, "a lich"),
+            (PM_ARCH_LICH, NON_PM, false, "an arch-lich"),
+            (PM_DWARF_LEADER, NON_PM, false, "a dwarf lord"),
+            (PM_DWARF_LEADER, NON_PM, true, "a dwarf lady"),
+            (PM_MEDUSA, NON_PM, true, "Medusa"),
+            (PM_ORACLE, NON_PM, true, "the Oracle"),
+            (PM_WIZARD_OF_YENDOR, NON_PM, false, "the Wizard of Yendor"),
+            (PM_HIGH_CLERIC, NON_PM, false, "a high priest"),
+            (
+                PM_DINGO,
+                PM_CHAMELEON,
+                false,
+                "a chameleon imitating a dingo",
+            ),
+            (
+                PM_ORACLE,
+                PM_CHAMELEON,
+                false,
+                "the chameleon imitating an Oracle",
+            ),
+        ];
+        let catalog = Catalog::default();
+        let mut store = MonsterStore::default();
+        for (i, (species, true_form, female, story)) in cases.into_iter().enumerate() {
+            let monster = store.insert(Monster {
+                id: i as u32 + 1,
+                species,
+                shapeshifter_species: true_form,
+                female,
+                ..Monster::default()
+            });
+            assert_eq!(
+                store.death_by_monster(&catalog, "touch of death", "inflicted", monster),
+                format!("touch of death inflicted by {story}")
+            );
+        }
+    }
+}
