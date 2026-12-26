@@ -42,6 +42,48 @@ pub(crate) struct QuestText {
     pub(crate) output: i32,
 }
 
+/// What `quest.lua` lacks for a text, where C reports it if asked to.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum MissingText {
+    /// `questtext` is not a table.
+    QuestTable,
+    /// `questtext[section]` is not a table.
+    Section,
+    /// `questtext[section][message_id]` is not a table, and it has no
+    /// fallback.
+    Message,
+    /// Neither the message nor its fallback, named here, is a table.
+    MessageAndFallback(String),
+    /// The message (or the fallback, if one is named) has neither a text nor
+    /// a list of at least two.
+    NotAnArray(Option<String>),
+}
+
+impl MissingText {
+    /// What C's impossible() says of it, for `message_id` of `section` in
+    /// `file`.
+    /// C: questpgr.c:com_pager_core()
+    pub(crate) fn report(&self, section: &str, message_id: &str, file: &str) -> String {
+        match self {
+            Self::QuestTable => format!("com_pager: questtext in {file} is not a lua table"),
+            Self::Section => {
+                format!("com_pager: questtext[{section}] in {file} is not a lua table")
+            }
+            Self::Message => format!(
+                "com_pager: questtext[{section}][{message_id}] in {file} is not a lua table"
+            ),
+            Self::MessageAndFallback(fallback) => format!(
+                "com_pager: questtext[{section}][{message_id}] and [][{fallback}] in {file} \
+                 are not lua tables"
+            ),
+            Self::NotAnArray(fallback) => format!(
+                "com_pager: questtext[{section}][{}] in {file} is not an array of strings",
+                fallback.as_deref().unwrap_or(message_id)
+            ),
+        }
+    }
+}
+
 /// C `howtoput[]` and `howtoput2i[]` (`questpgr.c`).
 const HOWTOPUT: [(&str, i32); 5] = [
     ("pline", 1),
@@ -54,13 +96,13 @@ const HOWTOPUT: [(&str, i32); 5] = [
 impl LuaEngine<'_> {
     /// `questtext[section][message_id]` (or its `msg_fallbacks` entry) from the
     /// loaded `quest.lua`: its text, picking one of a list at random, its
-    /// synopsis and how to show it. `None` where C reports an error.
+    /// synopsis and how to show it; what is missing where there is none.
     /// C: questpgr.c:com_pager_core()
     pub(crate) fn quest_text(
         &mut self,
         section: &str,
         message_id: &str,
-    ) -> Result<Option<QuestText>, LuaError> {
+    ) -> Result<Result<QuestText, MissingText>, LuaError> {
         let state = self.state.pointer;
         let section = super::c_string(section)?;
         let message_id = super::c_string(message_id)?;
@@ -70,11 +112,11 @@ impl LuaEngine<'_> {
             ffi::lua_settop(state, 0);
             ffi::lua_getglobal(state, c"questtext".as_ptr());
             if ffi::lua_type(state, -1) != LUA_TTABLE {
-                return Ok(None);
+                return Ok(Err(MissingText::QuestTable));
             }
             ffi::lua_getfield(state, -1, section.as_ptr());
             if ffi::lua_type(state, -1) != LUA_TTABLE {
-                return Ok(None);
+                return Ok(Err(MissingText::Section));
             }
             let mut fallback: Option<std::ffi::CString> = None;
             loop {
@@ -83,18 +125,19 @@ impl LuaEngine<'_> {
                 if ffi::lua_type(state, -1) == LUA_TTABLE {
                     break;
                 }
-                if fallback.is_some() {
-                    return Ok(None);
+                if let Some(fallback) = fallback {
+                    let fallback = fallback.to_string_lossy().into_owned();
+                    return Ok(Err(MissingText::MessageAndFallback(fallback)));
                 }
                 ffi::lua_getfield(state, -3, c"msg_fallbacks".as_ptr());
                 if ffi::lua_type(state, -1) != LUA_TTABLE {
-                    return Ok(None);
+                    return Ok(Err(MissingText::Message));
                 }
                 let found = table_string(state, &message_id)?;
                 ffi::lua_settop(state, -3);
                 match found {
                     Some(name) => fallback = Some(super::c_string(&name)?),
-                    None => return Ok(None),
+                    None => return Ok(Err(MissingText::Message)),
                 }
             }
             let mut text = table_string(state, c"text")?;
@@ -117,7 +160,8 @@ impl LuaEngine<'_> {
             if text.is_none() {
                 let element_count = ffi::lua_rawlen(state, -1) as i32;
                 if element_count < 2 {
-                    return Ok(None);
+                    let fallback = fallback.map(|name| name.to_string_lossy().into_owned());
+                    return Ok(Err(MissingText::NotAnArray(fallback)));
                 }
                 let pick = self.game_mut().rng.below(element_count) + 1;
                 ffi::lua_rawgeti(state, -1, i64::from(pick));
@@ -125,7 +169,7 @@ impl LuaEngine<'_> {
                 ffi::lua_settop(state, -2);
             }
             let text = text.expect("text was given, or was just picked from the list");
-            Ok(Some(QuestText {
+            Ok(Ok(QuestText {
                 text,
                 synopsis,
                 output,

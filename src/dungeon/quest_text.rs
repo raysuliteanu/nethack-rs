@@ -33,14 +33,14 @@ impl Game {
         data_dir: &Path,
         message_id: &str,
     ) -> Result<bool, LuaError> {
-        self.show_quest_text_core(data_dir, "common", message_id)
+        self.show_quest_text_core(data_dir, "common", message_id, true)
     }
 
     /// Shows the common text `message_id`, from the game's own data.
     pub(crate) fn show_common_text(&mut self, message_id: &str) {
         let data_dir = self.program.data_dir.clone();
         self.show_quest_text(&data_dir, message_id)
-            .expect("the quest's texts load");
+            .expect("a Lua state can be made, and quest.lua's texts are strings");
     }
 
     /// Shows the text `message_id` of the hero's role, or else the common one.
@@ -53,8 +53,8 @@ impl Game {
             .file_code
             .expect("role_init() picks a real role, and each has a file code");
         let shown = self
-            .show_quest_text_core(&data_dir, role, message_id)
-            .expect("the quest's texts load");
+            .show_quest_text_core(&data_dir, role, message_id, false)
+            .expect("a Lua state can be made, and quest.lua's texts are strings");
         if !shown {
             self.show_common_text(message_id);
         }
@@ -71,8 +71,8 @@ impl Game {
             .file_code
             .expect("role_init() picks a real role, and each has a file code");
         let found = self
-            .find_quest_text(&data_dir, role, "killed_nemesis")
-            .expect("the quest's texts load");
+            .find_quest_text(&data_dir, role, "killed_nemesis", false)
+            .expect("a Lua state can be made, and quest.lua's texts are strings");
         let Some(found) = found else { return false };
         let text = found.text.replace('\n', " ").to_ascii_lowercase();
         ["noxious", "poisonous", "toxic"]
@@ -82,33 +82,55 @@ impl Game {
     }
 
     /// `questtext[section][message_id]` from `quest.lua`, in the Lua state
-    /// kept for it. The first text of a game makes that state, whose
-    /// `nhlib.lua` draws from the RNG, and parses `quest.lua` in it.
+    /// kept for it; `None` if there is none, which is reported if
+    /// `show_error`. The first text of a game makes that state, whose
+    /// `nhlib.lua` draws from the RNG, and parses `quest.lua` in it; if that
+    /// fails, the next text tries again.
     /// C: questpgr.c:com_pager_core()
     fn find_quest_text(
         &mut self,
         data_dir: &Path,
         section: &str,
         message_id: &str,
+        show_error: bool,
     ) -> Result<Option<crate::lua::quest::QuestText>, LuaError> {
         let mut engine = match self.core_script.quest_texts.take() {
             Some(state) => LuaEngine::resume_quest_texts(state, self),
             None => {
                 let mut engine = LuaEngine::new(self)?;
-                engine.load_nethack_library(data_dir)?;
-                engine.load_file(&data_dir.join(QTEXT_FILE))?;
+                if !engine.load_data_file(data_dir, "nhlib.lua") {
+                    if show_error {
+                        engine.game_mut().impossible("com_pager: nhl_init() failed");
+                    }
+                    return Ok(None);
+                }
+                if !engine.load_data_file(data_dir, QTEXT_FILE) {
+                    if show_error {
+                        let report = format!("com_pager: {QTEXT_FILE} not found.");
+                        engine.game_mut().impossible(&report);
+                    }
+                    return Ok(None);
+                }
                 engine
             }
         };
         let found = engine.quest_text(section, message_id);
         let state = engine.into_quest_texts();
         self.core_script.quest_texts = Some(state);
-        found
+        match found? {
+            Ok(found) => Ok(Some(found)),
+            Err(missing) => {
+                if show_error {
+                    self.impossible(&missing.report(section, message_id, QTEXT_FILE));
+                }
+                Ok(None)
+            }
+        }
     }
 
     /// Finds `questtext[section][message_id]` and shows it, keeping its
-    /// synopsis in the message history. C reports an error and shows
-    /// nothing when the text is missing; false here.
+    /// synopsis in the message history; false if there is none, which is
+    /// reported if `show_error`.
     /// C: questpgr.c:com_pager_core()
     /// C: questpgr.c:skip_pager()
     fn show_quest_text_core(
@@ -116,8 +138,9 @@ impl Game {
         data_dir: &Path,
         section: &str,
         message_id: &str,
+        show_error: bool,
     ) -> Result<bool, LuaError> {
-        let found = self.find_quest_text(data_dir, section, message_id)?;
+        let found = self.find_quest_text(data_dir, section, message_id, show_error)?;
         let Some(found) = found else {
             return Ok(false);
         };
@@ -401,4 +424,125 @@ fn text_lines(msg: &str) -> impl Iterator<Item = &str> {
 /// At most `n` bytes of `s`.
 fn truncate(s: &str, n: usize) -> &str {
     if s.len() <= n { s } else { &s[..n] }
+}
+
+// These tests read data files, which Miri's isolation forbids.
+#[cfg(all(test, not(miri)))]
+mod tests {
+    use super::*;
+    use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+
+    type Log = std::rc::Rc<std::cell::RefCell<Vec<WindowEvent>>>;
+
+    /// A game whose data directory has C's `nhlib.lua` and, if given, the
+    /// `quest.lua` `quest`, with a window port that records what it shows.
+    /// A whole game is needed for the Lua state and the messages.
+    fn game_with_quest(tag: &str, quest: Option<&str>) -> (Game, Log, std::path::PathBuf) {
+        let directory =
+            std::env::temp_dir().join(format!("nethack-quest-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let library = Path::new(crate::REFERENCE_DAT_DIR).join("nhlib.lua");
+        std::fs::copy(library, directory.join("nhlib.lua")).expect("nhlib.lua");
+        if let Some(quest) = quest {
+            std::fs::write(directory.join(QTEXT_FILE), quest).expect("quest.lua");
+        }
+        let mut game = Game::new(1, 1);
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_windows();
+        log.borrow_mut().clear();
+        game.program.data_dir = directory.clone();
+        game.program.state.something_worth_saving = false;
+        (game, log, directory)
+    }
+
+    fn texts(log: &Log) -> Vec<String> {
+        let events = std::mem::take(&mut *log.borrow_mut());
+        events
+            .into_iter()
+            .filter_map(|event| match event {
+                WindowEvent::PutString { text, .. } => Some(text),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// C's impossible() with `text`.
+    fn impossible(text: &str) -> Vec<String> {
+        vec![
+            text.to_owned(),
+            "Program in disorder!".to_owned(),
+            "Please report these messages to devteam@nethack.org.".to_owned(),
+        ]
+    }
+
+    /// C's com_pager_core() in questpgr.c: without quest.lua, nhl_loadlua()
+    /// reports it, and so does com_pager_core() when asked to; nothing is
+    /// shown and the next text tries again.
+    #[test]
+    fn without_quest_lua_no_text_is_shown() {
+        let (mut game, log, directory) = game_with_quest("missing", None);
+        game.show_common_text("banished");
+        let opening = impossible("nhl_loadlua: Error opening (quest.lua)");
+        let not_found = impossible("com_pager: quest.lua not found.");
+        assert_eq!(texts(&log), [opening.clone(), not_found.clone()].concat());
+        assert!(game.core_script.quest_texts.is_none());
+        game.hero_extras.role.file_code = Some("Arc");
+        game.show_role_text("discourage");
+        assert_eq!(texts(&log), [opening.clone(), opening, not_found].concat());
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
+    }
+
+    /// C's nhl_loadlua() in nhlua.c: a quest.lua that does not parse is
+    /// reported with Lua's message for the chunk "(quest.lua)".
+    #[test]
+    fn a_quest_lua_that_does_not_parse_is_reported() {
+        let (mut game, log, directory) = game_with_quest("syntax", Some("questtext = = 1\n"));
+        game.show_common_text("banished");
+        let loading = impossible(
+            "luaL_loadbuffer: Error loading (quest.lua): \
+             [string \"(quest.lua)\"]:1: unexpected symbol near '='",
+        );
+        let not_found = impossible("com_pager: quest.lua not found.");
+        assert_eq!(texts(&log), [loading, not_found].concat());
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
+    }
+
+    /// C's com_pager_core() in questpgr.c: a section, message or text that
+    /// quest.lua lacks is reported only where C asks for the report.
+    #[test]
+    fn what_quest_lua_lacks_is_reported() {
+        let quest = "questtext = { common = { empty = { }, list = { \"one\" } } }\n";
+        let (mut game, log, directory) = game_with_quest("lacking", Some(quest));
+        game.show_common_text("empty");
+        assert_eq!(
+            texts(&log),
+            impossible(
+                "com_pager: questtext[common][empty] in quest.lua is not an array of strings"
+            )
+        );
+        game.show_common_text("list");
+        assert_eq!(
+            texts(&log),
+            impossible(
+                "com_pager: questtext[common][list] in quest.lua is not an array of strings"
+            )
+        );
+        game.show_common_text("absent");
+        assert_eq!(
+            texts(&log),
+            impossible("com_pager: questtext[common][absent] in quest.lua is not a lua table")
+        );
+        // The role's section is missing, which only the common text reports.
+        game.hero_extras.role.file_code = Some("Arc");
+        game.show_role_text("absent");
+        assert_eq!(
+            texts(&log),
+            impossible("com_pager: questtext[common][absent] in quest.lua is not a lua table")
+        );
+        assert!(!game.nemesis_stinks());
+        assert_eq!(texts(&log), Vec::<String>::new());
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
+    }
 }

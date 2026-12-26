@@ -463,6 +463,59 @@ impl LuaState {
         self.execute_bytes(&format!("@{}", path.display()), &source)
     }
 
+    /// Loads and runs data file `name` of `directory` as C does, which names
+    /// the chunk "(name)"; why not, as C's impossible() says it, if it
+    /// cannot.
+    /// C: nhlua.c:nhl_loadlua()
+    fn load_data_file(&mut self, directory: &Path, name: &str) -> Result<(), String> {
+        let chunk_name = format!("({name})");
+        let Ok(source) = crate::program::data_library::read(directory, name) else {
+            return Err(format!("nhl_loadlua: Error opening {chunk_name}"));
+        };
+        let chunk_name_c = c_string(&chunk_name).map_err(|error| error.to_string())?;
+        self.reset();
+        let status = unsafe {
+            ffi::luaL_loadbufferx(
+                self.pointer,
+                source.as_ptr().cast(),
+                source.len(),
+                chunk_name_c.as_ptr(),
+                std::ptr::null(),
+            )
+        };
+        if status != LUA_OK {
+            let message = self.error_message();
+            return Err(format!(
+                "luaL_loadbuffer: Error loading {chunk_name}: {message}"
+            ));
+        }
+        let status = unsafe { protected_call(self.pointer, 0, LUA_MULTRET) };
+        if status != LUA_OK {
+            // C's text also has the number of the Lua state in the process
+            // ("Lua error: %d:%s %s"), which the port does not count.
+            let message = self.error_message();
+            return Err(format!("Lua error: {name} {message}"));
+        }
+        self.reset();
+        Ok(())
+    }
+
+    /// The error message at the top of the stack, which is then emptied.
+    fn error_message(&mut self) -> String {
+        let message = unsafe {
+            let mut length = 0;
+            let text = ffi::lua_tolstring(self.pointer, -1, &mut length);
+            if text.is_null() {
+                String::new()
+            } else {
+                let bytes = std::slice::from_raw_parts(text.cast::<u8>(), length);
+                String::from_utf8_lossy(bytes).into_owned()
+            }
+        };
+        self.reset();
+        message
+    }
+
     fn call_global(&mut self, name: &str) -> Result<(), LuaError> {
         let name_c = c_string(name)?;
         self.reset();
@@ -1047,6 +1100,19 @@ impl<'g> LuaEngine<'g> {
 
     pub fn load_file(&mut self, path: &Path) -> Result<(), LuaError> {
         self.state.load_file(path)
+    }
+
+    /// Loads and runs data file `name` of `data_dir`: whether it did, after
+    /// a report of why not.
+    /// C: nhlua.c:nhl_loadlua()
+    pub(crate) fn load_data_file(&mut self, data_dir: &Path, name: &str) -> bool {
+        match self.state.load_data_file(data_dir, name) {
+            Ok(()) => true,
+            Err(problem) => {
+                self.game_mut().impossible(&problem);
+                false
+            }
+        }
     }
 
     pub fn load_nethack_library(&mut self, data_dir: &Path) -> Result<(), LuaError> {
