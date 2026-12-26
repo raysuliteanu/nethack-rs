@@ -3968,4 +3968,50 @@ mod tests {
             assert_eq!(panic_from(&save, light), None);
         }
     }
+
+    /// A shopkeeper who follows the hero down the stairs keeps the post and
+    /// the door of the shop left behind, and the game restores.
+    #[test]
+    fn shopkeepers_following_the_hero_are_restored() {
+        use crate::dungeon::level::RoomKind;
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_SHOPKEEPER};
+        let save = damaged_save(|g| {
+            let stairs = g
+                .level
+                .stairs
+                .iter()
+                .find(|s| !s.up)
+                .expect("level 1 leads down");
+            let (down, below) = (stairs.position, stairs.destination);
+            g.hero.position = down;
+            let mut at = down;
+            at.x += if g.level.terrain_at(at.x + 1, at.y).is_wall() {
+                -1
+            } else {
+                1
+            };
+            let keeper = g.make_monster(Some(PM_SHOPKEEPER), at, NO_MM_FLAGS);
+            let keeper = g.monsters.get_mut(keeper.expect("there is room"));
+            keeper.is_shopkeeper = true;
+            keeper
+                .extensions
+                .get_or_insert_with(Default::default)
+                .shopkeeper = Some(crate::monster::ShopkeeperInfo {
+                shop_type: RoomKind::Shop as i32,
+                usual_position: at,
+                door: at,
+                following: true,
+                ..Default::default()
+            });
+            g.go_to_level(below, true, false, false);
+        });
+        let keeper_here = |g: &mut Game| {
+            assert_ne!(g.hero.level.level, 1, "the hero went down");
+            let monsters = g.monsters.monster_chain(g.level.monsters).into_iter();
+            let mut keepers = monsters.filter(|&m| g.monsters.get(m).is_shopkeeper);
+            let follower = keepers.find(|&m| g.monsters.shop_of(m).following);
+            assert!(follower.is_some(), "the shopkeeper came along");
+        };
+        assert_eq!(panic_from(&save, keeper_here), None);
+    }
 }
