@@ -3080,4 +3080,81 @@ mod tests {
             "a small defense bonus (+5)"
         );
     }
+
+    /// C's N_times() in insight.c.
+    #[test]
+    fn counts_are_once_twice_thrice_or_times() {
+        for (n, text) in [
+            (0, "0 times"),
+            (1, "once"),
+            (2, "twice"),
+            (3, "thrice"),
+            (4, "4 times"),
+            (-1, "-1 times"),
+        ] {
+            assert_eq!(times(n), text, "{n}");
+        }
+    }
+
+    /// C's enlght_combatinc() in insight.c: small to 3, moderate to 6, large
+    /// to 12, huge beyond, defense counting two thirds; "no" for none; the
+    /// amount in parentheses when the game is over or in wizard mode.
+    #[test]
+    fn combat_bonuses_are_named_by_size_and_kind() {
+        for (what, amount, exact, text) in [
+            ("to hit", 0, false, "no bonus to hit"),
+            ("to hit", 3, false, "a small bonus to hit"),
+            ("to hit", 4, true, "a moderate bonus to hit (+4)"),
+            ("damage", 7, false, "a large damage bonus"),
+            ("damage", 12, false, "a large damage bonus"),
+            ("damage", -13, true, "a huge damage penalty (-13)"),
+            ("defense", 1, false, "a small defense bonus"),
+            ("defense", 10, false, "a moderate defense bonus"),
+            ("defense", -19, false, "a large defense penalty"),
+            ("defense", 20, false, "a huge defense bonus"),
+            ("damage", 0, true, "no damage bonus (0)"),
+        ] {
+            assert_eq!(combat_bonus(what, amount, exact), text, "{what} {amount}");
+        }
+    }
+
+    /// C's fmt_elapsed_time() in insight.c: the days, hours, minutes and
+    /// seconds that are not 0, the last two joined by "and"; while the game
+    /// goes on, the time since this session's count is added.
+    #[test]
+    fn play_time_is_told_in_its_units() {
+        let program = Program::default();
+        for (seconds, text) in [
+            (0, " none"),
+            (1, " 1 second"),
+            (20, " 20 seconds"),
+            (960, " 16 minutes"),
+            (905, " 15 minutes and 5 seconds"),
+            (3660, " 1 hour and 1 minute"),
+            (7201, " 2 hours and 1 second"),
+            (86_400, " 1 day"),
+        ] {
+            let clock = Clock {
+                play_time: crate::persistence::save::PlayTime {
+                    total: seconds,
+                    counted_until: 0,
+                },
+                now: 0,
+                ..Clock::default()
+            };
+            assert_eq!(clock.elapsed_time_text(&program), text, "{seconds}");
+        }
+        let clock = Clock {
+            play_time: crate::persistence::save::PlayTime {
+                total: 20,
+                counted_until: 40,
+            },
+            now: 100,
+            ..Clock::default()
+        };
+        assert_eq!(
+            clock.elapsed_time_text(&program),
+            " 1 minute and 20 seconds"
+        );
+    }
 }

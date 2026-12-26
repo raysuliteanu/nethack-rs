@@ -2044,3 +2044,113 @@ impl Program {
 fn is_tree_fruit(kind: ObjectTypeId) -> bool {
     matches!(kind, APPLE | ORANGE | BANANA | PEAR | EUCALYPTUS_LEAF)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's append_str() in pager.c: " or " and the text, unless the buffer
+    /// has it already (ignoring case); cut to fit BUFSZ - 1 characters.
+    #[test]
+    fn descriptions_are_joined_by_or_once_each() {
+        let appended = |start: &str, new: &str| {
+            let mut buf = start.to_owned();
+            let added = append_text(&mut buf, new);
+            (added, buf)
+        };
+        assert_eq!(appended("", "dog"), (true, " or dog".to_owned()));
+        assert_eq!(appended(" or dog", "DOG"), (false, " or dog".to_owned()));
+        assert_eq!(
+            appended("a doghouse", "dog"),
+            (false, "a doghouse".to_owned())
+        );
+        // strstri() finds an empty text in any buffer.
+        assert_eq!(appended("cat", ""), (false, "cat".to_owned()));
+        let full = |length: usize| "x".repeat(length);
+        assert_eq!(appended(&full(250), "abcdef"), (true, full(250) + " or a"));
+        assert_eq!(appended(&full(253), "abcdef"), (true, full(253) + " o"));
+        assert_eq!(appended(&full(255), "abcdef"), (false, full(255)));
+    }
+
+    fn looked_up(name: &str) -> Option<(String, Option<String>, Option<String>)> {
+        names_to_look_up(name).map(|names| (names.name, names.other, names.called))
+    }
+
+    /// C's checkfile() in pager.c: the name is lowercased and loses its
+    /// article or count, then "pair of", tameness, invisibility, saddle,
+    /// curse state, "empty", "partly used" or "eaten" and an enchantment,
+    /// in that order; a statue or figurine keeps only that word.
+    #[test]
+    fn looked_up_names_lose_their_prefixes() {
+        for (name, simple) in [
+            ("a +2 long sword", "long sword"),
+            ("2 uncursed +0 daggers", "daggers"),
+            ("The Amulet", "amulet"),
+            ("interior of a shop", "shop"),
+            ("some tame saddled pony", "pony"),
+            ("a pair of blessed speed boots", "speed boots"),
+            ("a peaceful invisible watchman", "watchman"),
+            // Tameness comes before invisibility, so it stays here.
+            ("an invisible peaceful watchman", "peaceful watchman"),
+            ("an empty partly used candle", "candle"),
+            ("a partly eaten food ration", "food ration"),
+            ("statue of a newt", "statue"),
+            ("a figurine of a lichen", "figurine"),
+            ("-1 ring mail", "ring mail"),
+            ("+x", "+x"),
+            ("the", "the"),
+            ("moist towel", "wet towel"),
+            ("lamp (lit)", "lamp"),
+            ("dog, the pet", "dog"),
+        ] {
+            assert_eq!(
+                looked_up(name),
+                Some((simple.to_owned(), None, None)),
+                "{name:?}"
+            );
+        }
+        assert_eq!(looked_up("a "), None);
+        assert_eq!(looked_up("3"), None);
+    }
+
+    /// C's checkfile() in pager.c: what follows " named " (or else
+    /// " called ") is the other name, without its article and parentheses;
+    /// for " called ", the text as given is what the thing is called.
+    #[test]
+    fn named_and_called_things_have_another_name() {
+        let some = |s: &str| Some(s.to_owned());
+        for (name, simple, other, called) in [
+            (
+                "a pair of lenses named The Eyes of the Overworld",
+                "lenses",
+                some("eyes of the overworld"),
+                None,
+            ),
+            ("tame little dog named Rex", "little dog", some("rex"), None),
+            (
+                "an uncursed wand called Zap (0:5)",
+                "wand",
+                some("zap"),
+                some("Zap (0:5)"),
+            ),
+            (
+                "a potion called blue named fizz",
+                "potion",
+                some("fizz"),
+                None,
+            ),
+            (
+                "scroll called an omen",
+                "scroll",
+                some("omen"),
+                some("an omen"),
+            ),
+        ] {
+            assert_eq!(
+                looked_up(name),
+                Some((simple.to_owned(), other, called)),
+                "{name:?}"
+            );
+        }
+    }
+}
