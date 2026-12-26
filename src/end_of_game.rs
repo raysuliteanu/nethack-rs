@@ -582,7 +582,7 @@ impl Game {
             "attempting to cheat Death"
         };
         self.context.loop_state.multi_reason = Some(doing.to_owned());
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_LAVA {
             self.free_hero_from_trap(false);
         }
         self.display.state.update_status = true;

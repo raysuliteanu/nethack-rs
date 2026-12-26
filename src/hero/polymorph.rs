@@ -31,7 +31,9 @@ use crate::action::wear::ArmorSlot;
 use crate::combat::monster_attacks_monster::AttackOutcome;
 use crate::combat::monster_attacks_monster::attack_protection;
 use crate::display::light::{LS_MONSTER, LightId};
-use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB};
+use crate::dungeon::trap::{
+    HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT, HOLD_WEB,
+};
 use crate::end_of_game::{Death, Killer};
 use crate::game::HeroExtras;
 use crate::game::{Catalog, Context, Game, Hero, MonsterId, ObjectId};
@@ -223,9 +225,9 @@ impl Game {
 
     /// Time to escape resets.
     fn restart_pit_escape(&mut self) {
-        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_PIT {
             let turns = self.rng.range(6, 2) as u32;
-            self.set_hero_trapped(turns, TT_PIT);
+            self.set_hero_trapped(turns, HOLD_PIT);
         }
     }
 
@@ -1125,15 +1127,18 @@ impl Game {
         let kind = self.hero.trap_type;
         let trapped = |g: &Self| g.hero.trap_turns != 0;
         let shapeless = t.amorphous() || t.is_whirly() || t.unsolid();
-        if self.hero.passes_walls() && trapped(self) && matches!(kind, TT_INFLOOR | TT_BURIEDBALL) {
-            if kind == TT_INFLOOR {
+        if self.hero.passes_walls()
+            && trapped(self)
+            && matches!(kind, HOLD_IN_FLOOR | HOLD_BURIED_BALL)
+        {
+            if kind == HOLD_IN_FLOOR {
                 self.print_message_the("rock seems to no longer trap you.");
             } else {
                 self.print_message_the("buried ball is no longer bound to you.");
                 self.buried_ball_to_freedom();
             }
             self.free_hero_from_trap(true);
-        } else if t.likes_lava() && trapped(self) && kind == TT_LAVA {
+        } else if t.likes_lava() && trapped(self) && kind == HOLD_LAVA {
             let lava = self
                 .hero
                 .hallucination_liquid(&self.program, &mut self.rng, "lava");
@@ -1144,20 +1149,20 @@ impl Game {
             if self.hero_extras.worn.ball.is_some() {
                 self.you("slip out of the iron chain.");
                 self.unpunish();
-            } else if trapped(self) && self.hero.trap_type == TT_BURIEDBALL {
+            } else if trapped(self) && self.hero.trap_type == HOLD_BURIED_BALL {
                 self.you("slip free of the buried ball and chain.");
                 self.buried_ball_to_freedom();
             }
         }
         if trapped(self)
-            && matches!(kind, TT_WEB | TT_BEARTRAP)
-            && (shapeless || (t.size <= MZ_SMALL && kind == TT_BEARTRAP))
+            && matches!(kind, HOLD_WEB | HOLD_BEAR_TRAP)
+            && (shapeless || (t.size <= MZ_SMALL && kind == HOLD_BEAR_TRAP))
         {
-            let what = if kind == TT_WEB { "web" } else { "bear trap" };
+            let what = if kind == HOLD_WEB { "web" } else { "bear trap" };
             self.you(&format!("are no longer stuck in the {what}."));
             self.free_hero_from_trap(true);
         }
-        if t.webmaker() && trapped(self) && kind == TT_WEB {
+        if t.webmaker() && trapped(self) && kind == HOLD_WEB {
             self.you("orient yourself on the web.");
             self.free_hero_from_trap(true);
         }
@@ -1958,7 +1963,7 @@ impl Game {
     /// blocks levitation.
     /// C: polyself.c:float_vs_flight()
     pub(crate) fn float_vs_flight(&mut self) {
-        let stuck_in_floor = self.hero.trap_turns != 0 && self.hero.trap_type != TT_PIT;
+        let stuck_in_floor = self.hero.trap_turns != 0 && self.hero.trap_type != HOLD_PIT;
         let level = self.hero.properties[LEVITATION];
         let flying_property = self.hero.properties[FLYING];
         let levitating = level.intrinsic != 0 || !level.extrinsic.is_empty();

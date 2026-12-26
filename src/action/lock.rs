@@ -654,7 +654,7 @@ impl Game {
         let Coord { x, y } = at;
         let kind = self.objects.get(tool).kind;
         // Not the hero's location; pick the lock in an adjacent door.
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT {
             self.you_cant("reach over the edge of the pit.");
             return Err(false);
         }
@@ -959,7 +959,7 @@ impl Game {
         }
         let hero = self.hero.position;
         let in_pit =
-            self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT;
+            self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT;
         let spot = match at {
             Some(at) => at,
             None => {
@@ -1151,7 +1151,7 @@ impl Game {
             self.you_cant("close anything -- you have no hands!");
             return CommandResult::OK;
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT {
             self.you_cant("reach over the edge of the pit.");
             return CommandResult::OK;
         }

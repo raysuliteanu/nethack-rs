@@ -1796,7 +1796,9 @@ impl Game {
         if self.hero_extras.worn.ball.is_some() && !confused {
             self.unpunish();
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
+        if self.hero.trap_turns != 0
+            && self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL
+        {
             self.buried_ball_to_freedom();
             let leg = self
                 .hero

@@ -103,7 +103,7 @@ impl Game {
                 self.unpunish();
                 opened = 1;
             } else if self.hero.trap_turns != 0
-                && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL
+                && self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL
             {
                 self.buried_ball_to_freedom();
                 opened = 1;
@@ -325,7 +325,7 @@ impl Game {
 
         // Any trap hero is stuck in will be going away now.
         if self.hero.trap_turns != 0 {
-            if self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
+            if self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL {
                 self.buried_ball_to_punishment();
             }
             self.free_hero_from_trap(false);

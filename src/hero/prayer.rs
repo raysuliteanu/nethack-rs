@@ -17,7 +17,7 @@ use crate::command::CommandResult;
 use crate::display::{AM_SANCTUM, AM_SHRINE};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{Level, Terrain, cell_index};
-use crate::dungeon::trap::{TT_BURIEDBALL, TT_LAVA};
+use crate::dungeon::trap::{HOLD_BURIED_BALL, HOLD_LAVA};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Catalog;
 use crate::game::{
@@ -265,7 +265,7 @@ impl Game {
         if intrinsic(STRANGLED) != 0 {
             return Some(Trouble::Strangled);
         }
-        if held_by(TT_LAVA) {
+        if held_by(HOLD_LAVA) {
             return Some(Trouble::Lava);
         }
         if intrinsic(SICK) != 0 {
@@ -318,7 +318,7 @@ impl Game {
             return Some(Trouble::CursedBlindfold);
         }
         // Minor troubles.
-        if w.ball.is_some() || held_by(TT_BURIEDBALL) {
+        if w.ball.is_some() || held_by(HOLD_BURIED_BALL) {
             return Some(Trouble::Punished);
         }
         if self.objects.is_cursed_kind(w.gloves, GAUNTLETS_OF_FUMBLING)
@@ -560,7 +560,7 @@ impl Game {
             Trouble::Lycanthropy => self.hero_turns_back(true),
             Trouble::Punished => {
                 self.your("chain disappears.");
-                if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+                if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_BURIED_BALL {
                     self.buried_ball_to_freedom();
                 } else {
                     self.unpunish();

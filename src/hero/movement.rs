@@ -714,7 +714,9 @@ impl Game {
     /// `extrinsic_mask` (extrinsic): whether the hero came down.
     /// C: trap.c:float_down()
     pub(crate) fn float_down(&mut self, intrinsic_mask: i64, extrinsic_mask: WornSlots) -> bool {
-        use crate::dungeon::trap::{TT_BEARTRAP, TT_BURIEDBALL, TT_LAVA, TT_WEB, is_hole, is_pit};
+        use crate::dungeon::trap::{
+            HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_LAVA, HOLD_WEB, is_hole, is_pit,
+        };
         use crate::monster::movement::NO_TRAP_FLAGS;
         self.hero.properties[LEVITATION].intrinsic &= !intrinsic_mask;
         self.hero.properties[LEVITATION].extrinsic &= !extrinsic_mask;
@@ -730,10 +732,10 @@ impl Game {
             self.float_vs_flight();
             if trapped && self.hero.trap_turns != 0 {
                 let what = match self.hero.trap_type {
-                    TT_BEARTRAP => "trap's jaws",
-                    TT_WEB => "web",
-                    TT_BURIEDBALL => "chain",
-                    TT_LAVA => "lava",
+                    HOLD_BEAR_TRAP => "trap's jaws",
+                    HOLD_WEB => "web",
+                    HOLD_BURIED_BALL => "chain",
+                    HOLD_LAVA => "lava",
                     _ => "ground",
                 };
                 self.you(&format!(
@@ -1022,11 +1024,11 @@ impl Game {
     /// The hero, held by a trap, starts to levitate.
     /// C: trap.c:float_up()
     fn trap_holds_floating_hero(&mut self) {
-        use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT};
+        use crate::dungeon::trap::{HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT};
         use crate::monster::body_parts::LEG;
         let leg = self.hero.body_part(&self.catalog, LEG);
         match self.hero.trap_type {
-            TT_PIT => {
+            HOLD_PIT => {
                 self.free_hero_from_trap(false);
                 let pit = self.trap_name(PIT as u8, false);
                 self.you(&format!("float up, out of the {pit}!"));
@@ -1035,13 +1037,13 @@ impl Game {
                 self.fill_pit(hero.x, hero.y);
             }
             // Molten or solidified lava.
-            TT_LAVA | TT_INFLOOR => {
+            HOLD_LAVA | HOLD_IN_FLOOR => {
                 let legs = crate::object::names::grammar::plural(leg);
                 self.your(&format!(
                     "body pulls upward, but your {legs} are still stuck."
                 ));
             }
-            TT_BURIEDBALL => {
+            HOLD_BURIED_BALL => {
                 // Tethered.
                 let at =
                     self.buried_ball_near(self.hero.position)

@@ -1693,11 +1693,11 @@ impl Game {
                         .hero
                         .body_part(&self.catalog, crate::monster::body_parts::FOOT);
                     let message = match self.hero.trap_type {
-                        crate::dungeon::trap::TT_BEARTRAP => format!("Your {foot} is trapped!"),
-                        crate::dungeon::trap::TT_INFLOOR | crate::dungeon::trap::TT_LAVA => {
+                        crate::dungeon::trap::HOLD_BEAR_TRAP => format!("Your {foot} is trapped!"),
+                        crate::dungeon::trap::HOLD_IN_FLOOR | crate::dungeon::trap::HOLD_LAVA => {
                             return Err(WearProblem::StuckFeet);
                         }
-                        crate::dungeon::trap::TT_BURIEDBALL => {
+                        crate::dungeon::trap::HOLD_BURIED_BALL => {
                             let leg = self
                                 .hero
                                 .body_part(&self.catalog, crate::monster::body_parts::LEG);
@@ -2080,13 +2080,13 @@ impl Game {
             let foot = self
                 .hero
                 .body_part(&self.catalog, crate::monster::body_parts::FOOT);
-            if self.hero.trap_type == crate::dungeon::trap::TT_BEARTRAP {
+            if self.hero.trap_type == crate::dungeon::trap::HOLD_BEAR_TRAP {
                 self.print_message_the(&format!(
                     "bear trap prevents you from pulling your {foot} out."
                 ));
                 return;
             }
-            if self.hero.trap_type == crate::dungeon::trap::TT_INFLOOR {
+            if self.hero.trap_type == crate::dungeon::trap::HOLD_IN_FLOOR {
                 let feet = plural(foot);
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);

@@ -426,7 +426,7 @@ impl Game {
             self.redraw_screen();
         } else {
             if self.hero.trap_turns != 0
-                && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
+                && self.hero.trap_type == crate::dungeon::trap::HOLD_LAVA
                 && !self.level.is_lava(hero.x, hero.y)
             {
                 self.free_hero_from_trap(false);

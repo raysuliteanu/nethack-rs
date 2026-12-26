@@ -14,7 +14,7 @@
 use crate::command::CommandResult;
 use crate::dungeon::level::{Terrain, cell_index};
 use crate::dungeon::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole,
+    HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT, HOLD_WEB, is_hole,
 };
 use crate::end_of_game::Killer;
 use crate::game::Game;
@@ -493,7 +493,7 @@ impl Game {
         if let Some(object) = self.level.objects_at[cell_index(x, y)].filter(|_| !on_edge) {
             self.sit_on_object(object);
         } else if trap.is_some()
-            || (self.hero.trap_turns != 0 && self.hero.trap_type.0 >= TT_LAVA.0)
+            || (self.hero.trap_turns != 0 && self.hero.trap_type.0 >= HOLD_LAVA.0)
         {
             self.sit_in_trap(trap);
         } else if (self.underwater() || self.topology.is_water_plane(self.hero.level))
@@ -565,12 +565,12 @@ impl Game {
         }
         self.exercise(A_WIS, false); // You're getting stuck longer.
         match self.hero.trap_type {
-            TT_BEARTRAP => {
+            HOLD_BEAR_TRAP => {
                 let foot = self.hero.body_part(&self.catalog, FOOT);
                 self.you_cant(&format!("sit down with your {foot} in the bear trap."));
                 self.hero.trap_turns += 1;
             }
-            TT_PIT => {
+            HOLD_PIT => {
                 let spiked =
                     trap.is_some_and(|t| i32::from(self.level.traps[t].kind) == SPIKED_PIT);
                 if spiked {
@@ -587,11 +587,11 @@ impl Game {
                 }
                 self.hero.trap_turns += self.rng.below(5) as u32;
             }
-            TT_WEB => {
+            HOLD_WEB => {
                 self.you("sit in the spider web and get entangled further!");
                 self.hero.trap_turns += self.rng.range(10, 5) as u32;
             }
-            TT_LAVA => {
+            HOLD_LAVA => {
                 // Must have fire resistance or they'd be dead already.
                 let lava = self
                     .hero
@@ -604,7 +604,7 @@ impl Game {
                 let damage = self.rng.dice(2, 10); // Lava damage.
                 self.lose_hit_points(damage, Killer::By("sitting in lava"));
             }
-            TT_INFLOOR | TT_BURIEDBALL => {
+            HOLD_IN_FLOOR | HOLD_BURIED_BALL => {
                 self.you_cant("maneuver to sit!");
                 self.hero.trap_turns += 1;
             }

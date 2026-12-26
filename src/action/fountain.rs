@@ -150,7 +150,7 @@ impl Game {
         if self.hero.trap_turns != 0
             && matches!(
                 self.hero.trap_type,
-                crate::dungeon::trap::TT_INFLOOR | crate::dungeon::trap::TT_LAVA
+                crate::dungeon::trap::HOLD_IN_FLOOR | crate::dungeon::trap::HOLD_LAVA
             )
         {
             // When stuck in floor (not possible at fountain or sink location,

@@ -17,7 +17,7 @@ use crate::combat::hero_attack::BlowKind;
 use crate::combat::monster_attacks_hero::{LEFT_SIDE, RIGHT_SIDE};
 use crate::dungeon::level::{Level, Terrain, cell_index};
 use crate::dungeon::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
+    HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT, HOLD_WEB, is_hole, is_pit,
 };
 use crate::end_of_game::Killer;
 use crate::game::{Game, HeroExtras, ObjectId};
@@ -744,7 +744,9 @@ impl Game {
         if self.hero.is_at(x, y) {
             return;
         }
-        if self.hero.trap_turns != 0 && !matches!(self.hero.trap_type, TT_INFLOOR | TT_BURIEDBALL) {
+        if self.hero.trap_turns != 0
+            && !matches!(self.hero.trap_type, HOLD_IN_FLOOR | HOLD_BURIED_BALL)
+        {
             self.ball_pulls_hero_out_of_trap();
         }
         self.hero.previous_position.x = self.hero.position.x;
@@ -802,21 +804,21 @@ impl Game {
             g.print_message(&format!("The ball pulls you out of the {what}!"));
         };
         match self.hero.trap_type {
-            TT_PIT => pull(self, "pit"),
-            TT_WEB => {
+            HOLD_PIT => pull(self, "pit"),
+            HOLD_WEB => {
                 pull(self, "web");
                 self.print_message_the("web is destroyed!");
                 if let Some(web) = self.level.trap_at(self.hero.position) {
                     self.delete_trap(web);
                 }
             }
-            TT_LAVA => {
+            HOLD_LAVA => {
                 let lava = self
                     .hero
                     .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 pull(self, lava);
             }
-            TT_BEARTRAP => {
+            HOLD_BEAR_TRAP => {
                 let left = self.rng.below(3) != 0;
                 pull(self, "bear trap");
                 let turns = self.rng.range(1000, 500);
@@ -968,7 +970,7 @@ impl Game {
     /// not held.
     /// C: dig.c:buried_ball()
     pub(crate) fn buried_ball_near(&self, at: Coord) -> Option<ObjectId> {
-        if self.hero.trap_turns != 0 && self.hero.trap_type != TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type != HOLD_BURIED_BALL {
             return None;
         }
         let mut nearest: Option<(i32, ObjectId)> = None;

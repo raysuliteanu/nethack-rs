@@ -456,13 +456,13 @@ impl Game {
         if self.hero.trap_turns != 0 {
             let hero = self.hero.position;
             let what = match self.hero.trap_type {
-                crate::dungeon::trap::TT_WEB => "web",
-                crate::dungeon::trap::TT_LAVA => {
+                crate::dungeon::trap::HOLD_WEB => "web",
+                crate::dungeon::trap::HOLD_LAVA => {
                     self.hero
                         .hallucination_liquid(&self.program, &mut self.rng, "lava")
                 }
-                crate::dungeon::trap::TT_INFLOOR => self.surface(hero.x, hero.y),
-                crate::dungeon::trap::TT_BURIEDBALL => "buried ball",
+                crate::dungeon::trap::HOLD_IN_FLOOR => self.surface(hero.x, hero.y),
+                crate::dungeon::trap::HOLD_BURIED_BALL => "buried ball",
                 _ => "trap",
             };
             self.you(&format!("are anchored by the {what}."));

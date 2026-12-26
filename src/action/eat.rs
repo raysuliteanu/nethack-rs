@@ -1199,14 +1199,14 @@ impl Game {
     /// they are: the choice, if it ends there.
     /// C: eat.c:floorfood()
     fn offer_floor_metal(&mut self) -> Option<Option<ObjectId>> {
-        use crate::dungeon::trap::TT_BEARTRAP;
+        use crate::dungeon::trap::HOLD_BEAR_TRAP;
         let hero = self.hero.position;
         let bear_trap = self.level.trap_at(hero).filter(|&trap| {
             let t = &self.level.traps[trap];
             t.seen && i32::from(t.kind) == BEAR_TRAP
         });
         if let Some(trap) = bear_trap {
-            let held = self.hero.trap_turns != 0 && self.hero.trap_type == TT_BEARTRAP;
+            let held = self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_BEAR_TRAP;
             let state = if held { "holding you" } else { "armed" };
             let query = format!("There is a bear trap here ({state}); eat it?");
             match self.ask_yes_no(&query, "ynq", b'n', true) {

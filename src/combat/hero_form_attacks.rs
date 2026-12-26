@@ -202,7 +202,7 @@ impl Game {
         match kind {
             AT_KICK
                 if self.hero.trap_turns != 0
-                    && self.hero.trap_type == crate::dungeon::trap::TT_PIT =>
+                    && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT =>
             {
                 Strike::Skipped
             }

@@ -289,7 +289,7 @@ impl Game {
             return Theft::Leaves(None);
         }
         if self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL
+            && self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL
             && !monkey
             && self.rng.below(4) == 0
         {

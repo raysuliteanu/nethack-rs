@@ -15,7 +15,7 @@
 use crate::command::{CommandResult, N_DIRS, XDIR, YDIR, direction_from_delta};
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::teleport::{RLOC_ERR, RLOC_NOMSG};
-use crate::dungeon::trap::{TT_BEARTRAP, TT_PIT, TT_WEB};
+use crate::dungeon::trap::{HOLD_BEAR_TRAP, HOLD_PIT, HOLD_WEB};
 use crate::end_of_game::Killer;
 use crate::end_of_game::game_panic;
 use crate::game::Catalog;
@@ -738,7 +738,7 @@ impl Game {
         if self.hero.stealth() && !was_stealthy {
             self.you("seem less noisy now.");
         }
-        if matches!(self.hero.trap_type, TT_BEARTRAP | TT_PIT | TT_WEB) {
+        if matches!(self.hero.trap_type, HOLD_BEAR_TRAP | HOLD_PIT | HOLD_WEB) {
             self.monsters.get_mut(steed).trapped = true;
         }
         if !self.monsters.get(steed).is_dead() {

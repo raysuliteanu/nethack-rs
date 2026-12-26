@@ -242,7 +242,7 @@ unsafe extern "C" fn record_visit(x: c::coordxy, y: c::coordxy, _arg: *mut std::
 /// then do_clear_area() around the hero and around spots near the hero,
 /// match C; the normal vision is restored afterwards.
 fn variants_match(game: &mut Game, context: &str) {
-    use nethack_rs::dungeon::trap::{TT_NONE, TT_PIT};
+    use nethack_rs::dungeon::trap::{HOLD_NONE, HOLD_PIT};
     let blinded = nethack_data::tables::ids::BLINDED;
     // SAFETY: the oracle owns the C globals.
     let u = unsafe { &mut *(&raw mut g::u) };
@@ -256,16 +256,16 @@ fn variants_match(game: &mut Game, context: &str) {
     game.hero.properties[blinded].intrinsic = 0;
 
     u.utrap = 1;
-    u.utraptype = TT_PIT.0;
+    u.utraptype = HOLD_PIT.0;
     game.hero.trap_turns = 1;
-    game.hero.trap_type = TT_PIT;
+    game.hero.trap_type = HOLD_PIT;
     unsafe { c::vision_recalc(0) };
     game.recalculate_vision(0);
     assert_same_vision(game, &format!("{context}, in a pit"));
     u.utrap = 0;
-    u.utraptype = TT_NONE.0;
+    u.utraptype = HOLD_NONE.0;
     game.hero.trap_turns = 0;
-    game.hero.trap_type = TT_NONE;
+    game.hero.trap_type = HOLD_NONE;
 
     let save_xray = u.xray_range;
     u.xray_range = 3;

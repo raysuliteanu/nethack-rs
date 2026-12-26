@@ -17,7 +17,7 @@
 
 use crate::command::{XDIR, YDIR};
 use crate::dungeon::level::Terrain;
-use crate::dungeon::trap::TT_LAVA;
+use crate::dungeon::trap::HOLD_LAVA;
 use crate::dungeon::{DungeonTopology, LevelAddress};
 use crate::end_of_game::{Death, Killer};
 use crate::game::{Game, Hero, ObjectId};
@@ -566,13 +566,13 @@ impl Game {
             return self.hero_burns_up(damage, &protected, burnt, told);
         }
         if !self.hero.water_walking(&self.topology)
-            && (self.hero.trap_turns == 0 || self.hero.trap_type != TT_LAVA)
+            && (self.hero.trap_turns == 0 || self.hero.trap_type != HOLD_LAVA)
         {
             // The hero is fire resistant here, unless taking off the boots
             // changed that, so C's other message is never seen.
             let turns = self.rng.range(4, 4);
             let turns = turns + (self.rng.range(4, 12) << 8);
-            self.set_hero_trapped(turns as u32, TT_LAVA);
+            self.set_hero_trapped(turns as u32, HOLD_LAVA);
             let lava = self.water_body_name(hero.x, hero.y);
             self.you(&format!(
                 "sink into the {lava}, but it only burns slightly!"
@@ -746,7 +746,7 @@ impl Game {
     /// C: trap.c:sink_into_lava()
     pub(crate) fn sink_into_lava(&mut self) {
         const SINK_DEEPER: &str = "You sink deeper into the lava.";
-        if self.hero.trap_turns == 0 || self.hero.trap_type != TT_LAVA {
+        if self.hero.trap_turns == 0 || self.hero.trap_type != HOLD_LAVA {
             return; // This shouldn't happen.
         }
         let hero = self.hero.position;

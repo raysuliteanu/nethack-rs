@@ -1067,7 +1067,7 @@ impl Game {
                     }
                 }
             } else if self.hero.trap_turns != 0
-                && self.hero.trap_type == crate::dungeon::trap::TT_PIT
+                && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT
             {
                 // In a pit: only the spots next to the hero.
                 let t = &mut self.display.vision.tables[next];

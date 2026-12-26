@@ -19,7 +19,7 @@
 use crate::dungeon::level::{D_BROKEN, D_CLOSED, Level};
 use crate::dungeon::level::{Damage, ROOM_OFFSET, RoomKind, Terrain};
 use crate::dungeon::teleport::{RLOC_MSG, RLOC_NOMSG};
-use crate::dungeon::trap::TT_PIT;
+use crate::dungeon::trap::HOLD_PIT;
 use crate::game::Catalog;
 use crate::game::Context;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
@@ -702,7 +702,7 @@ impl Game {
         if !falls {
             if language == 2 && self.hears_shopkeeper(shopkeeper) {
                 let female = self.flags.female;
-                let line = if self.hero.trap_type == TT_PIT {
+                let line = if self.hero.trap_type == HOLD_PIT {
                     let sir = if female { "madam" } else { "sir" };
                     format!("Be careful, {sir}, or you might fall through the floor.")
                 } else {

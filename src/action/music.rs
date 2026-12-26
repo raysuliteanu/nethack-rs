@@ -15,7 +15,7 @@ use crate::dungeon::DungeonTopology;
 use crate::dungeon::level::D_NODOOR;
 use crate::dungeon::level::Level;
 use crate::dungeon::level::{COLNO, ROWNO, Terrain};
-use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT, is_pit};
+use crate::dungeon::trap::{HOLD_BURIED_BALL, HOLD_PIT, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::Context;
 use crate::game::Hero;
@@ -253,7 +253,7 @@ impl Game {
     /// C: music.c:do_pit(), for the hero there
     fn hero_stands_over_chasm(&mut self, was_in_pit: bool) {
         let trapped = |g: &Self, kind| g.hero.trap_turns != 0 && g.hero.trap_type == kind;
-        if trapped(self, TT_BURIEDBALL) {
+        if trapped(self, HOLD_BURIED_BALL) {
             // Note: the chain should break if a pit gets created at the buried
             // ball's location, which is not necessarily here.
             self.your("chain breaks!");
@@ -267,10 +267,10 @@ impl Game {
             }
             return;
         }
-        if !was_in_pit || !trapped(self, TT_PIT) {
+        if !was_in_pit || !trapped(self, HOLD_PIT) {
             self.you("fall into a chasm!");
             let turns = self.rng.range(6, 2) as u32;
-            self.set_hero_trapped(turns, TT_PIT);
+            self.set_hero_trapped(turns, HOLD_PIT);
             let damage = self.rng.roll(6);
             let damage = self.hero.maybe_half_physical_damage(damage);
             self.lose_hit_points(damage, Killer::Plain("fell into a chasm"));
@@ -288,7 +288,7 @@ impl Game {
                 || (self.current_attribute(A_DEX) > 7 && self.rng.below(5) != 0));
         self.you("are jostled around violently!");
         let turns = self.rng.range(6, 2) as u32;
-        self.set_hero_trapped(turns, TT_PIT);
+        self.set_hero_trapped(turns, HOLD_PIT);
         let damage = self.rng.roll(if keeps_footing { 2 } else { 4 });
         let damage = self.hero.maybe_half_physical_damage(damage);
         self.lose_hit_points(damage, Killer::Plain("hurt in a chasm"));

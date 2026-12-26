@@ -63,15 +63,22 @@ pub struct LevelScriptState {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct LevelRegionKind(pub i16);
 
-const LR_DOWNSTAIR: LevelRegionKind = LevelRegionKind(0);
-const LR_UPSTAIR: LevelRegionKind = LevelRegionKind(1);
-const LR_PORTAL: LevelRegionKind = LevelRegionKind(2);
-const LR_BRANCH: LevelRegionKind = LevelRegionKind(3);
-pub(crate) const LR_TELE: LevelRegionKind = LevelRegionKind(4);
-pub(crate) const LR_UPTELE: LevelRegionKind = LevelRegionKind(5);
-pub(crate) const LR_DOWNTELE: LevelRegionKind = LevelRegionKind(6);
+/// C: LR_DOWNSTAIR
+const LEVEL_REGION_DOWN_STAIRS: LevelRegionKind = LevelRegionKind(0);
+/// C: LR_UPSTAIR
+const LEVEL_REGION_UP_STAIRS: LevelRegionKind = LevelRegionKind(1);
+/// C: LR_PORTAL
+const LEVEL_REGION_PORTAL: LevelRegionKind = LevelRegionKind(2);
+/// C: LR_BRANCH
+const LEVEL_REGION_BRANCH: LevelRegionKind = LevelRegionKind(3);
+/// C: LR_TELE
+pub(crate) const LEVEL_REGION_TELEPORT: LevelRegionKind = LevelRegionKind(4);
+/// C: LR_UPTELE
+pub(crate) const LEVEL_REGION_UP_TELEPORT: LevelRegionKind = LevelRegionKind(5);
+/// C: LR_DOWNTELE
+pub(crate) const LEVEL_REGION_DOWN_TELEPORT: LevelRegionKind = LevelRegionKind(6);
 /// C: LR_MONGEN, where no monsters are created
-pub(crate) const LR_MONGEN: LevelRegionKind = LevelRegionKind(7);
+pub(crate) const LEVEL_REGION_NO_MONSTERS: LevelRegionKind = LevelRegionKind(7);
 
 /// An area of a special level where stairs, a branch, a portal or arrivals
 /// go, avoiding an inner area.
@@ -1030,7 +1037,7 @@ impl Game {
         let [mut low_x, mut low_y, mut high_x, mut high_y] = area;
         if low_x == 0 {
             // Let place_branch() keep branches out of corridors.
-            if region_type == LR_BRANCH && !self.level.rooms.is_empty() {
+            if region_type == LEVEL_REGION_BRANCH && !self.level.rooms.is_empty() {
                 let branch = self.topology.is_branch_level(self.hero.level);
                 self.place_branch(branch, 0, 0);
                 return Ok(());
@@ -1099,7 +1106,7 @@ impl Game {
             }
         }
         match region_type {
-            LR_TELE | LR_UPTELE | LR_DOWNTELE => {
+            LEVEL_REGION_TELEPORT | LEVEL_REGION_UP_TELEPORT | LEVEL_REGION_DOWN_TELEPORT => {
                 if let Some(monster) = self.level.monster_at_position(x, y) {
                     // Move the monster if no choice, or just try again.
                     if !one_shot {
@@ -1109,14 +1116,14 @@ impl Game {
                 }
                 self.hero_on_new_position(x, y);
             }
-            LR_PORTAL => self.make_portal(
+            LEVEL_REGION_PORTAL => self.make_portal(
                 Coord { x, y },
                 level.expect("fixup_special() gives a portal's region its level"),
             ),
-            LR_DOWNSTAIR | LR_UPSTAIR => {
-                self.place_stairs(Coord { x, y }, region_type == LR_UPSTAIR, false)
+            LEVEL_REGION_DOWN_STAIRS | LEVEL_REGION_UP_STAIRS => {
+                self.place_stairs(Coord { x, y }, region_type == LEVEL_REGION_UP_STAIRS, false)
             }
-            LR_BRANCH => {
+            LEVEL_REGION_BRANCH => {
                 let branch = self.topology.is_branch_level(self.hero.level);
                 self.place_branch(branch, x, y);
             }
@@ -1521,11 +1528,11 @@ impl Game {
         let mut added_branch = false;
         for r in std::mem::take(&mut self.level_generation.level_regions) {
             match r.kind {
-                LR_BRANCH => {
+                LEVEL_REGION_BRANCH => {
                     added_branch = true;
                     self.place_level_region(r.area, r.excluded_area, r.kind, None)?;
                 }
-                LR_PORTAL => {
+                LEVEL_REGION_PORTAL => {
                     let name = r
                         .destination_name
                         .as_deref()
@@ -1545,10 +1552,10 @@ impl Game {
                     };
                     self.place_level_region(r.area, r.excluded_area, r.kind, Some(level_address))?;
                 }
-                LR_UPSTAIR | LR_DOWNSTAIR => {
+                LEVEL_REGION_UP_STAIRS | LEVEL_REGION_DOWN_STAIRS => {
                     self.place_level_region(r.area, r.excluded_area, r.kind, None)?;
                 }
-                LR_TELE | LR_UPTELE | LR_DOWNTELE => {
+                LEVEL_REGION_TELEPORT | LEVEL_REGION_UP_TELEPORT | LEVEL_REGION_DOWN_TELEPORT => {
                     // Saved for goto_level().
                     let area = DestinationArea {
                         low_x: r.area[0],
@@ -1560,10 +1567,10 @@ impl Game {
                         excluded_high_x: r.excluded_area[2],
                         excluded_high_y: r.excluded_area[3],
                     };
-                    if r.kind == LR_TELE || r.kind == LR_UPTELE {
+                    if r.kind == LEVEL_REGION_TELEPORT || r.kind == LEVEL_REGION_UP_TELEPORT {
                         self.level_extras.up_destination = area;
                     }
-                    if r.kind == LR_TELE || r.kind == LR_DOWNTELE {
+                    if r.kind == LEVEL_REGION_TELEPORT || r.kind == LEVEL_REGION_DOWN_TELEPORT {
                         self.level_extras.down_destination = area;
                     }
                 }
@@ -1571,7 +1578,7 @@ impl Game {
             }
         }
         if !added_branch && self.topology.is_branch_level(hero_level).is_some() {
-            self.place_level_region([0; 4], [0; 4], LR_BRANCH, None)?;
+            self.place_level_region([0; 4], [0; 4], LEVEL_REGION_BRANCH, None)?;
         }
         if self.topology.is_named(hero_level, "medusa") {
             self.fixup_medusa_statues();
@@ -1661,10 +1668,12 @@ impl Level {
     /// C: mkmaze.c:is_exclusion_zone()
     pub(crate) fn is_exclusion_zone(&self, region_type: LevelRegionKind, x: i16, y: i16) -> bool {
         self.exclusion_zones.iter().any(|zone| {
-            ((region_type == LR_DOWNTELE
-                && (zone.zone_type == LR_DOWNTELE || zone.zone_type == LR_TELE))
-                || (region_type == LR_UPTELE
-                    && (zone.zone_type == LR_UPTELE || zone.zone_type == LR_TELE))
+            ((region_type == LEVEL_REGION_DOWN_TELEPORT
+                && (zone.zone_type == LEVEL_REGION_DOWN_TELEPORT
+                    || zone.zone_type == LEVEL_REGION_TELEPORT))
+                || (region_type == LEVEL_REGION_UP_TELEPORT
+                    && (zone.zone_type == LEVEL_REGION_UP_TELEPORT
+                        || zone.zone_type == LEVEL_REGION_TELEPORT))
                 || region_type == zone.zone_type)
                 && x >= zone.low_x
                 && x <= zone.high_x

@@ -1128,7 +1128,7 @@ impl Game {
                     self.monster_name_with(steed, article, None, flags, false)
                 });
                 let name = name.as_str();
-                let anchored = self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL;
+                let anchored = self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL;
                 let (who, are, were) = if anchored {
                     (format!("You and {name} "), "are ", "were ")
                 } else {
@@ -1347,7 +1347,8 @@ impl Game {
             }
         } else if you.is_clinger() || self.flying() {
             return format!("hiding on the {}", self.ceiling(hero));
-        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT
+        {
             let spiked = self
                 .level
                 .trap_at(hero)
@@ -1364,10 +1365,10 @@ impl Game {
     /// C: insight.c:trap_predicament()
     pub(super) fn trap_predicament(&mut self, over: bool) -> String {
         match self.hero.trap_type {
-            crate::dungeon::trap::TT_BURIEDBALL => {
+            crate::dungeon::trap::HOLD_BURIED_BALL => {
                 return "tethered to something buried".to_owned();
             }
-            crate::dungeon::trap::TT_LAVA => {
+            crate::dungeon::trap::HOLD_LAVA => {
                 let lava = if over {
                     "lava"
                 } else {
@@ -1376,7 +1377,7 @@ impl Game {
                 };
                 return format!("sinking into {lava}");
             }
-            crate::dungeon::trap::TT_INFLOOR => {
+            crate::dungeon::trap::HOLD_IN_FLOOR => {
                 let hero = self.hero.position;
                 let surface = self.surface(hero.x, hero.y);
                 return format!("stuck in {}", self.catalog.the(&mut self.program, surface));

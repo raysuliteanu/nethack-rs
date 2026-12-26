@@ -215,19 +215,19 @@ pub struct HeroHold(pub u32);
 
 /// Nothing holds the hero.
 /// C: TT_NONE
-pub const TT_NONE: HeroHold = HeroHold(0);
+pub const HOLD_NONE: HeroHold = HeroHold(0);
 /// C: TT_BEARTRAP
-pub const TT_BEARTRAP: HeroHold = HeroHold(1);
+pub const HOLD_BEAR_TRAP: HeroHold = HeroHold(1);
 /// C: TT_PIT
-pub const TT_PIT: HeroHold = HeroHold(2);
+pub const HOLD_PIT: HeroHold = HeroHold(2);
 /// C: TT_WEB
-pub const TT_WEB: HeroHold = HeroHold(3);
+pub const HOLD_WEB: HeroHold = HeroHold(3);
 /// C: TT_LAVA
-pub const TT_LAVA: HeroHold = HeroHold(4);
+pub const HOLD_LAVA: HeroHold = HeroHold(4);
 /// C: TT_INFLOOR
-pub const TT_INFLOOR: HeroHold = HeroHold(5);
+pub const HOLD_IN_FLOOR: HeroHold = HeroHold(5);
 /// C: TT_BURIEDBALL
-pub const TT_BURIEDBALL: HeroHold = HeroHold(6);
+pub const HOLD_BURIED_BALL: HeroHold = HeroHold(6);
 
 /// C macro: trap.h:is_pit()
 pub(crate) fn is_pit(trap_type: i32) -> bool {
@@ -408,10 +408,10 @@ impl Game {
                 return None;
             }
             let held = match self.hero.trap_type {
-                TT_BEARTRAP => terrain != BEAR_TRAP,
-                TT_WEB => terrain != WEB,
-                TT_PIT => !is_pit(terrain),
-                TT_LAVA => !self.level.is_lava(x, y),
+                HOLD_BEAR_TRAP => terrain != BEAR_TRAP,
+                HOLD_WEB => terrain != WEB,
+                HOLD_PIT => !is_pit(terrain),
+                HOLD_LAVA => !self.level.is_lava(x, y),
                 _ => false,
             };
             if self.hero.trap_turns != 0 && self.hero.is_at(x, y) && held {
@@ -544,7 +544,7 @@ impl Game {
         if Some(object) == self.hero_extras.worn.ball {
             self.unpunish();
             let turns = self.rng.range(50, 20) as u32;
-            self.set_hero_trapped(turns, TT_BURIEDBALL);
+            self.set_hero_trapped(turns, HOLD_BURIED_BALL);
             self.print_message_the("iron ball gets buried!");
         }
         if Some(object) == self.hero_extras.worn.chain
@@ -635,7 +635,7 @@ impl Game {
             if o.position == (Coord { x, y }) {
                 if ball == Some(object)
                     && self.hero.trap_turns != 0
-                    && self.hero.trap_type == TT_BURIEDBALL
+                    && self.hero.trap_type == HOLD_BURIED_BALL
                 {
                     self.buried_ball_to_punishment();
                     continue;

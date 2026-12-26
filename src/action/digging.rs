@@ -20,8 +20,8 @@ use crate::display::DISP_BEAM;
 use crate::display::DISP_END;
 use crate::dungeon::level::{D_BROKEN, D_NODOOR, D_TRAPPED, Level};
 use crate::dungeon::level::{RoomKind, Terrain, W_NONDIGGABLE, cell_index};
-use crate::dungeon::trap::TT_WEB;
-use crate::dungeon::trap::{TT_BURIEDBALL, TT_INFLOOR, TT_PIT, is_hole, is_pit};
+use crate::dungeon::trap::HOLD_WEB;
+use crate::dungeon::trap::{HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_PIT, is_hole, is_pit};
 use crate::end_of_game::Killer;
 use crate::game::Clock;
 use crate::game::{Context, Game, Hero, MonsterId, ObjectId};
@@ -201,7 +201,7 @@ impl Game {
         } else {
             "chop"
         };
-        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_WEB {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_WEB {
             self.print_message(&format!(
                 "Unfortunately, you can't {verb} while entangled in a web."
             ));
@@ -1680,9 +1680,9 @@ impl Game {
         let by_hero = digger == Digger::Hero;
         let at_hero = self.hero.is_at(x, y);
         if at_hero && self.hero.trap_turns != 0 {
-            if self.hero.trap_type == TT_BURIEDBALL {
+            if self.hero.trap_type == HOLD_BURIED_BALL {
                 self.buried_ball_to_punishment();
-            } else if self.hero.trap_type == TT_INFLOOR {
+            } else if self.hero.trap_type == HOLD_IN_FLOOR {
                 self.free_hero_from_trap(false);
             }
         }
@@ -1768,7 +1768,7 @@ impl Game {
                     self.free_hero_from_trap(true);
                 } else {
                     let turns = self.rng.range(4, 2) as u32;
-                    self.set_hero_trapped(turns, TT_PIT);
+                    self.set_hero_trapped(turns, HOLD_PIT);
                     self.display.vision.full_recalc = true; // Vision limits change.
                 }
                 if old_objects != new_objects {
@@ -2053,7 +2053,7 @@ impl Game {
             return false;
         }
         if self.hero.is_at(at.x, at.y) {
-            if self.hero.trap_type != TT_BURIEDBALL {
+            if self.hero.trap_type != HOLD_BURIED_BALL {
                 self.free_hero_from_trap(true);
             }
         } else if let Some(monster) = self.level.monster_at_position(at.x, at.y) {
@@ -2312,7 +2312,7 @@ impl Game {
             return;
         }
         let from_pit = self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::dungeon::trap::TT_PIT
+            && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT
             && self.level.trap_at(self.hero.position).is_some();
         let maze_dig = self.level.is_maze && !self.topology.is_named(hero_level, "earth");
         let (dx, dy) = (self.hero.dx as i16, self.hero.dy as i16);
@@ -2512,7 +2512,7 @@ impl Level {
 impl Hero {
     /// Whether the hero is in a pit.
     fn is_in_pit(&self) -> bool {
-        self.trap_turns != 0 && self.trap_type == TT_PIT
+        self.trap_turns != 0 && self.trap_type == HOLD_PIT
     }
 }
 

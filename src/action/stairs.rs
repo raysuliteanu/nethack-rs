@@ -246,7 +246,7 @@ impl Game {
             return CommandResult::TIME;
         }
         // "Up" to get out of a pit...
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT {
             self.climb_out_of_pit();
             return CommandResult::TIME;
         }
@@ -556,7 +556,9 @@ impl Game {
     ) {
         self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_LEAVE, "goto_level");
         // Tethered movement makes level change while trapped feasible.
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
+        if self.hero.trap_turns != 0
+            && self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL
+        {
             self.buried_ball_to_punishment(); // Before we leave the old level.
         }
         // Writing the current level flushes output before writing.
@@ -961,12 +963,12 @@ impl Game {
             if up && !(in_tower && self.hero.is_wizards_tower_level(&self.topology)) {
                 (
                     self.level_extras.up_destination,
-                    crate::level_generation::special_level::LR_UPTELE,
+                    crate::level_generation::special_level::LEVEL_REGION_UP_TELEPORT,
                 )
             } else {
                 (
                     self.level_extras.down_destination,
-                    crate::level_generation::special_level::LR_DOWNTELE,
+                    crate::level_generation::special_level::LEVEL_REGION_DOWN_TELEPORT,
                 )
             };
         if in_tower && self.hero.is_wizards_tower_level(&self.topology) {

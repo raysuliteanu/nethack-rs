@@ -17,7 +17,7 @@ use crate::dungeon::DungeonTopology;
 use crate::dungeon::LevelAddress;
 use crate::dungeon::level::is_on_map;
 use crate::dungeon::level::{COLNO, ROWNO, RoomKind};
-use crate::dungeon::trap::TT_BURIEDBALL;
+use crate::dungeon::trap::HOLD_BURIED_BALL;
 use crate::game::{Game, HeroExtras, ObjectId};
 use crate::hero::new_hero::{KEEN, NO_SPELL};
 use crate::monster::trap_effects::{FORCETRAP, VIASITTING};
@@ -678,7 +678,7 @@ impl Game {
                 depth
             }
         };
-        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_BURIED_BALL {
             self.buried_ball_to_punishment();
         }
         if self.leashed_pet_is_away() && picked.is_none() {
@@ -866,7 +866,7 @@ impl Game {
     /// C: teleport.c:domagicportal()
     pub(super) fn portal_moves_hero(&mut self, trap: usize) {
         use crate::hero::attributes::TIMEOUT;
-        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_BURIED_BALL {
             self.buried_ball_to_punishment();
         }
         if self.leashed_pet_is_away() {
@@ -1028,7 +1028,7 @@ impl Game {
         } else {
             None
         };
-        if self.hero.trap_type == crate::dungeon::trap::TT_BURIEDBALL {
+        if self.hero.trap_type == crate::dungeon::trap::HOLD_BURIED_BALL {
             self.buried_ball_to_punishment(); // Unearth it.
         }
         // If they have to move the ball, then drag it if distance is 1 and

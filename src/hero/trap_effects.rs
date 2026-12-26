@@ -17,8 +17,8 @@ use crate::dungeon::level::Level;
 use crate::dungeon::trap::Launch;
 use crate::dungeon::trap::TOWER_OF_FLAME;
 use crate::dungeon::trap::{
-    HeroHold, TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_NONE, TT_PIT, TT_WEB,
-    is_floor_triggered, is_hole, is_pit,
+    HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_NONE, HOLD_PIT, HOLD_WEB,
+    HeroHold, is_floor_triggered, is_hole, is_pit,
 };
 use crate::end_of_game::Killer;
 use crate::game::{Game, ObjectId};
@@ -50,7 +50,7 @@ impl Game {
             self.display.state.update_status = true;
         }
         self.hero.trap_turns = turns;
-        self.hero.trap_type = if turns != 0 { kind } else { TT_NONE };
+        self.hero.trap_type = if turns != 0 { kind } else { HOLD_NONE };
         self.float_vs_flight(); // Maybe block Lev and/or Fly.
     }
 
@@ -59,7 +59,7 @@ impl Game {
     /// C: trap.c:reset_utrap()
     pub(crate) fn free_hero_from_trap(&mut self, message: bool) {
         let (levitated, flew) = (self.hero.levitation(), self.flying());
-        self.set_hero_trapped(0, TT_NONE);
+        self.set_hero_trapped(0, HOLD_NONE);
         if message {
             if !levitated && self.hero.levitation() {
                 self.float_up();
@@ -356,7 +356,7 @@ impl Game {
             return;
         }
         let turns = self.rng.range(4, 4) as u32;
-        self.set_hero_trapped(turns, TT_BEARTRAP);
+        self.set_hero_trapped(turns, HOLD_BEAR_TRAP);
         if let Some(steed) = self.hero.steed {
             let name = self.monster_name(steed);
             let name = crate::object::names::grammar::possessive(&name);
@@ -623,7 +623,7 @@ impl Game {
         }
         // Wumpus-hole time spent doesn't depend on the way in.
         let turns = self.rng.range(6, 2) as u32;
-        self.set_hero_trapped(turns, TT_PIT);
+        self.set_hero_trapped(turns, HOLD_PIT);
         if self.trap_affects_steed(trap, None) {
             return;
         }
@@ -883,7 +883,7 @@ impl Game {
             self.you(&format!("{how} {whose} spider web!"));
         }
         // Time will be adjusted below.
-        self.set_hero_trapped(1, TT_WEB);
+        self.set_hero_trapped(1, HOLD_WEB);
         // Time stuck in the web depends on your/steed strength.
         let mut strength = i32::from(self.current_attribute(A_STR));
         // If mounted, the steed gets trapped. Use mintrap to do all the work.
@@ -924,7 +924,7 @@ impl Game {
                 0
             }
         };
-        self.set_hero_trapped(turns as u32, TT_WEB);
+        self.set_hero_trapped(turns as u32, HOLD_WEB);
     }
 
     /// C: trap.c:trapeffect_magic_trap()
@@ -1176,7 +1176,7 @@ impl Game {
             }
         };
         match self.hero.trap_type {
-            TT_BEARTRAP => {
+            HOLD_BEAR_TRAP => {
                 held(self, "caught in a bear trap");
                 // [Why does diagonal movement give quickest escape?]
                 if (self.hero.dx != 0 && self.hero.dy != 0) || self.rng.below(5) == 0 {
@@ -1189,13 +1189,13 @@ impl Game {
                     }
                 }
             }
-            TT_PIT => {
+            HOLD_PIT => {
                 // Try to escape; position stays same regardless of success,
                 // even if there is an adjacent pit to move into (UB-058,
                 // bug-compatible with C).
                 self.climb_out_of_pit();
             }
-            TT_WEB => {
+            HOLD_WEB => {
                 if self.hero_extras.wields_artifact(&self.objects, ART_STING) {
                     // Escape trap but don't move and don't destroy it.
                     self.hero.trap_turns = 0; // Caller will call reset_utrap().
@@ -1214,7 +1214,7 @@ impl Game {
                     }
                 }
             }
-            TT_LAVA => {
+            HOLD_LAVA => {
                 held(self, "stuck in the lava");
                 if !self.level.is_lava(x, y) {
                     self.hero.trap_turns -= 1;
@@ -1236,8 +1236,8 @@ impl Game {
                 }
                 self.hero.moved = true;
             }
-            kind @ (TT_INFLOOR | TT_BURIEDBALL) => {
-                return self.hero_strains_at_anchor(Coord { x, y }, kind == TT_BURIEDBALL);
+            kind @ (HOLD_IN_FLOOR | HOLD_BURIED_BALL) => {
+                return self.hero_strains_at_anchor(Coord { x, y }, kind == HOLD_BURIED_BALL);
             }
             _ => self.impossible(&format!(
                 "trapmove: stuck in unknown trap? ({})",
@@ -1323,7 +1323,7 @@ impl Game {
     /// The hero tries to climb out of a pit.
     /// C: trap.c:climb_pit()
     pub(crate) fn climb_out_of_pit(&mut self) {
-        if self.hero.trap_turns == 0 || self.hero.trap_type != TT_PIT {
+        if self.hero.trap_turns == 0 || self.hero.trap_type != HOLD_PIT {
             return;
         }
         let pit = self.trap_name(PIT as u8, false);

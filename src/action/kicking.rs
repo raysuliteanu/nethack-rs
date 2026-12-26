@@ -94,13 +94,13 @@ impl Game {
             self.your("slow motion kick doesn't hit anything.");
         } else if self.hero.trap_turns != 0 {
             match self.hero.trap_type {
-                crate::dungeon::trap::TT_PIT => {
+                crate::dungeon::trap::HOLD_PIT => {
                     if self.hero.has_property(PASSES_WALLS) {
                         return Some(false);
                     }
                     self.print_message("There's not enough room to kick down here.");
                 }
-                crate::dungeon::trap::TT_WEB | crate::dungeon::trap::TT_BEARTRAP => {
+                crate::dungeon::trap::HOLD_WEB | crate::dungeon::trap::HOLD_BEAR_TRAP => {
                     let leg = self.hero.body_part(&self.catalog, LEG);
                     self.you_cant(&format!("move your {leg}!"));
                 }
@@ -174,7 +174,7 @@ impl Game {
             }
             return CommandResult::TIME;
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT {
             // Must pass through walls.
             self.you("kick at the side of the pit.");
             return CommandResult::TIME;

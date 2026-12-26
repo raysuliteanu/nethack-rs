@@ -444,14 +444,14 @@ impl Game {
                 self.redraw_screen();
                 self.display.vision.full_recalc = true;
             } else if self.hero.trap_turns != 0
-                && self.hero.trap_type == crate::dungeon::trap::TT_LAVA
+                && self.hero.trap_type == crate::dungeon::trap::HOLD_LAVA
             {
                 if self.hero.has_property(PASSES_WALLS) {
                     self.you("pass through the now-solid rock.");
                     self.free_hero_from_trap(true);
                 } else {
                     let turns = self.rng.range(50, 20);
-                    self.set_hero_trapped(turns as u32, crate::dungeon::trap::TT_INFLOOR);
+                    self.set_hero_trapped(turns as u32, crate::dungeon::trap::HOLD_IN_FLOOR);
                     self.you("are firmly stuck in the cooling rock.");
                 }
             }

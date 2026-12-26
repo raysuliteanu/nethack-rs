@@ -177,8 +177,8 @@ impl Game {
         let mut applies = [false; CONDITION_COUNT];
         if self.hero.trap_turns != 0 {
             let kind = self.hero.trap_type;
-            applies[IN_LAVA] = enabled[IN_LAVA] && kind == crate::dungeon::trap::TT_LAVA;
-            applies[TETHERED] = enabled[TETHERED] && kind == crate::dungeon::trap::TT_BURIEDBALL;
+            applies[IN_LAVA] = enabled[IN_LAVA] && kind == crate::dungeon::trap::HOLD_LAVA;
+            applies[TETHERED] = enabled[TETHERED] && kind == crate::dungeon::trap::HOLD_BURIED_BALL;
             applies[TRAPPED] = !applies[IN_LAVA] && !applies[TETHERED];
         }
         if let Some(stuck) = self.hero.stuck_to {

@@ -458,7 +458,7 @@ impl Game {
                 self.context.action.seer_turn =
                     self.clock.moves + i64::from(self.rng.range(31, 15));
             }
-            if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
+            if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_LAVA {
                 self.sink_into_lava();
             } else if !self.hero.moved {
                 // When/if hero escapes from lava, he can't just stay there.

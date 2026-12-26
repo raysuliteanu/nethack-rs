@@ -577,7 +577,7 @@ impl Game {
     pub(super) fn is_trapped_in_pit(&self, creature: Creature) -> bool {
         let trapped = match creature {
             Creature::Hero => {
-                self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT
+                self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT
             }
             Creature::Monster(m) => self.monsters.get(m).trapped,
         };

@@ -13,7 +13,7 @@
 
 use crate::command::CommandResult;
 use crate::dungeon::level::Terrain;
-use crate::dungeon::trap::{TT_BURIEDBALL, TT_PIT};
+use crate::dungeon::trap::{HOLD_BURIED_BALL, HOLD_PIT};
 use crate::end_of_game::{Death, Killer};
 use crate::game::Game;
 use crate::monster::creation::{APPEARANCE_FURNITURE, APPEARANCE_NOTHING, APPEARANCE_OBJECT};
@@ -151,7 +151,7 @@ impl Game {
             self.unpunish();
             return CommandResult::TIME;
         }
-        if self.hero.trap_turns != 0 && self.hero.trap_type == TT_BURIEDBALL {
+        if self.hero.trap_turns != 0 && self.hero.trap_type == HOLD_BURIED_BALL {
             let surface = self.surface(self.hero.position.x, self.hero.position.y);
             self.print_message_the(&format!(
                 "ball and chain are buried firmly in the {surface}."
@@ -474,7 +474,7 @@ impl Game {
         // Can't hide while being held (or holding) or while trapped (except
         // for floor hiders [trapper or mimic] in pits).
         if self.hero.stuck_to.is_some()
-            || (self.hero.trap_turns != 0 && (self.hero.trap_type != TT_PIT || on_ceiling))
+            || (self.hero.trap_turns != 0 && (self.hero.trap_type != HOLD_PIT || on_ceiling))
         {
             let how = match self
                 .hero

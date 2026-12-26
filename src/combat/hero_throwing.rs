@@ -975,7 +975,7 @@ impl Game {
             range = range.min(nethack_data::support::util::integer_sqrt(tether));
         } else if is_ball
             && self.hero.trap_turns != 0
-            && self.hero.trap_type == crate::dungeon::trap::TT_INFLOOR
+            && self.hero.trap_type == crate::dungeon::trap::HOLD_IN_FLOOR
         {
             range = 1;
         }

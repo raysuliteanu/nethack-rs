@@ -195,7 +195,7 @@ impl Game {
             let teetering = is_pit
                 && trap.seen
                 && !(self.hero.trap_turns != 0
-                    && self.hero.trap_type == crate::dungeon::trap::TT_PIT);
+                    && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT);
             if teetering || (is_hole && trap.seen) {
                 return false;
             }

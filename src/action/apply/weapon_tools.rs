@@ -163,7 +163,8 @@ impl Game {
             let hand = self.hero.body_part(&self.catalog, HAND);
             self.print_message_the(&format!("bullwhip slips out of your {hand}."));
             self.drop_carried(object);
-        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::TT_PIT {
+        } else if self.hero.trap_turns != 0 && self.hero.trap_type == crate::dungeon::trap::HOLD_PIT
+        {
             return self.whip_out_of_pit(
                 target,
                 Coord {

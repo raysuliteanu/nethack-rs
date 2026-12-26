@@ -602,14 +602,20 @@ pub(super) unsafe extern "C" fn des_level_region(state: *mut ffi::lua_State) -> 
 /// C: sp_lev.c:lspo_teleport_region()
 pub(super) unsafe extern "C" fn des_teleport_region(state: *mut ffi::lua_State) -> c_int {
     crate::lua::guard(state, || {
-        use crate::level_generation::special_level::{LR_DOWNTELE, LR_TELE, LR_UPTELE};
+        use crate::level_generation::special_level::{
+            LEVEL_REGION_DOWN_TELEPORT, LEVEL_REGION_TELEPORT, LEVEL_REGION_UP_TELEPORT,
+        };
         const TELEDIRS: [*const std::ffi::c_char; 4] = [
             c"both".as_ptr(),
             c"down".as_ptr(),
             c"up".as_ptr(),
             std::ptr::null(),
         ];
-        const TELEDIRS2I: [LevelRegionKind; 3] = [LR_TELE, LR_DOWNTELE, LR_UPTELE];
+        const TELEDIRS2I: [LevelRegionKind; 3] = [
+            LEVEL_REGION_TELEPORT,
+            LEVEL_REGION_DOWN_TELEPORT,
+            LEVEL_REGION_UP_TELEPORT,
+        ];
         unsafe {
             game(state).des_coder();
             check_param_table(state);
@@ -1283,8 +1289,16 @@ pub(super) unsafe extern "C" fn des_exclusion(state: *mut ffi::lua_State) -> c_i
             c"monster-generation".as_ptr(),
             std::ptr::null(),
         ];
-        use crate::level_generation::special_level::{LR_DOWNTELE, LR_MONGEN, LR_TELE, LR_UPTELE};
-        const EZ_TYPES2I: [LevelRegionKind; 4] = [LR_TELE, LR_UPTELE, LR_DOWNTELE, LR_MONGEN];
+        use crate::level_generation::special_level::{
+            LEVEL_REGION_DOWN_TELEPORT, LEVEL_REGION_NO_MONSTERS, LEVEL_REGION_TELEPORT,
+            LEVEL_REGION_UP_TELEPORT,
+        };
+        const EZ_TYPES2I: [LevelRegionKind; 4] = [
+            LEVEL_REGION_TELEPORT,
+            LEVEL_REGION_UP_TELEPORT,
+            LEVEL_REGION_DOWN_TELEPORT,
+            LEVEL_REGION_NO_MONSTERS,
+        ];
         unsafe {
             check_param_table(state);
             let zone_kind =

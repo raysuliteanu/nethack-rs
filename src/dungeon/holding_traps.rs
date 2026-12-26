@@ -13,7 +13,7 @@
 //! C: trap.c
 
 use crate::dungeon::trap::{
-    TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB, is_hole, is_pit,
+    HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT, HOLD_WEB, is_hole, is_pit,
 };
 use crate::game::Game;
 use crate::monster::trap_effects::FORCETRAP;
@@ -36,18 +36,18 @@ impl Game {
         let symbol = |index: u32| DEFSYMS[index as usize].explanation.unwrap_or_default();
         let kind = self.hero.trap_type;
         let what = match kind {
-            TT_LAVA => format!("{whose}molten lava"),
+            HOLD_LAVA => format!("{whose}molten lava"),
             // Solidified lava, so not "floor" even if within a room.
-            TT_INFLOOR => format!("{whose}ground"),
-            TT_BURIEDBALL => "your anchor".to_owned(),
-            TT_WEB => format!("{whose}{}", symbol(S_web)),
-            TT_PIT => format!("{whose}{}", symbol(S_pit)),
-            TT_BEARTRAP => format!("{whose}{}", symbol(S_bear_trap)),
+            HOLD_IN_FLOOR => format!("{whose}ground"),
+            HOLD_BURIED_BALL => "your anchor".to_owned(),
+            HOLD_WEB => format!("{whose}{}", symbol(S_web)),
+            HOLD_PIT => format!("{whose}{}", symbol(S_pit)),
+            HOLD_BEAR_TRAP => format!("{whose}{}", symbol(S_bear_trap)),
             _ => format!("{whose}trap"),
         };
         let who = match self.hero.steed {
             None => "You are".to_owned(),
-            Some(steed) if kind == TT_BURIEDBALL => {
+            Some(steed) if kind == HOLD_BURIED_BALL => {
                 format!("You and {} are", self.monster_name_your(steed))
             }
             Some(steed) => format!("{} is", self.monster_name_never_it_upper(steed)),

@@ -140,7 +140,7 @@ impl Game {
             if !self.jump_out_of_trap() {
                 return CommandResult::TIME;
             }
-            if self.hero.trap_type == crate::dungeon::trap::TT_LAVA {
+            if self.hero.trap_type == crate::dungeon::trap::HOLD_LAVA {
                 spot = self.hero.position;
             }
             self.free_hero_from_trap(true);
@@ -190,13 +190,13 @@ impl Game {
     /// C: apply.c:jump()
     fn jump_out_of_trap(&mut self) -> bool {
         use crate::dungeon::trap::{
-            TT_BEARTRAP, TT_BURIEDBALL, TT_INFLOOR, TT_LAVA, TT_PIT, TT_WEB,
+            HOLD_BEAR_TRAP, HOLD_BURIED_BALL, HOLD_IN_FLOOR, HOLD_LAVA, HOLD_PIT, HOLD_WEB,
         };
         const LEFT_SIDE: WornSlots = W_RINGL;
         const RIGHT_SIDE: WornSlots = W_RINGR;
         let trap_type = self.hero.trap_type;
         match trap_type {
-            TT_BEARTRAP => {
+            HOLD_BEAR_TRAP => {
                 let side = if self.rng.below(3) != 0 {
                     LEFT_SIDE
                 } else {
@@ -212,22 +212,22 @@ impl Game {
                 let turns = self.rng.range(1000, 500);
                 self.set_wounded_legs(side, turns);
             }
-            TT_PIT => self.you("leap from the pit!"),
-            TT_WEB => {
+            HOLD_PIT => self.you("leap from the pit!"),
+            HOLD_WEB => {
                 self.you("tear the web apart as you pull yourself free!");
                 if let Some(trap) = self.level.trap_at(self.hero.position) {
                     self.delete_trap(trap);
                 }
             }
-            TT_LAVA => {
+            HOLD_LAVA => {
                 let lava = self
                     .hero
                     .hallucination_liquid(&self.program, &mut self.rng, "lava");
                 self.you(&format!("pull yourself above the {lava}!"));
             }
-            TT_BURIEDBALL | TT_INFLOOR => {
+            HOLD_BURIED_BALL | HOLD_IN_FLOOR => {
                 let legs = plural(self.hero.body_part(&self.catalog, LEG));
-                let how = if trap_type == TT_INFLOOR {
+                let how = if trap_type == HOLD_IN_FLOOR {
                     "stuck in the floor"
                 } else {
                     "attached to the buried ball"
