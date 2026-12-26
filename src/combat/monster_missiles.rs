@@ -1763,3 +1763,231 @@ impl MonsterStore {
         needs
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    /// Adds an object of type `kind` with id `id` to `store`.
+    fn add(store: &mut ObjectStore, catalog: &Catalog, id: u32, kind: ObjectTypeId) -> ObjectId {
+        store.insert(Object {
+            id,
+            kind,
+            class: catalog.object_types.types[kind.index()].class,
+            quantity: 1,
+            corpse_species: NON_PM.0.into(),
+            ..Object::default()
+        })
+    }
+
+    /// C's exclam() in zap.c: "?" for negative force, "." up to 4, "!"
+    /// above.
+    #[test]
+    fn a_blow_ends_with_its_force() {
+        for (force, end) in [
+            (i32::MIN, "?"),
+            (-1, "?"),
+            (0, "."),
+            (4, "."),
+            (5, "!"),
+            (100, "!"),
+        ] {
+            assert_eq!(exclamation(force), end, "force {force}");
+        }
+    }
+
+    /// C's ordin() in hacklib.c: "th" for the teens and for 0 and 4 to 9
+    /// in the units, else "st", "nd" and "rd".
+    #[test]
+    fn ordinals_take_their_suffixes() {
+        for (n, suffix) in [
+            (0, "th"),
+            (1, "st"),
+            (2, "nd"),
+            (3, "rd"),
+            (4, "th"),
+            (9, "th"),
+            (10, "th"),
+            (11, "th"),
+            (12, "th"),
+            (13, "th"),
+            (14, "th"),
+            (21, "st"),
+            (22, "nd"),
+            (23, "rd"),
+            (101, "st"),
+            (111, "th"),
+            (112, "th"),
+            (1003, "rd"),
+        ] {
+            assert_eq!(ordinal_suffix(n), suffix, "{n}");
+        }
+    }
+
+    /// C's multishot_class_bonus() in dothrow.c: each role's favourite
+    /// missiles fly one more at a time; a Ninja also gets the Samurai's
+    /// bonus for ya shot from a yumi.
+    #[test]
+    fn roles_shoot_more_of_their_own_missiles() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        let cases = [
+            (PM_CAVE_DWELLER, ROCK, None, 1),
+            (PM_CAVE_DWELLER, SPEAR, None, 1),
+            (PM_CAVE_DWELLER, ARROW, Some(BOW), 0),
+            (PM_CAVE_DWELLER, SLING, None, 0),
+            (PM_MONK, SHURIKEN, None, 1),
+            (PM_MONK, DART, None, 0),
+            (PM_RANGER, ARROW, Some(BOW), 1),
+            (PM_RANGER, DART, None, 1),
+            (PM_RANGER, DAGGER, None, 0),
+            (PM_ROGUE, DAGGER, None, 1),
+            (PM_ROGUE, KNIFE, None, 0),
+            (PM_NINJA, SHURIKEN, None, 1),
+            (PM_NINJA, DART, None, 1),
+            (PM_NINJA, YA, Some(YUMI), 1),
+            (PM_NINJA, YA, Some(BOW), 0),
+            (PM_NINJA, DAGGER, None, 0),
+            (PM_SAMURAI, YA, Some(YUMI), 1),
+            (PM_SAMURAI, YA, None, 0),
+            (PM_SAMURAI, ARROW, Some(YUMI), 0),
+            (PM_SAMURAI, SHURIKEN, None, 0),
+            (PM_VALKYRIE, DAGGER, None, 0),
+        ];
+        for (i, (role, kind, launcher, bonus)) in cases.into_iter().enumerate() {
+            let object = add(&mut store, &catalog, i as u32 + 1, kind);
+            assert_eq!(
+                store.volley_bonus(&catalog, role, object, launcher),
+                bonus,
+                "{role:?} {kind:?} {launcher:?}"
+            );
+        }
+    }
+
+    /// C's hits_bars() in mthrowu.c: what is small enough to pass iron
+    /// bars, by class: ammunition, darts, shuriken, spears and knives (but
+    /// not daggers), gloves, small tools, tiny statues and corpses, and
+    /// any ring, potion, gem or coin. `always_hit` stops everything.
+    #[test]
+    fn small_things_pass_between_iron_bars() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        // (kind, species of a statue or corpse, hits)
+        let cases = [
+            (ARROW, NON_PM, false),
+            (CROSSBOW_BOLT, NON_PM, false),
+            (DART, NON_PM, false),
+            (SHURIKEN, NON_PM, false),
+            (SPEAR, NON_PM, false),
+            (JAVELIN, NON_PM, false),
+            (KNIFE, NON_PM, false),
+            (DAGGER, NON_PM, true),
+            (LONG_SWORD, NON_PM, true),
+            (BOOMERANG, NON_PM, true),
+            (BOW, NON_PM, true),
+            (LEATHER_GLOVES, NON_PM, false),
+            (HELMET, NON_PM, true),
+            (SKELETON_KEY, NON_PM, false),
+            (LOCK_PICK, NON_PM, false),
+            (CREDIT_CARD, NON_PM, false),
+            (WAX_CANDLE, NON_PM, false),
+            (LENSES, NON_PM, false),
+            (MAGIC_WHISTLE, NON_PM, false),
+            (PICK_AXE, NON_PM, true),
+            (BLINDFOLD, NON_PM, true),
+            (BOULDER, NON_PM, true),
+            (STATUE, PM_NEWT, false),
+            (STATUE, PM_HUMAN, true),
+            (CORPSE, PM_NEWT, false),
+            (CORPSE, PM_HUMAN, true),
+            (MEAT_STICK, NON_PM, true),
+            (ENORMOUS_MEATBALL, NON_PM, true),
+            (APPLE, NON_PM, false),
+            (SPE_FORCE_BOLT, NON_PM, true),
+            (WAN_STRIKING, NON_PM, true),
+            (HEAVY_IRON_BALL, NON_PM, true),
+            (IRON_CHAIN, NON_PM, true),
+            (RIN_CONFLICT, NON_PM, false),
+            (POT_WATER, NON_PM, false),
+            (RUBY, NON_PM, false),
+            (SCR_LIGHT, NON_PM, false),
+            (GOLD_PIECE, NON_PM, false),
+        ];
+        for (i, (kind, species, hits)) in cases.into_iter().enumerate() {
+            let object = add(&mut store, &catalog, i as u32 + 1, kind);
+            store.get_mut(object).corpse_species = species.0.into();
+            assert_eq!(store.hits_bars(&catalog, object, false), hits, "{kind:?}");
+            assert!(store.hits_bars(&catalog, object, true), "{kind:?} always");
+        }
+    }
+
+    /// C's harmless_missile() in dothrow.c: a few light things, an empty
+    /// rubber hose or bag of tricks, an empty sack, scrolls and anything
+    /// of cloth.
+    #[test]
+    fn some_missiles_do_no_harm() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        let inside = add(&mut store, &catalog, 1000, APPLE);
+        // (kind, enchantment or charges, holds something, harmless)
+        let cases = [
+            (SLING, 0, false, true),
+            (EUCALYPTUS_LEAF, 0, false, true),
+            (KELP_FROND, 0, false, true),
+            (SPRIG_OF_WOLFSBANE, 0, false, true),
+            (FORTUNE_COOKIE, 0, false, true),
+            (PANCAKE, 0, false, true),
+            (RUBBER_HOSE, 0, false, true),
+            (RUBBER_HOSE, 1, false, false),
+            (BAG_OF_TRICKS, -1, false, true),
+            (BAG_OF_TRICKS, 5, false, false),
+            (SACK, 0, false, true),
+            (SACK, 0, true, false),
+            (OILSKIN_SACK, 0, true, false),
+            (BAG_OF_HOLDING, 0, false, true),
+            (SCR_LIGHT, 0, false, true),
+            (ELVEN_CLOAK, 0, false, true),
+            (HAWAIIAN_SHIRT, 0, false, true),
+            (TOWEL, 0, false, true),
+            (SPE_FORCE_BOLT, 0, false, false),
+            (DAGGER, 0, false, false),
+            (APPLE, 0, false, false),
+            (LEATHER_GLOVES, 0, false, false),
+        ];
+        for (i, (kind, special, full, harmless)) in cases.into_iter().enumerate() {
+            let object = add(&mut store, &catalog, i as u32 + 1, kind);
+            let o = store.get_mut(object);
+            o.special = special;
+            o.contents = full.then_some(inside);
+            assert_eq!(
+                store.is_harmless_missile(&catalog, object),
+                harmless,
+                "{kind:?} {special} full {full}"
+            );
+        }
+    }
+
+    /// C's stone_missile() in obj.h: gemstone or mineral, but no ring.
+    #[test]
+    fn stone_missiles_are_gems_and_minerals_but_not_rings() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        for (i, (kind, stone)) in [
+            (ROCK, true),
+            (RUBY, true),
+            (LUCKSTONE, true),
+            (BOULDER, true),
+            (WORTHLESS_WHITE_GLASS, false),
+            (RIN_CONFLICT, false),
+            (RIN_GAIN_STRENGTH, false),
+            (DAGGER, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let object = add(&mut store, &catalog, i as u32 + 1, kind);
+            assert_eq!(store.is_stone_missile(&catalog, object), stone, "{kind:?}");
+        }
+    }
+}
