@@ -1541,3 +1541,56 @@ pub(crate) fn round_divide(x: i64, y: i32) -> i32 {
     }
     sign * r as i32
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's rounddiv() in hack.c: x / y rounded half away from zero, with
+    /// the sign of the quotient.
+    #[test]
+    fn division_rounds_half_away_from_zero() {
+        for (x, y, quotient) in [
+            (0, 5, 0),
+            (1, 2, 1),
+            (1, 3, 0),
+            (4, 3, 1),
+            (5, 3, 2),
+            (5, 2, 3),
+            (7, 2, 4),
+            (6, 3, 2),
+            (-7, 2, -4),
+            (7, -2, -4),
+            (-7, -2, 4),
+            (-4, 3, -1),
+            (-5, 3, -2),
+            (1000, 7, 143),
+        ] {
+            assert_eq!(round_divide(x, y), quotient, "{x} / {y}");
+        }
+    }
+
+    /// C's nonrotting_corpse() in eat.c: lizards, lichens, acid blobs and
+    /// the Riders never rot.
+    #[test]
+    fn some_corpses_never_rot() {
+        let catalog = Catalog::default();
+        for (species, lasts) in [
+            (PM_LIZARD, true),
+            (PM_LICHEN, true),
+            (PM_ACID_BLOB, true),
+            (PM_DEATH, true),
+            (PM_FAMINE, true),
+            (PM_PESTILENCE, true),
+            (PM_NEWT, false),
+            (PM_GREEN_SLIME, false),
+            (PM_CHAMELEON, false),
+        ] {
+            assert_eq!(
+                catalog.non_rotting_corpse(species.0.into()),
+                lasts,
+                "{species:?}"
+            );
+        }
+    }
+}

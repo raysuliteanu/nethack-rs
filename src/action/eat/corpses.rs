@@ -814,3 +814,79 @@ impl Catalog {
         prop
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    /// C's intrinsic_possible() in eat.c: resistances the monster conveys
+    /// (mconveys, not what it resists), teleportitis and teleport control
+    /// from its flags, and telepathy from floating eyes and mind flayers.
+    #[test]
+    fn corpses_can_give_what_their_monster_conveys() {
+        let catalog = Catalog::default();
+        for (prop, species, possible) in [
+            (FIRE_RES, PM_RED_DRAGON, true),
+            (COLD_RES, PM_RED_DRAGON, false),
+            (FIRE_RES, PM_NEWT, false),
+            (DISINT_RES, PM_BLACK_DRAGON, true),
+            (SHOCK_RES, PM_BLUE_DRAGON, true),
+            (POISON_RES, PM_KILLER_BEE, true),
+            (SLEEP_RES, PM_ACID_BLOB, false),
+            (ACID_RES, PM_ACID_BLOB, true),
+            (STONE_RES, PM_LIZARD, true),
+            (TELEPORT, PM_TENGU, true),
+            (TELEPORT_CONTROL, PM_TENGU, true),
+            (TELEPORT, PM_NEWT, false),
+            (TELEPAT, PM_FLOATING_EYE, true),
+            (TELEPAT, PM_MIND_FLAYER, true),
+            (TELEPAT, PM_MASTER_MIND_FLAYER, true),
+            (TELEPAT, PM_TENGU, false),
+            (SEE_INVIS, PM_FLOATING_EYE, false),
+        ] {
+            assert_eq!(
+                catalog.intrinsic_possible(prop, species),
+                possible,
+                "{prop} {species:?}"
+            );
+        }
+    }
+
+    /// C's peek_at_iced_corpse_age() in mkobj.c: a corpse on ice ages at
+    /// half speed (ROT_ICE_ADJUSTMENT 2), so it seems younger by half the
+    /// turns since its age; nothing else changes.
+    #[test]
+    fn a_corpse_on_ice_ages_at_half_speed() {
+        // (kind, on ice, age, turn, seeming age)
+        let cases = [
+            (CORPSE, true, 100, 200, 150),
+            (CORPSE, true, 100, 201, 150),
+            (CORPSE, true, 100, 100, 100),
+            (CORPSE, true, 100, 90, 95),
+            (CORPSE, false, 100, 200, 100),
+            (EGG, true, 100, 200, 100),
+        ];
+        for (i, (kind, on_ice, age, moves, seeming)) in cases.into_iter().enumerate() {
+            let mut store = ObjectStore::default();
+            let object = store.insert(Object {
+                id: i as u32 + 1,
+                kind,
+                class: FOOD_CLASS,
+                age,
+                recharge_count: u8::from(on_ice),
+                quantity: 1,
+                ..Object::default()
+            });
+            let clock = Clock {
+                moves,
+                ..Clock::default()
+            };
+            assert_eq!(
+                store.peek_at_iced_corpse_age(&clock, object),
+                seeming,
+                "{kind:?} on ice {on_ice}, age {age}, turn {moves}"
+            );
+        }
+    }
+}

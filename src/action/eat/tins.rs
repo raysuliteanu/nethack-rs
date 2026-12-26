@@ -423,3 +423,31 @@ impl Game {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's tin_variety_txt() in eat.c: the variety that starts the text,
+    /// in any case, followed by a space; its index and the length
+    /// with the space; no match gives -1 and 0.
+    #[test]
+    fn a_tin_name_starts_with_its_variety() {
+        for (text, expected) in [
+            ("rotten newt", (0, 7)),
+            ("Homemade lichen", (1, 9)),
+            ("soup made from jackal", (2, 15)),
+            ("FRENCH FRIED dingo", (3, 13)),
+            ("deep fried kobold", (8, 11)),
+            ("candied jackal", (13, 8)),
+            ("rotten", (-1, 0)),
+            ("rotten ", (0, 7)),
+            ("rottennewt", (-1, 0)),
+            ("spinach", (-1, 0)),
+            ("fried egg", (-1, 0)),
+            ("", (-1, 0)),
+        ] {
+            assert_eq!(tin_variety_named(text.as_bytes()), expected, "{text:?}");
+        }
+    }
+}
