@@ -1929,3 +1929,197 @@ pub(crate) enum UnpaidPrice {
     /// C: COST_SINGLEOBJ
     One,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::{Monster, MonsterExtensions, ShopkeeperInfo};
+    use crate::object::Object;
+    use nethack_data::tables::OBJECTS;
+    use nethack_data::tables::ids::ART_EXCALIBUR;
+
+    fn put(
+        objects: &mut ObjectStore,
+        kind: ObjectTypeId,
+        change: impl FnOnce(&mut Object),
+    ) -> ObjectId {
+        let mut object = Object {
+            id: objects.len() as u32 + 1,
+            kind,
+            class: OBJECTS[kind.index()].class,
+            quantity: 1,
+            corpse_species: i32::from(NON_PM.0),
+            ..Object::default()
+        };
+        change(&mut object);
+        objects.insert(object)
+    }
+
+    /// A shopkeeper with `bill` as (object id, price, quantity).
+    fn shopkeeper(monsters: &mut MonsterStore, bill: &[(u32, i64, i64)]) -> MonsterId {
+        let mut shop = ShopkeeperInfo::default();
+        for (entry, &(object_id, price, quantity)) in shop.bill.iter_mut().zip(bill) {
+            *entry = BillEntry {
+                object_id,
+                used_up: false,
+                price,
+                quantity,
+            };
+        }
+        shop.bill_count = bill.len() as i32;
+        monsters.insert(Monster {
+            id: 1,
+            is_shopkeeper: true,
+            extensions: Some(Box::new(MonsterExtensions {
+                shopkeeper: Some(shop),
+                ..MonsterExtensions::default()
+            })),
+            ..Monster::default()
+        })
+    }
+
+    /// C's corpsenm_price_adj() in shk.c: a tin, egg or corpse costs more
+    /// by the monster's level (and a corpse's nutrition), times one plus
+    /// what the intrinsics it may give are worth, and 50 for a unique one.
+    #[test]
+    fn food_from_monsters_costs_more_for_their_powers() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        for (kind, monster, price) in [
+            // Level 0, 20 nutrition, no powers.
+            (CORPSE, PM_NEWT, 2),
+            (TIN, PM_NEWT, 1),
+            (EGG, PM_NEWT, 1),
+            // Level 2, 10 nutrition, telepathy (5).
+            (CORPSE, PM_FLOATING_EYE, 18),
+            (TIN, PM_FLOATING_EYE, 12),
+            // Level 6, 200 nutrition, poison (2), teleport (2) and control (3).
+            (CORPSE, PM_TENGU, 128),
+            // Level 5, 40 nutrition, stoning (3).
+            (CORPSE, PM_LIZARD, 36),
+            // Level 20, 400 nutrition, poison and stoning, unique.
+            (CORPSE, PM_MEDUSA, 2856),
+            // Resists much but conveys nothing; 0 nutrition counts as 1.
+            (CORPSE, PM_WRAITH, 11),
+            (CORPSE, NON_PM, 0),
+        ] {
+            let object = put(&mut objects, kind, |o| {
+                o.corpse_species = i32::from(monster.0)
+            });
+            assert_eq!(
+                objects.species_price(&catalog, object),
+                price,
+                "{kind:?} of {monster:?}"
+            );
+        }
+        let sword = put(&mut objects, LONG_SWORD, |o| {
+            o.corpse_species = i32::from(PM_MEDUSA.0)
+        });
+        assert_eq!(objects.species_price(&catalog, sword), 0);
+    }
+
+    /// C's arti_cost() in artifact.c: an ordinary object's type cost, or
+    /// the artifact's own cost.
+    #[test]
+    fn an_artifact_costs_its_own_price() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let sword = put(&mut objects, LONG_SWORD, |_| {});
+        let excalibur = put(&mut objects, LONG_SWORD, |o| {
+            o.artifact = ART_EXCALIBUR.0 as i8
+        });
+        let dagger = put(&mut objects, DAGGER, |_| {});
+        assert_eq!(objects.artifact_value(&catalog, sword), 15);
+        assert_eq!(objects.artifact_value(&catalog, excalibur), 4000);
+        assert_eq!(objects.artifact_value(&catalog, dagger), 4);
+    }
+
+    /// C's get_pricing_units() in shk.c: a stack is paid by count, a glob
+    /// by its weight in units of its type's weight, rounded up.
+    #[test]
+    fn a_glob_is_priced_by_weight() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let arrows = put(&mut objects, ARROW, |o| o.quantity = 17);
+        assert_eq!(objects.pricing_units(&catalog, arrows), 17);
+        // A glob of gray ooze weighs 20 a unit.
+        for (weight, units) in [(1, 1), (20, 1), (21, 2), (37, 2), (41, 3), (0, 0)] {
+            let glob = put(&mut objects, GLOB_OF_GRAY_OOZE, |o| {
+                o.globby = true;
+                o.weight = weight;
+                o.quantity = 5;
+            });
+            assert_eq!(
+                objects.pricing_units(&catalog, glob),
+                units,
+                "weight {weight}"
+            );
+        }
+    }
+
+    /// C's addupbill() and onbill() in shk.c: the bill's total is price
+    /// times quantity over its entries; entries past the count are not on it.
+    #[test]
+    fn a_bill_adds_up_its_entries() {
+        let mut monsters = MonsterStore::default();
+        let shopkeeper = shopkeeper(&mut monsters, &[(5, 10, 3), (9, 7, 1), (2, 0, 4)]);
+        assert_eq!(monsters.bill_total(shopkeeper), 37);
+        assert_eq!(monsters.bill_index(ObjectId(5), shopkeeper), Some(0));
+        assert_eq!(monsters.bill_index(ObjectId(2), shopkeeper), Some(2));
+        assert_eq!(monsters.bill_index(ObjectId(4), shopkeeper), None);
+        monsters.shop_of_mut(shopkeeper).bill_count = 1;
+        assert_eq!(monsters.bill_total(shopkeeper), 30);
+        assert_eq!(monsters.bill_index(ObjectId(9), shopkeeper), None);
+        monsters.shop_of_mut(shopkeeper).bill_count = 0;
+        assert_eq!(monsters.bill_total(shopkeeper), 0);
+    }
+
+    /// C's count_unpaid() in invent.c and is_unpaid() in shk.c: unpaid
+    /// things are counted down into containers, and a container is unpaid
+    /// when it or anything in it is.
+    #[test]
+    fn unpaid_things_are_counted_inside_containers() {
+        let mut objects = ObjectStore::default();
+        let sack = put(&mut objects, SACK, |_| {});
+        let box_ = put(&mut objects, LARGE_BOX, |o| o.unpaid = true);
+        let gem = put(&mut objects, RUBY, |o| o.unpaid = true);
+        let rock = put(&mut objects, ROCK, |_| {});
+        let dagger = put(&mut objects, DAGGER, |o| o.unpaid = true);
+        // sack holds the box, which holds the gem and the rock.
+        objects.get_mut(sack).contents = Some(box_);
+        objects.get_mut(box_).contents = Some(gem);
+        objects.get_mut(gem).next = Some(rock);
+        assert_eq!(objects.count_unpaid(Some(sack)), 2);
+        objects.get_mut(sack).next = Some(dagger);
+        assert_eq!(objects.count_unpaid(Some(sack)), 3);
+        assert_eq!(objects.count_unpaid(None), 0);
+        assert!(objects.is_unpaid(sack));
+        assert!(objects.is_unpaid(box_));
+        assert!(!objects.is_unpaid(rock));
+        objects.get_mut(gem).unpaid = false;
+        assert!(objects.is_unpaid(sack));
+        objects.get_mut(box_).unpaid = false;
+        assert!(!objects.is_unpaid(sack));
+    }
+
+    /// C's record_price_quote() and append_price_quote() in shk.c: the
+    /// lowest and highest prices quoted to buy and to sell, a range only
+    /// when they differ, and nothing before any quote.
+    #[test]
+    fn quoted_prices_show_as_ranges() {
+        let mut catalog = Catalog::default();
+        assert_eq!(catalog.price_quote(DAGGER), "");
+        catalog.record_price_quote(DAGGER, 5, false);
+        assert_eq!(catalog.price_quote(DAGGER), " {sell 5}");
+        catalog.record_price_quote(DAGGER, 3, false);
+        catalog.record_price_quote(DAGGER, 4, false);
+        assert_eq!(catalog.price_quote(DAGGER), " {sell 3-5}");
+        catalog.record_price_quote(DAGGER, 6, true);
+        assert_eq!(catalog.price_quote(DAGGER), " {buy 6 sell 3-5}");
+        catalog.record_price_quote(DAGGER, 8, true);
+        assert_eq!(catalog.price_quote(DAGGER), " {buy 6-8 sell 3-5}");
+        catalog.record_price_quote(LONG_SWORD, 20, true);
+        assert_eq!(catalog.price_quote(LONG_SWORD), " {buy 20}");
+        assert_eq!(catalog.price_quote(ARROW), "");
+    }
+}

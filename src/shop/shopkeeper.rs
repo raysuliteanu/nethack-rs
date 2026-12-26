@@ -2114,7 +2114,116 @@ impl Hero {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::game::Game;
+    use crate::monster::{BillEntry, MonsterExtensions};
+
+    /// A peaceful shopkeeper with `id`, `prices` on the bill (one each), and
+    /// `next` after them on the monster list.
+    fn shopkeeper(
+        monsters: &mut MonsterStore,
+        id: u32,
+        prices: &[i64],
+        next: Option<MonsterId>,
+    ) -> MonsterId {
+        let mut shop = ShopkeeperInfo::default();
+        for (entry, &price) in shop.bill.iter_mut().zip(prices) {
+            *entry = BillEntry {
+                object_id: 100,
+                used_up: false,
+                price,
+                quantity: 1,
+            };
+        }
+        shop.bill_count = prices.len() as i32;
+        monsters.insert(Monster {
+            id,
+            hit_points: 10,
+            peaceful: true,
+            is_shopkeeper: true,
+            next,
+            extensions: Some(Box::new(MonsterExtensions {
+                shopkeeper: Some(shop),
+                ..MonsterExtensions::default()
+            })),
+            ..Monster::default()
+        })
+    }
+
+    fn prices(monsters: &MonsterStore, shopkeeper: MonsterId) -> Vec<i64> {
+        let shop = monsters.shop_of(shopkeeper);
+        shop.bill[..shop.bill_count as usize]
+            .iter()
+            .map(|entry| entry.price)
+            .collect()
+    }
+
+    /// C's rile_shk() and pacify_shk() in shk.c: an angry shopkeeper adds a
+    /// third (rounded up) to each price once, and calming them with the
+    /// surcharge cleared takes a quarter (rounded up) off again.
+    #[test]
+    fn an_angry_shopkeeper_adds_a_third_to_the_bill_once() {
+        let mut monsters = MonsterStore::default();
+        let original = [0, 1, 2, 3, 4, 7, 100];
+        let keeper = shopkeeper(&mut monsters, 1, &original, None);
+        // Past the bill's count: never changed.
+        monsters.shop_of_mut(keeper).bill[7].price = 50;
+        monsters.rile_shopkeeper(keeper);
+        assert!(!monsters.get(keeper).peaceful);
+        assert!(monsters.shop_of(keeper).surcharge);
+        assert_eq!(prices(&monsters, keeper), [0, 2, 3, 4, 6, 10, 134]);
+        monsters.rile_shopkeeper(keeper);
+        assert_eq!(prices(&monsters, keeper), [0, 2, 3, 4, 6, 10, 134]);
+        monsters.calm_shopkeeper(keeper, false);
+        assert!(monsters.get(keeper).peaceful);
+        assert!(monsters.shop_of(keeper).surcharge);
+        assert_eq!(prices(&monsters, keeper), [0, 2, 3, 4, 6, 10, 134]);
+        monsters.calm_shopkeeper(keeper, true);
+        assert!(!monsters.shop_of(keeper).surcharge);
+        assert_eq!(prices(&monsters, keeper), original);
+        monsters.calm_shopkeeper(keeper, true);
+        assert_eq!(prices(&monsters, keeper), original);
+        assert_eq!(monsters.shop_of(keeper).bill[7].price, 50);
+        // A price that was not raised loses a quarter all the same.
+        monsters.shop_of_mut(keeper).surcharge = true;
+        monsters.calm_shopkeeper(keeper, true);
+        assert_eq!(prices(&monsters, keeper), [0, 0, 1, 2, 3, 5, 75]);
+    }
+
+    /// C's next_shkp() in shk.c: the first living shopkeeper from a monster
+    /// on, with a bill if asked; an angry one found without a surcharge
+    /// gets one.
+    #[test]
+    fn the_next_shopkeeper_skips_the_dead_and_the_billless() {
+        let mut monsters = MonsterStore::default();
+        let with_bill = shopkeeper(&mut monsters, 4, &[30], None);
+        let without_bill = shopkeeper(&mut monsters, 3, &[], Some(with_bill));
+        let other = monsters.insert(Monster {
+            id: 2,
+            hit_points: 5,
+            next: Some(without_bill),
+            ..Monster::default()
+        });
+        let dead = shopkeeper(&mut monsters, 1, &[9], Some(other));
+        monsters.get_mut(dead).hit_points = 0;
+        assert_eq!(
+            monsters.next_shopkeeper(Some(dead), false),
+            Some(without_bill)
+        );
+        assert_eq!(monsters.next_shopkeeper(Some(dead), true), Some(with_bill));
+        assert_eq!(monsters.next_shopkeeper(Some(other), true), Some(with_bill));
+        assert_eq!(monsters.next_shopkeeper(None, false), None);
+        monsters.get_mut(without_bill).hit_points = 0;
+        assert_eq!(monsters.next_shopkeeper(Some(dead), false), Some(with_bill));
+        assert_eq!(prices(&monsters, with_bill), [30]);
+
+        monsters.get_mut(with_bill).peaceful = false;
+        assert_eq!(monsters.next_shopkeeper(Some(dead), true), Some(with_bill));
+        assert!(monsters.shop_of(with_bill).surcharge);
+        assert_eq!(prices(&monsters, with_bill), [40]);
+        assert_eq!(monsters.next_shopkeeper(Some(dead), true), Some(with_bill));
+        assert_eq!(prices(&monsters, with_bill), [40]);
+    }
 
     #[test]
     fn removing_a_shop_shifts_the_rest_down_to_the_terminator() {

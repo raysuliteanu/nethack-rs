@@ -2480,3 +2480,87 @@ const IZCHAK_SPEAKS: [&str; 9] = [
     "says: 'You may well need something from this shop in the future.'",
     "comments about the Valley of the Dead as being a gateway.",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::{OBJ_FLOOR, Object};
+
+    /// C's xprname() in invent.c with a cost: the text padded to 45, the
+    /// cost in six places and the currency, singular for 1; with
+    /// menu_tab_sep, a tab instead and no padding.
+    #[test]
+    fn a_bill_line_pads_the_name_and_the_cost() {
+        let hero = Hero::default();
+        let mut options = Options::default();
+        let mut rng = GameRng::new(1, 1);
+        assert!(!options.instance_flags.menu_tab_sep);
+        let mut line = |options: &Options, text: &str, cost| {
+            hero.bill_line(options, &mut rng, 'a', text, cost)
+        };
+        // C's "%c - %-45.*s%s" with the suffix " %6ld %s".
+        let padded = |text: &str, cost: &str, currency: &str| {
+            format!(
+                "a - {text}{} {cost} {currency}",
+                " ".repeat(45 - text.len())
+            )
+        };
+        assert_eq!(
+            line(&options, "an uncursed dagger", 4),
+            padded("an uncursed dagger", "     4", "zorkmids")
+        );
+        assert_eq!(
+            line(&options, "a blessed +2 long sword", 1),
+            padded("a blessed +2 long sword", "     1", "zorkmid")
+        );
+        assert_eq!(
+            line(&options, "a rock", -5),
+            padded("a rock", "    -5", "zorkmids")
+        );
+        let long = "a blessed rustproof +3 long sword named Excalibur";
+        assert_eq!(
+            line(&options, long, 1234567),
+            format!("a - {long} 1234567 zorkmids")
+        );
+        options.instance_flags.menu_tab_sep = true;
+        assert_eq!(
+            line(&options, "an uncursed dagger", 40),
+            "a - an uncursed dagger\t    40 zorkmids"
+        );
+    }
+
+    /// C's unknwn_contnr_contents() in mkobj.c: an object is hidden when
+    /// any container around it has contents the hero does not know.
+    #[test]
+    fn an_object_is_hidden_by_any_unknown_container_around_it() {
+        let mut objects = ObjectStore::default();
+        let mut put = |kind, location, container: Option<ObjectId>, contents_known| {
+            objects.insert(Object {
+                id: objects.len() as u32 + 1,
+                kind,
+                location,
+                container,
+                contents_known,
+                quantity: 1,
+                ..Object::default()
+            })
+        };
+        let box_ = put(LARGE_BOX, OBJ_FLOOR, None, true);
+        let sack = put(SACK, OBJ_CONTAINED, Some(box_), true);
+        let dagger = put(DAGGER, OBJ_CONTAINED, Some(sack), false);
+        let stray = put(DAGGER, OBJ_FLOOR, Some(sack), false);
+        assert!(!objects.is_in_unknown_container(dagger));
+        assert!(!objects.is_in_unknown_container(sack));
+        assert!(!objects.is_in_unknown_container(box_));
+        objects.get_mut(box_).contents_known = false;
+        assert!(objects.is_in_unknown_container(dagger));
+        assert!(objects.is_in_unknown_container(sack));
+        assert!(!objects.is_in_unknown_container(box_));
+        objects.get_mut(box_).contents_known = true;
+        objects.get_mut(sack).contents_known = false;
+        assert!(objects.is_in_unknown_container(dagger));
+        assert!(!objects.is_in_unknown_container(sack));
+        // Only an object in a container is in one.
+        assert!(!objects.is_in_unknown_container(stray));
+    }
+}
