@@ -644,8 +644,9 @@ impl Game {
             }
         }
         while self.hero_extras.player_name.is_empty() {
-            self.ask_hero_name();
-            if self.options.instance_flags.defer_player_name {
+            // C's shim port asks nobody either, and C then asks for ever: a
+            // save that names no hero does that to it.
+            if !self.ask_hero_name() || self.options.instance_flags.defer_player_name {
                 break;
             }
             length = 0;
@@ -939,6 +940,16 @@ pub(crate) fn alignment_text(alignment: i8) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A save can leave the hero without a name, and a port without a screen
+    /// (C's shim port, the headless one) asks nobody for one.
+    #[test]
+    fn a_port_that_asks_nobody_leaves_the_hero_unnamed() {
+        let mut game = Game::new(1, 1);
+        game.hero_extras.player_name.clear();
+        game.player_name_suffix();
+        assert!(game.hero_extras.player_name.is_empty());
+    }
 
     #[test]
     fn names_match_roles_races_genders_and_alignments() {

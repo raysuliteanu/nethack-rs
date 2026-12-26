@@ -544,11 +544,12 @@ impl Game {
         }
     }
 
-    /// Asks for the hero's name, after offering the saved games.
+    /// Asks for the hero's name, after offering the saved games; false if
+    /// the port has no screen and so nobody to ask.
     /// C: wintty.c:tty_askname()
-    pub(super) fn ask_hero_name(&mut self) {
+    pub(super) fn ask_hero_name(&mut self) -> bool {
         let Some(banner) = self.window.base_window() else {
-            return;
+            return false;
         };
         self.tell_port_settings();
         if self.options.instance_flags.wc2_selectsaved
@@ -556,7 +557,7 @@ impl Game {
         {
             match self.choose_saved_game(banner) {
                 -1 => self.quit_before_game("Until next time then..."),
-                1 => return,
+                1 => return true,
                 _ => {}
             }
         }
@@ -567,6 +568,7 @@ impl Game {
         self.hero_extras.player_name = name;
         // Another name can be chosen together with the role.
         self.options.instance_flags.rename_allowed = true;
+        true
     }
 
     /// Ends the program before there is a game, saying `why` if it says
