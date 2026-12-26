@@ -700,7 +700,35 @@ fn leading_number(text: &str) -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::leading_number;
+    use super::*;
+    use nethack_data::tables::MONSTERS;
+
+    /// C's msummon_environ() in mondata.c, as msummon() prints it: every
+    /// 'A' and 'y' comes in a flash of light, a few types in their own
+    /// element, the rest in smoke.
+    #[test]
+    fn summoned_monsters_arrive_in_their_element() {
+        for (species, expected) in [
+            (PM_ANGEL, "flash of light"),
+            (PM_ALEAX, "flash of light"),
+            (PM_BLACK_LIGHT, "flash of light"),
+            (PM_WATER_DEMON, "cloud of vapor"),
+            (PM_FOG_CLOUD, "cloud of vapor"),
+            (PM_FREEZING_SPHERE, "cloud of vapor"),
+            (PM_STEAM_VORTEX, "cloud of steam"),
+            (PM_SHOCKING_SPHERE, "shower of sparks"),
+            (PM_DUST_VORTEX, "cloud of dust"),
+            (PM_FLAMING_SPHERE, "ball of flame"),
+            (PM_SALAMANDER, "cloud of smoke"),
+            (PM_BALROG, "cloud of smoke"),
+        ] {
+            assert_eq!(
+                summoned_in(&MONSTERS[species.index()]),
+                expected,
+                "{species:?}"
+            );
+        }
+    }
 
     #[test]
     fn offers_are_read_as_scanf_reads_them() {

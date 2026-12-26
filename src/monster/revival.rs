@@ -1158,3 +1158,34 @@ impl Level {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::MONSTERS;
+
+    /// C's cant_revive() in read.c: guards, priests and angels come back as
+    /// human zombies (shopkeepers too, unless revived), a worm's tail as
+    /// the worm, and a unique type without its monster as a doppelganger.
+    #[test]
+    fn some_corpses_revive_as_something_else() {
+        for (species, revival, has_traits, expected) in [
+            (PM_GUARD, true, false, Some(PM_HUMAN_ZOMBIE)),
+            (PM_SHOPKEEPER, false, false, Some(PM_HUMAN_ZOMBIE)),
+            (PM_SHOPKEEPER, true, false, None),
+            (PM_HIGH_CLERIC, true, true, Some(PM_HUMAN_ZOMBIE)),
+            (PM_ALIGNED_CLERIC, true, false, Some(PM_HUMAN_ZOMBIE)),
+            (PM_ANGEL, true, false, Some(PM_HUMAN_ZOMBIE)),
+            (PM_LONG_WORM_TAIL, false, false, Some(PM_LONG_WORM)),
+            (PM_MEDUSA, true, false, Some(PM_DOPPELGANGER)),
+            (PM_MEDUSA, true, true, None),
+            (PM_NEWT, true, false, None),
+        ] {
+            assert_eq!(
+                revives_as_other(&MONSTERS, species, revival, has_traits),
+                expected,
+                "{species:?} {revival} {has_traits}"
+            );
+        }
+    }
+}

@@ -923,3 +923,37 @@ impl Hero {
         self.swallowed && self.stuck_to == Some(monster)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::game::MonsterId;
+    use crate::monster::{Monster, MonsterStore};
+
+    /// C's healmon() in mon.c for a monster: healing past the maximum plus
+    /// the allowed overheal raises the maximum by the overheal and fills
+    /// up; otherwise the maximum rises only to meet the new hit points.
+    #[test]
+    fn healing_raises_the_maximum_only_by_the_overheal() {
+        // (hit points, maximum, amount, overheal) -> (gained, hit points, maximum)
+        for ((hit_points, max_hit_points, amount, over_maximum), expected) in [
+            ((5, 10, 3, 0), (3, 8, 10)),
+            ((5, 10, 10, 0), (5, 10, 10)),
+            ((5, 10, 10, 2), (7, 12, 12)),
+            ((5, 10, 4, 5), (4, 9, 10)),
+            ((9, 10, 3, 5), (3, 12, 12)),
+            // A monster above its maximum is brought down to it.
+            ((12, 10, 0, 0), (-2, 10, 10)),
+        ] {
+            let mut monsters = MonsterStore::default();
+            let id = monsters.insert(Monster {
+                id: 1,
+                hit_points,
+                max_hit_points,
+                ..Monster::default()
+            });
+            let gained = monsters.heal_monster(id, amount, over_maximum);
+            let m = monsters.get(MonsterId(1));
+            assert_eq!((gained, m.hit_points, m.max_hit_points), expected);
+        }
+    }
+}

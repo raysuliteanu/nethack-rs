@@ -1168,4 +1168,38 @@ mod tests {
             assert!(list.is_sorted_by_key(|spell| spell.level()));
         }
     }
+
+    /// C's mcast_data[] in mcastu.h, with is_undirected_spell() in
+    /// mcastu.c reading MCF_INDIRECT and spell_would_be_useless() reading
+    /// MCF_HOSTILE and MCF_SIGHT.
+    #[test]
+    fn spells_carry_c_s_levels_and_flags() {
+        // (spell, level, MCF_INDIRECT, MCF_HOSTILE | MCF_SIGHT)
+        for (spell, level, undirected, needs_victim) in [
+            (Spell::PsiBolt, 0, false, true),
+            (Spell::OpenWounds, 0, false, true),
+            (Spell::CureSelf, 1, true, false),
+            (Spell::HasteSelf, 2, true, false),
+            (Spell::ConfuseHero, 2, false, true),
+            (Spell::StunHero, 3, false, true),
+            (Spell::Disappear, 4, true, false),
+            (Spell::Paralyze, 4, false, true),
+            (Spell::BlindHero, 6, false, true),
+            (Spell::WeakenHero, 6, false, true),
+            (Spell::DestroyArmor, 8, false, true),
+            (Spell::Insects, 8, true, true),
+            (Spell::CurseItems, 10, false, true),
+            (Spell::Lightning, 11, false, true),
+            (Spell::FirePillar, 12, false, true),
+            (Spell::Geyser, 13, false, true),
+            (Spell::Aggravation, 13, true, true),
+            (Spell::SummonMonsters, 15, true, true),
+            (Spell::CloneWizard, 18, true, true),
+            (Spell::DeathTouch, 20, false, true),
+        ] {
+            assert_eq!(spell.level(), level, "{spell:?}");
+            assert_eq!(spell.is_undirected(), undirected, "{spell:?}");
+            assert_eq!(spell.needs_victim(), needs_victim, "{spell:?}");
+        }
+    }
 }

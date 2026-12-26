@@ -1197,3 +1197,33 @@ impl Catalog {
             .intersects(G_GENOD)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's pm_to_cham() in mon.c: the types flagged M2_SHAPESHIFTER are
+    /// their own shapechanger, anything else (or no type) is NON_PM.
+    #[test]
+    fn only_shapeshifters_change_shape() {
+        for species in [
+            PM_CHAMELEON,
+            PM_DOPPELGANGER,
+            PM_SANDESTIN,
+            PM_VAMPIRE,
+            PM_VAMPIRE_LEADER,
+            PM_VLAD_THE_IMPALER,
+        ] {
+            assert_eq!(shapeshifter_of(species), Some(species), "{species:?}");
+        }
+        for species in [
+            PM_NEWT,
+            PM_VAMPIRE_BAT,
+            PM_GIANT_MIMIC,
+            NON_PM,
+            Species(NUMMONS),
+        ] {
+            assert_eq!(shapeshifter_of(species), None, "{species:?}");
+        }
+    }
+}

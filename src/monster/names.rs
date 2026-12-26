@@ -651,3 +651,26 @@ impl MonsterStore {
         x.given_name = (!name.is_empty()).then(|| name.to_owned());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::MONSTERS;
+
+    /// C's pmname() in do_name.c: the gendered name if the type has one,
+    /// else the neutral name.
+    #[test]
+    fn types_are_named_for_the_gender() {
+        for (species, female, expected) in [
+            (PM_CAVE_DWELLER, false, "caveman"),
+            (PM_CAVE_DWELLER, true, "cavewoman"),
+            (PM_AMOROUS_DEMON, true, "succubus"),
+            (PM_AMOROUS_DEMON, false, "incubus"),
+            (PM_NEWT, false, "newt"),
+            (PM_NEWT, true, "newt"),
+            (PM_ELF_NOBLE, true, "elf-lady"),
+        ] {
+            assert_eq!(species_name(&MONSTERS[species.index()], female), expected);
+        }
+    }
+}

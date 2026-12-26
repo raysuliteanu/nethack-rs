@@ -1494,3 +1494,44 @@ impl Level {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dungeon::LevelAddress;
+    use crate::dungeon::trap::Trap;
+    use nethack_data::support::coord::Coord;
+
+    /// C's trapnote() in trap.c, with the article just_an() in objnam.c
+    /// gives a note's single letter ("an F note", "a G sharp").
+    #[test]
+    fn squeaky_boards_play_their_note() {
+        for (note, expected) in [
+            (0, "a C note"),
+            (1, "a D flat"),
+            (3, "an E flat"),
+            (4, "an E note"),
+            (5, "an F note"),
+            (6, "an F sharp"),
+            (8, "a G sharp"),
+            (9, "an A note"),
+            (10, "a B flat"),
+            (11, "a B note"),
+        ] {
+            let trap = Trap {
+                position: Coord { x: 1, y: 1 },
+                destination: LevelAddress {
+                    dungeon: -1,
+                    level: -1,
+                },
+                launch: Coord { x: -1, y: -1 },
+                kind: SQKY_BOARD as u8,
+                seen: false,
+                once: false,
+                made_by_hero: false,
+                launch_info: [note, 0, 0, 0],
+            };
+            assert_eq!(squeak(&trap), expected);
+        }
+    }
+}
