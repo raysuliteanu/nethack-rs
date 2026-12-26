@@ -693,3 +693,37 @@ impl HeroExtras {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    /// C's monnear() in mon.c: within one square, but not diagonally for a
+    /// monster that cannot move so.
+    #[test]
+    fn monsters_reach_adjacent_squares() {
+        for (species, at, expected) in [
+            (PM_JACKAL, Coord { x: 5, y: 5 }, true),
+            (PM_JACKAL, Coord { x: 5, y: 6 }, true),
+            (PM_JACKAL, Coord { x: 6, y: 6 }, true),
+            (PM_JACKAL, Coord { x: 7, y: 5 }, false),
+            (PM_JACKAL, Coord { x: 7, y: 6 }, false),
+            (PM_GRID_BUG, Coord { x: 6, y: 6 }, false),
+            (PM_GRID_BUG, Coord { x: 4, y: 5 }, true),
+        ] {
+            let mut monsters = MonsterStore::default();
+            let id = monsters.insert(Monster {
+                id: 1,
+                species,
+                position: Coord { x: 5, y: 5 },
+                ..Monster::default()
+            });
+            assert_eq!(
+                monsters.is_near_monster(id, at),
+                expected,
+                "{species:?} {at:?}"
+            );
+        }
+    }
+}

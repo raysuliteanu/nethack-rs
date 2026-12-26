@@ -179,3 +179,41 @@ impl MonsterStore {
 fn hallucinated_sound(rng: &mut GameRng) -> &'static str {
     HALLUCINATED_SOUNDS[rng.below(HALLUCINATED_SOUNDS.len() as i32) as usize]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    /// C's growl_sound() in sounds.c: the verb for each kind of sound, and
+    /// "scream" for the rest.
+    #[test]
+    fn angry_noises_follow_the_sound_kind() {
+        let catalog = Catalog::default();
+        for (species, expected) in [
+            (PM_KITTEN, "hiss"),
+            (PM_CHICKATRICE, "hiss"),
+            (PM_JACKAL, "growl"),
+            (PM_JAGUAR, "growl"),
+            (PM_BABY_RED_DRAGON, "roar"),
+            (PM_TITANOTHERE, "bellow"),
+            (PM_KILLER_BEE, "buzz"),
+            (PM_VAMPIRE_BAT, "squeal"),
+            (PM_TENGU, "screech"),
+            (PM_PONY, "neigh"),
+            (PM_SHADE, "wail"),
+            (PM_ETTIN_ZOMBIE, "groan"),
+            (PM_ROTHE, "low"),
+            (PM_NEWT, "commotion"),
+            (PM_GREMLIN, "scream"),
+        ] {
+            let mut monsters = MonsterStore::default();
+            let id = monsters.insert(Monster {
+                id: 1,
+                species,
+                ..Monster::default()
+            });
+            assert_eq!(monsters.growl_verb(&catalog, id), expected, "{species:?}");
+        }
+    }
+}

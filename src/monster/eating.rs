@@ -890,3 +890,42 @@ impl ObjectStore {
             .find(|&o| self.get(o).kind == GOLD_PIECE)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    /// C's max_mon_load() in mon.c: 1000 scaled by corpse weight against a
+    /// human's 1450 (or by size when there is no corpse), the full 1000 for
+    /// a strong monster no heavier than a human, halved if not strong, and
+    /// never under 1.
+    #[test]
+    fn monsters_carry_by_weight_and_strength() {
+        let catalog = Catalog::default();
+        for (species, expected) in [
+            (PM_JACKAL, 103),
+            (PM_NEWT, 3),
+            (PM_HILL_ORC, 1000),
+            (PM_HUMAN, 1000),
+            (PM_ETTIN_ZOMBIE, 1172),
+            (PM_BABY_RED_DRAGON, 1034),
+            (PM_ENERGY_VORTEX, 1000),
+            (PM_YELLOW_LIGHT, 250),
+            (PM_AIR_ELEMENTAL, 2000),
+            (PM_LONG_WORM_TAIL, 1),
+        ] {
+            let mut monsters = MonsterStore::default();
+            let id = monsters.insert(Monster {
+                id: 1,
+                species,
+                ..Monster::default()
+            });
+            assert_eq!(
+                monsters.monster_max_load(&catalog, id),
+                expected,
+                "{species:?}"
+            );
+        }
+    }
+}

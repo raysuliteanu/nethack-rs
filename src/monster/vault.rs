@@ -1578,3 +1578,27 @@ impl Hero {
         (hero.x - x).abs() > n || (hero.y - y).abs() > n
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's um_dist() in apply.c: farther than `n` along either axis.
+    #[test]
+    fn distance_is_counted_along_each_axis() {
+        let hero = Hero {
+            position: Coord { x: 10, y: 10 },
+            ..Hero::default()
+        };
+        for (x, y, n, expected) in [
+            (12, 10, 2, false),
+            (13, 10, 2, true),
+            (10, 7, 2, true),
+            (8, 8, 2, false),
+            (10, 10, 0, false),
+            (11, 10, 0, true),
+        ] {
+            assert_eq!(hero.is_farther_than(x, y, n), expected, "{x},{y} {n}");
+        }
+    }
+}

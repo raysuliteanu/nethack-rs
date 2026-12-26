@@ -1201,3 +1201,36 @@ impl Hero {
         (hero.x + self.dx as i16, hero.y + self.dy as i16)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    /// C's can_saddle() in steed.c: a medium or larger quadruped, unicorn,
+    /// angel, centaur, dragon or jabberwock that is solid and not humanoid
+    /// (centaurs excepted).
+    #[test]
+    fn only_some_monsters_take_a_saddle() {
+        let catalog = Catalog::default();
+        for (species, expected) in [
+            (PM_PONY, true),
+            (PM_TITANOTHERE, true),
+            (PM_KI_RIN, true),
+            (PM_ALEAX, false),
+            (PM_PLAINS_CENTAUR, true),
+            (PM_BABY_RED_DRAGON, true),
+            (PM_JABBERWOCK, true),
+            (PM_JACKAL, false),
+            (PM_AIR_ELEMENTAL, false),
+        ] {
+            let mut monsters = MonsterStore::default();
+            let id = monsters.insert(Monster {
+                id: 1,
+                species,
+                ..Monster::default()
+            });
+            assert_eq!(monsters.can_saddle(&catalog, id), expected, "{species:?}");
+        }
+    }
+}
