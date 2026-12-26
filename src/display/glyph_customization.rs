@@ -62,8 +62,8 @@ fn remember(list: &mut (String, Vec<(i32, u32)>), name: &str, glyph: i32, value:
     }
 }
 
-/// The code point that `text` gives as `U+` and up to eight hexadecimal
-/// digits, or 0.
+/// The code point that `text` gives as `U+` and up to seven hexadecimal
+/// digits (C stops reading after the seventh), or 0.
 /// C: utf8map.c:unicode_val()
 fn code_point(text: &str) -> u32 {
     let Some(digits) = text
@@ -74,7 +74,7 @@ fn code_point(text: &str) -> u32 {
     };
     let end = digits
         .bytes()
-        .take(8)
+        .take(7)
         .take_while(u8::is_ascii_hexdigit)
         .count();
     u32::from_str_radix(&digits[..end], 16).unwrap_or(0)
@@ -542,14 +542,16 @@ mod tests {
     }
 
     /// C's unicode_val() in utf8map.c: "U+" or "u+" and then hexadecimal
-    /// digits of either case, read up to the first other character; anything
-    /// else is 0.
+    /// digits of either case, read up to the first other character or the
+    /// seventh digit; anything else is 0.
     #[test]
     fn code_points_stop_at_the_first_other_character() {
         let cases = [
             ("U+abcDEF", 0xab_cdef),
             ("U+0041", 0x41),
             ("U+1234567", 0x123_4567),
+            ("U+12345678", 0x123_4567),
+            ("U+0001F600", 0x1F60),
             ("U+12G4", 0x12),
             ("U+", 0),
             ("U+G1", 0),
