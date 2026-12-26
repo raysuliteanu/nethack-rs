@@ -546,3 +546,116 @@ impl Level {
             .map_or(0, |n| n as u8)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    fn at(x: i16, y: i16) -> Coord {
+        Coord { x, y }
+    }
+
+    /// The worm of the diagram in C's worm_cross(): head `w` at (1, 0),
+    /// segments 1 to 6 behind it, the hero `@` at (2, 1).
+    ///
+    /// ```text
+    ///  .w1?..
+    ///  ..@2..
+    ///  .65!3.
+    ///  ...4..
+    /// ```
+    fn diagram_worm() -> (Level, MonsterStore, MonsterId) {
+        let mut monsters = MonsterStore::default();
+        let worm = monsters.insert(Monster {
+            id: 1,
+            species: nethack_data::tables::ids::PM_LONG_WORM,
+            worm_number: 1,
+            position: at(1, 0),
+            ..Monster::default()
+        });
+        let mut level = Level::default();
+        // From the tail end to the head.
+        let segments = vec![
+            at(1, 2),
+            at(2, 2),
+            at(3, 3),
+            at(4, 2),
+            at(3, 1),
+            at(2, 0),
+            at(1, 0),
+        ];
+        for s in &segments {
+            level.monster_at[crate::dungeon::level::cell_index(s.x, s.y)] = Some(worm);
+        }
+        level.worms.segments[1] = Some(segments);
+        (level, monsters, worm)
+    }
+
+    /// C's worm_cross() in worm.c: a diagonal step crosses the worm when
+    /// the two squares beside it hold consecutive segments.
+    #[test]
+    fn diagonal_steps_between_consecutive_segments_cross_the_worm() {
+        let (level, monsters, _) = diagram_worm();
+        for ((from_x, from_y), (to_x, to_y), expected) in [
+            ((2, 1), (3, 0), true),  // @ to ?: between 1 and 2
+            ((2, 1), (3, 2), false), // @ to !: between 5 and 2
+            ((2, 3), (3, 2), true),  // between 4 and 5
+            ((2, 1), (1, 2), false), // only one square is the worm
+            ((2, 1), (1, 0), false),
+            ((2, 1), (2, 2), false), // not diagonal
+        ] {
+            assert_eq!(
+                level.worm_crosses(&monsters, from_x, from_y, to_x, to_y),
+                expected,
+                "({from_x},{from_y}) to ({to_x},{to_y})"
+            );
+        }
+    }
+
+    /// C's count_wsegs() and wseg_at() in worm.c: the segments behind the
+    /// head, and a segment's place counted from the head (1).
+    #[test]
+    fn segments_are_counted_from_the_head() {
+        let (mut level, mut monsters, worm) = diagram_worm();
+        assert_eq!(monsters.count_worm_segments(&level, worm), 6);
+        for (spot, expected) in [
+            (at(1, 0), 1),
+            (at(2, 0), 2),
+            (at(3, 1), 3),
+            (at(1, 2), 7),
+            (at(5, 5), 0),
+        ] {
+            assert_eq!(
+                monsters.worm_segment_at(&level, worm, spot),
+                expected,
+                "{spot:?}"
+            );
+        }
+        // A spot of the worm that is not in its list of segments.
+        level.monster_at[crate::dungeon::level::cell_index(6, 6)] = Some(worm);
+        assert_eq!(monsters.worm_segment_at(&level, worm, at(6, 6)), 0);
+
+        monsters.get_mut(worm).worm_number = 0;
+        assert_eq!(monsters.count_worm_segments(&level, worm), 0);
+        assert_eq!(monsters.worm_segment_at(&level, worm, at(1, 0)), 0);
+    }
+
+    /// C's get_wormno() in worm.c: the lowest free number from 1, or 0
+    /// once all 31 are taken.
+    #[test]
+    fn worm_numbers_are_handed_out_from_one() {
+        let mut level = Level::default();
+        assert_eq!(level.free_worm_number(), 1);
+        for segments in &mut level.worms.segments[1..=3] {
+            *segments = Some(vec![at(0, 0)]);
+        }
+        assert_eq!(level.free_worm_number(), 4);
+        level.worms.segments[2] = None;
+        assert_eq!(level.free_worm_number(), 2);
+        for segments in &mut level.worms.segments[1..MAX_NUM_WORMS] {
+            *segments = Some(vec![at(0, 0)]);
+        }
+        assert_eq!(level.free_worm_number(), 0);
+    }
+}
