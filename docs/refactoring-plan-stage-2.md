@@ -188,15 +188,16 @@ they are behaviour). `Result` with `thiserror` types where C returns a
 status that callers test.
 
 Exit criteria, agreed on 2026-12-25. Measured on the last commit of
-phase E, non-test code in `src/` outside `tables/` has 968 panicking
-sites: 698 `.expect()`, 72 `panic!`, 14 `unreachable!` and 184 `assert!`
-(the plan's 796 left the asserts out; they panic as well, so they are
-in). Phase F is done when every row is met, `just verify` passes on all
+phase E, non-test code in `src/` outside `tables/` has 810 panicking
+sites: 647 `.expect()`, 70 `panic!`, 14 `unreachable!`, 78 asserts and
+the one `game_panic()` (the plan's 796 left the asserts out; they panic
+as well, so they are in. The criteria as agreed said 968: that count
+took the test modules under `cfg(all(test, ...))` for game code). Phase F is done when every row is met, `just verify` passes on all
 three lanes, and the `linux` workflow passes on the pushed commits:
 
 | Item | At the start | Done when |
 |---|---|---|
-| Every panicking site is sorted into one of the three kinds | 968 sites, unsorted | each site's kind can be read from the code (below), and `just check` rejects a site that shows none |
+| Every panicking site is sorted into one of the three kinds | 810 sites, unsorted | each site's kind can be read from the code (below), and `just check` rejects a site that shows none |
 | Cannot happen | not marked | the site gives its reason: an `expect("...")`, `unreachable!("...")` or assert message that says why, not what |
 | C's own `panic()` and `impossible()` | written as plain `panic!` among the rest | each goes through one named function, with the C function's `C:` marker, so that they can be listed |
 | A damaged save or bones file | reaches game code and panics there (NH-116, NH-142, NH-191 were three) | no such site is left; see the rule below |
@@ -229,6 +230,8 @@ a commit, no expected output changes, and `just port-coverage` stays at
 4,881 of 5,453. A `refactor:` commit of this phase changes no behaviour;
 only the `fix(save):` commits do, and only for files C cannot read
 safely either.
+
+Done on 2026-12-25: see [Phase F as done](#phase-f-as-done).
 
 ### G. Tests
 
@@ -723,6 +726,108 @@ agent's commits were added. On x86-64 Linux also the tty byte comparison
 (`compare-arguments`), each with exit status 0. Not run: `just
 check-miri`.
 
+## Phase F as done
+
+Done on 2026-12-25, in 85 commits by ten agents and the orchestrator: 20
+`refactor:` commits that sort the sites, 60 `fix(save):` commits for
+damaged files, and five others (below).
+
+| Item | At the start | At the end |
+|---|---|---|
+| Every panicking site sorted | 810 sites, unsorted | 787 sites, each of a kind the code shows; `just panic-check`, part of `just check`, rejects `panic!`, `.unwrap()`, `todo!` and an assert or `unreachable!` without a message |
+| Cannot happen | not marked | 712 sites (634 `.expect()`, 43 `unreachable!`, 35 asserts), each with a message that says why; about 670 messages were rewritten from what failed to why it cannot |
+| C's own `panic()` and `impossible()` | plain `panic!` among the rest | 75 calls of `game_panic()` (`end_of_game.rs`, C: `end.c:panic()`) with C's text; `impossible()` was `Game::impossible()` already |
+| A damaged save or bones file | reaches game code and panics | 148 suspected sites and values traced, 60 fixes, each with a test that damages a real saved game and fails without the fix |
+| Functions returning a status | 7 functions, 12 call sites | all seven are codes, listed below; none became a `Result` |
+| NH-142 | open | closed (`plqnwwsp`) |
+
+AGENTS.md has the rule under "Panics".
+
+### The damaged-file pass
+
+The sorting agents listed every site that a file might reach and every
+site where C calls `impossible()` and goes on. Four agents then traced
+each value from the save codec to its users:
+
+| Decision | Rows | What was done |
+|---|---|---|
+| refused | 63 | the save codec returns a `SaveError` where the value is restored |
+| impossible as C | 22 | the port reports with C's text and goes on as C does |
+| made safe | 11 | the code that uses the value can no longer panic, and computes what C's code does |
+| as C | 12 | C's behaviour is defined and the port already had it, or now has it |
+| not reachable | 31 | the codec refused it already, or no file sets the value |
+| left | 9 | most were taken up by a later agent; the rest are NH-206 and NH-207 |
+
+What the codec now refuses, by group: positions off the map (traps and
+their launch places, stairways, shop damage, melting ice, the place
+being dug, bubbles, a drawbridge's portcullis, a guard's corridor, worm
+segments, room bounds); kinds and indices of no thing (trap kinds,
+region callbacks, light ranges, altar alignments, spell ids and levels,
+skills, the hero's alignment, level and lycanthropy); records that do
+not fit together (a guard, priest, minion or shopkeeper without its
+record, a worm without its tail, a swallowed hero without a monster, an
+object on a list with another list's location, an object type without
+its description, a named level the game looks up missing, a next id
+already in use). A new check refuses nothing a real game holds as far as
+the save sweep (390 games), the restore corpus (84) and a count of 1.27
+million generated rooms can show; the agents' reports name the checks
+they could not prove beyond that.
+
+### The seven functions that return a code
+
+None of the seven returns a failure, so none became a `Result`:
+
+- `pet_food_quality()` (C `dogfood()`): a rank of food, compared with
+  `<` by its callers.
+- `resisted_class()`: the object class C's `resist()` takes; 0 is magic,
+  not "none".
+- `list_coordinates()`: one of the `GPCOORDS_` display modes.
+- `tin_variety()`: an index into the tin preparations, C's codes for
+  spinach, rotten and homemade tins among them.
+- `worn_blocks()`: a property number, 0 when the slot blocks nothing.
+- `role_from_name()`: a role index, or C's `ROLE_NONE` and
+  `ROLE_RANDOM`, both of which callers store.
+- `check_map_char()`: a terrain, or C's `INVALID_TYPE`, which the same
+  module also uses as a default and stores beside `MAX_TYPE` and
+  `MATCH_WALL`; three of its four callers raise a Lua error on it.
+
+### Found on the way
+
+- UB-117: a wizard's wish for a wall in the bottom row or last column
+  ends the game in C. `Level::fix_wall_spines()` lacked C's check, so
+  the port stopped with its own message; it now uses C's (`ousvkqnn`).
+  Run against C and reported upstream.
+- Two agents fixed the same site (a disintegration ray on a monster
+  whose worn mask names armor it lacks); one commit was dropped.
+- Filed, not fixed: a C `panic()` inside a level script's native
+  function becomes a Lua error (NH-202); three `impossible()` reports
+  missing from level scripts (NH-203); missing or damaged installed data
+  files (NH-204); a level file that cannot be written (NH-205);
+  arithmetic on huge file values in debug builds (NH-206); cave levels
+  past 60 regions (NH-207); the sites where C says `impossible()` and
+  the port stops, which no file reaches (NH-208).
+- The hour of the save fuzzer found two things. A save that names no
+  hero made the headless window port ask for a name for ever, as C's
+  shim port does (`xnzwntlz`). And the sorting pass had reworded the
+  panic of a headless session that runs out of keys, which the fuzz
+  targets expect by its text; a test now ties the two (`otoqsqvr`).
+- Filed, not fixed: the save fuzzer and its kept inputs get past the
+  owner check only for the user that made the corpus (NH-209).
+
+### Verified
+
+On the phase's last code commit (`otoqsqvr`): `just check`; `just
+verify` on macOS, on Linux arm64 (`just linux verify`) and on native
+x86-64 Linux (`just linux-remote verify`), each with exit status 0;
+`just port-coverage` unchanged at 4,881 of 5,453. On x86-64 Linux an
+hour of the bones fuzzer (136,550 runs, on `uzyvxzlr`) and an hour of
+the save fuzzer after its two fixes (365,949 runs), neither with a
+finding. Each agent
+ran `just check` on every commit of its own and the sweeps nearest its
+changes; `just check` ran again on the joined line after each wave.
+UB-117 was run against C. Not run: `just check-miri`, the tty byte
+comparison and the command-line comparison.
+
 ## Carried over from stage 1
 
 Small items stage 1 left, each with its reason in the stage 1 plan:
@@ -739,6 +844,11 @@ Small items stage 1 left, each with its reason in the stage 1 plan:
 - `dungeon::level::ObjectKind`, a one-variant enum that `ObjectTypeId` can
   replace;
 - the generated tables' role, race and artifact rows still use `NON_PM`.
+
+Decided on 2026-12-25: the constants, the twin fields, `ObjectKind` and
+the `NON_PM` rows are planned with phase G, as a group of their own; the
+`x, y` pairs and the integer species and id fields come later; the
+function pairs stay as they are.
 
 ## Risks
 
