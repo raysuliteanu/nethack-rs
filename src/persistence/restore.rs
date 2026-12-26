@@ -3685,4 +3685,27 @@ mod tests {
         });
         assert_refused(&save, name_inventory);
     }
+
+    /// The costs of a shop's damage of this turn are added up as C's long
+    /// sum, which wraps.
+    #[test]
+    fn huge_costs_of_shop_damage_wrap() {
+        let save = damaged_save(|g| {
+            let mut place = g.hero.position;
+            for _ in 0..2 {
+                place.x += 1;
+                g.level.damage.push(crate::dungeon::level::Damage {
+                    when: g.clock.moves,
+                    cost: i64::MAX,
+                    place,
+                    terrain: crate::dungeon::level::Terrain::Room as i8,
+                    flags: 0,
+                });
+            }
+        });
+        assert_eq!(
+            panic_from(&save, |g| g.pay_for_damage("break", false)),
+            None
+        );
+    }
 }

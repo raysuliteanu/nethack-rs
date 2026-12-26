@@ -1653,7 +1653,9 @@ impl Game {
             if damage.when != self.clock.moves || damage.cost == 0 {
                 continue;
             }
-            cost += damage.cost;
+            // C's long sum, which damaged costs from a file can carry past
+            // its limit.
+            cost = i64::wrapping_add(cost, damage.cost);
             let Coord { x, y } = damage.place;
             for room in self.level.in_rooms(x, y, Some(RoomKind::Shop)) {
                 let Some(shopkeeper) = self.shopkeeper_of(room) else {
