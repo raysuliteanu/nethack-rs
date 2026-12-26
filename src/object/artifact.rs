@@ -1086,3 +1086,270 @@ impl ObjectStore {
         ArtifactNumber(i16::from(self.get(object).artifact)) == ART_GRIMTOOTH
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+    use nethack_data::tables::OBJECTS;
+    use nethack_data::tables::ids::ART_EXCALIBUR;
+    use nethack_data::tables::ids::*;
+
+    /// A catalog whose object descriptions are set up, as at the start of a game.
+    fn started_catalog() -> Catalog {
+        let mut catalog = Catalog::default();
+        catalog.object_types.init_objects(&mut GameRng::new(1, 1));
+        catalog
+    }
+
+    fn put(objects: &mut ObjectStore, kind: ObjectTypeId, artifact: ArtifactNumber) -> ObjectId {
+        objects.insert(Object {
+            id: objects.len() as u32 + 1,
+            kind,
+            class: OBJECTS[kind.index()].class,
+            quantity: 1,
+            artifact: artifact.0 as i8,
+            ..Object::default()
+        })
+    }
+
+    /// C's artiname() in artifact.c: numbers outside 1 to NROFARTIFACTS have
+    /// no name.
+    #[test]
+    fn an_artifact_number_out_of_range_has_an_empty_name() {
+        let list = &Catalog::default().artifacts.list;
+        for (number, name) in [
+            (-1, ""),
+            (0, ""),
+            (1, "Excalibur"),
+            (7, "Sting"),
+            (33, "The Eye of the Aethiopica"),
+            (34, ""),
+        ] {
+            assert_eq!(artifact_name(list, number), name, "artifact {number}");
+        }
+    }
+
+    /// C's artifact_name() in artifact.c: a leading "the " is skipped on both
+    /// sides, the exact match ignores case, and the fuzzy one also ignores
+    /// spaces and dashes.
+    #[test]
+    fn artifact_names_match_without_the_and_case() {
+        let list = &Catalog::default().artifacts.list;
+        let found = |name: &str, fuzzy| find_artifact_by_name(list, name.as_bytes(), fuzzy);
+        assert_eq!(found("Excalibur", false), Some(("Excalibur", LONG_SWORD)));
+        assert_eq!(found("eXcAlIbUr", false), Some(("Excalibur", LONG_SWORD)));
+        assert_eq!(found("Excalibu", false), None);
+        assert_eq!(
+            found("orb of detection", false),
+            Some(("The Orb of Detection", CRYSTAL_BALL))
+        );
+        assert_eq!(
+            found("THE orb of fate", false),
+            Some(("The Orb of Fate", CRYSTAL_BALL))
+        );
+        assert_eq!(found("frost-brand", false), None);
+        assert_eq!(
+            found("frost-brand", true),
+            Some(("Frost Brand", LONG_SWORD))
+        );
+        assert_eq!(
+            found("the orbof detection", true),
+            Some(("The Orb of Detection", CRYSTAL_BALL))
+        );
+        assert_eq!(found("", false), None);
+    }
+
+    /// C's defends() in artifact.c for dragon armor: mail counts as its
+    /// scales, each color resists its own damage types, silver none.
+    #[test]
+    fn dragon_armor_resists_its_color_s_damage() {
+        let mail = |scales: ObjectTypeId| {
+            ObjectTypeId(scales.0 - GRAY_DRAGON_SCALES.0 + GRAY_DRAGON_SCALE_MAIL.0)
+        };
+        let cases = [
+            (AD_MAGM, GRAY_DRAGON_SCALES),
+            (AD_HALU, GOLD_DRAGON_SCALES),
+            (AD_FIRE, RED_DRAGON_SCALES),
+            (AD_COLD, WHITE_DRAGON_SCALES),
+            (AD_DRST, GREEN_DRAGON_SCALES),
+            (AD_DISE, GREEN_DRAGON_SCALES),
+            (AD_SLEE, ORANGE_DRAGON_SCALES),
+            (AD_PLYS, ORANGE_DRAGON_SCALES),
+            (AD_DISN, BLACK_DRAGON_SCALES),
+            (AD_DRLI, BLACK_DRAGON_SCALES),
+            (AD_ELEC, BLUE_DRAGON_SCALES),
+            (AD_SLOW, BLUE_DRAGON_SCALES),
+            (AD_ACID, YELLOW_DRAGON_SCALES),
+            (AD_STON, YELLOW_DRAGON_SCALES),
+        ];
+        for (damage, scales) in cases {
+            for kind in GRAY_DRAGON_SCALES.0..=YELLOW_DRAGON_SCALES.0 {
+                let kind = ObjectTypeId(kind);
+                let expected = kind == scales;
+                assert_eq!(
+                    dragon_armor_defends(damage, kind),
+                    expected,
+                    "{kind:?} {damage:?}"
+                );
+                assert_eq!(
+                    dragon_armor_defends(damage, mail(kind)),
+                    expected,
+                    "mail of {kind:?} {damage:?}"
+                );
+            }
+        }
+        for damage in [AD_PHYS, AD_BLND, AD_WERE] {
+            for kind in GRAY_DRAGON_SCALE_MAIL.0..=YELLOW_DRAGON_SCALES.0 {
+                assert!(!dragon_armor_defends(damage, ObjectTypeId(kind)));
+            }
+        }
+        assert!(!dragon_armor_defends(AD_FIRE, PLATE_MAIL));
+        assert!(!dragon_armor_defends(AD_MAGM, CLOAK_OF_MAGIC_RESISTANCE));
+    }
+
+    /// C's defends() and defends_when_carried() in artifact.c: an artifact's
+    /// own defense decides, even an empty one (damage type 0, AD_PHYS);
+    /// other objects fall to the dragon armor rule, and only artifacts
+    /// defend when carried.
+    #[test]
+    fn an_artifact_defends_by_its_own_entry() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let excalibur = put(&mut objects, LONG_SWORD, ART_EXCALIBUR);
+        let magicbane = put(&mut objects, ATHAME, ART_MAGICBANE);
+        let sting = put(&mut objects, ELVEN_DAGGER, ART_STING);
+        let mitre = put(&mut objects, HELM_OF_BRILLIANCE, ART_MITRE_OF_HOLINESS);
+        let scales = put(&mut objects, RED_DRAGON_SCALES, ArtifactNumber(0));
+        let defends = |damage, object| objects.defends(&catalog, damage, object);
+        assert!(defends(AD_DRLI, excalibur));
+        assert!(!defends(AD_MAGM, excalibur));
+        assert!(defends(AD_MAGM, magicbane));
+        assert!(defends(AD_PHYS, sting));
+        assert!(!defends(AD_FIRE, mitre));
+        assert!(defends(AD_FIRE, scales));
+        assert!(!defends(AD_PHYS, scales));
+        let carried = |damage, object| objects.defends_when_carried(&catalog, damage, object);
+        assert!(carried(AD_FIRE, mitre));
+        assert!(!carried(AD_MAGM, magicbane));
+        assert!(!carried(AD_FIRE, scales));
+        assert!(!carried(AD_PHYS, scales));
+    }
+
+    /// C's restrict_name() in artifact.c: a name is refused when it is a
+    /// restricted or never-generated artifact's of a type the hero cannot
+    /// tell from the object's, or any artifact's for a stack; the name is
+    /// compared with case, after a leading "the ".
+    #[test]
+    fn only_restricted_artifact_names_or_stacks_are_refused() {
+        let catalog = started_catalog();
+        let mut objects = ObjectStore::default();
+        let none = ArtifactNumber(0);
+        let elven_dagger = put(&mut objects, ELVEN_DAGGER, none);
+        let daggers = put(&mut objects, ELVEN_DAGGER, none);
+        objects.get_mut(daggers).quantity = 2;
+        let dagger = put(&mut objects, DAGGER, none);
+        let long_sword = put(&mut objects, LONG_SWORD, none);
+        let crystal_ball = put(&mut objects, CRYSTAL_BALL, none);
+        let refused = |object, name: &str| objects.restrict_name(&catalog, object, name.as_bytes());
+        assert!(!refused(elven_dagger, "Sting"));
+        assert!(refused(daggers, "Sting"));
+        assert!(!refused(dagger, "Sting"));
+        assert!(refused(long_sword, "Excalibur"));
+        assert!(!refused(long_sword, "excalibur"));
+        assert!(!refused(long_sword, ""));
+        assert!(refused(long_sword, "Frost Brand"));
+        assert!(refused(crystal_ball, "the Orb of Detection"));
+        assert!(refused(crystal_ball, "Orb of Fate"));
+        assert!(!refused(crystal_ball, "orb of fate"));
+    }
+
+    /// C's discover_artifact() and undiscovered_artifact() in artifact.c:
+    /// each artifact takes the first empty slot once; the search for one
+    /// stops at the first empty slot, which artifact 0 matches.
+    #[test]
+    fn discovered_artifacts_fill_slots_in_order() {
+        let mut catalog = Catalog::default();
+        assert!(!catalog.undiscovered_artifact(ArtifactNumber(0)));
+        assert!(catalog.undiscovered_artifact(ART_STING));
+        assert!(catalog.discover_artifact(ART_STING));
+        assert!(catalog.discover_artifact(ART_GRIMTOOTH));
+        assert!(catalog.discover_artifact(ART_STING));
+        assert_eq!(
+            catalog.artifacts.discovered[..3],
+            [Some(ART_STING), Some(ART_GRIMTOOTH), None]
+        );
+        assert!(!catalog.undiscovered_artifact(ART_STING));
+        assert!(!catalog.undiscovered_artifact(ART_GRIMTOOTH));
+        assert!(catalog.undiscovered_artifact(ART_ORCRIST));
+        for number in 1..=NROFARTIFACTS {
+            assert!(catalog.discover_artifact(ArtifactNumber(number)));
+        }
+        assert!(!catalog.undiscovered_artifact(ART_EYE_OF_THE_AETHIOPICA));
+        // Every slot is full: C reports this with impossible().
+        assert!(!catalog.discover_artifact(ArtifactNumber(0)));
+    }
+
+    /// C's glow_strength() and glow_verb() in artifact.c: none, 1 to 4,
+    /// 5 to 12 and more creatures glow more and more.
+    #[test]
+    fn a_warning_blade_glows_by_how_many_it_warns_of() {
+        for (count, strength, verb) in [
+            (-1, 0, "quiver"),
+            (0, 0, "quiver"),
+            (1, 1, "flicker"),
+            (4, 1, "flicker"),
+            (5, 2, "glimmer"),
+            (12, 2, "glimmer"),
+            (13, 3, "gleam"),
+            (i32::MAX, 3, "gleam"),
+        ] {
+            assert_eq!(glow_strength(count), strength, "count {count}");
+            assert_eq!(glow_verb(count), verb, "count {count}");
+        }
+    }
+
+    /// C's exist_artifact() in artifact.c: the type and the exact name must
+    /// both match an artifact that exists; type 0 or an empty name never do.
+    #[test]
+    fn an_artifact_exists_only_by_its_type_and_exact_name() {
+        let mut catalog = Catalog::default();
+        assert!(!catalog.exist_artifact(ELVEN_DAGGER, "Sting"));
+        catalog.artifacts.states[ART_STING.0 as usize].exists = true;
+        assert!(catalog.exist_artifact(ELVEN_DAGGER, "Sting"));
+        assert!(!catalog.exist_artifact(ELVEN_DAGGER, "sting"));
+        assert!(!catalog.exist_artifact(DAGGER, "Sting"));
+        assert!(!catalog.exist_artifact(ObjectTypeId(0), "Sting"));
+        assert!(!catalog.exist_artifact(ELVEN_DAGGER, ""));
+        assert_eq!(catalog.artifact_count(), 1);
+    }
+
+    /// C's confers_luck() and permapoisoned() in artifact.c: any luckstone and
+    /// the artifacts with SPFX_LUCK change luck; only Grimtooth is always
+    /// poisoned.
+    #[test]
+    fn luck_and_permanent_poison_come_from_the_entry() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let luckstone = put(&mut objects, LUCKSTONE, ArtifactNumber(0));
+        let heart = put(&mut objects, LUCKSTONE, ART_HEART_OF_AHRIMAN);
+        let tsurugi = put(&mut objects, TSURUGI, ART_TSURUGI_OF_MURAMASA);
+        let orb = put(&mut objects, CRYSTAL_BALL, ART_ORB_OF_FATE);
+        let excalibur = put(&mut objects, LONG_SWORD, ART_EXCALIBUR);
+        let grimtooth = put(&mut objects, ORCISH_DAGGER, ART_GRIMTOOTH);
+        let dagger = put(&mut objects, ORCISH_DAGGER, ArtifactNumber(0));
+        for (object, luck) in [
+            (luckstone, true),
+            (heart, true),
+            (tsurugi, true),
+            (orb, true),
+            (excalibur, false),
+            (grimtooth, false),
+        ] {
+            assert_eq!(objects.confers_luck(&catalog, object), luck, "{object:?}");
+        }
+        assert!(objects.is_permanently_poisoned(grimtooth));
+        assert!(!objects.is_permanently_poisoned(dagger));
+        assert!(!objects.is_permanently_poisoned(excalibur));
+    }
+}
