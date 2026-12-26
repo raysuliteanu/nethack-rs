@@ -937,6 +937,19 @@ impl Game {
             {
                 return Err(SaveError::Invalid("trap"));
             }
+            // C looks for a rolling boulder at both its launch places, and
+            // names a squeaky board's note from its table of twelve: a game
+            // puts the places on clear paths through the trap (or on it) and
+            // picks a note from the table.
+            let [a, b, c, d] = trap.launch_info;
+            let (first, second) = (i16::from_le_bytes([a, b]), i16::from_le_bytes([c, d]));
+            if (kind == nethack_data::tables::ids::ROLLING_BOULDER_TRAP
+                && !(crate::dungeon::level::is_on_map(trap.launch.x, trap.launch.y)
+                    && crate::dungeon::level::is_on_map(first, second)))
+                || (kind == nethack_data::tables::ids::SQKY_BOARD && !(0..12).contains(&first))
+            {
+                return Err(SaveError::Invalid("trap"));
+            }
             if relative && trap.destination.dungeon == here.dungeon {
                 trap.destination.level = trap.destination.level.wrapping_add(here.level);
             }
@@ -3859,5 +3872,44 @@ mod tests {
             g.start_timer(when, TIMER_OBJECT, BURN_OBJECT, lamp);
         };
         assert_eq!(panic_from(&save(i16::MAX), start), None);
+    }
+
+    /// A rolling boulder trap's launch places lie on the map, and a squeaky
+    /// board plays one of twelve notes.
+    #[test]
+    fn traps_launching_off_the_map_or_of_no_note_are_refused() {
+        use nethack_data::tables::ids::{ROLLING_BOULDER_TRAP, SQKY_BOARD};
+        let roll = |g: &mut Game| {
+            let trap = g.level.traps.len() - 1;
+            g.launch_boulder(trap, crate::dungeon::trap::Launch::Known);
+        };
+        assert_refused(
+            &save_with_trap(ROLLING_BOULDER_TRAP, |t| t.launch.x = -4),
+            roll,
+        );
+        assert_refused(
+            &save_with_trap(ROLLING_BOULDER_TRAP, |t| {
+                t.launch_info[..2].copy_from_slice(&90_i16.to_le_bytes());
+            }),
+            roll,
+        );
+        assert_eq!(
+            panic_from(&save_with_trap(ROLLING_BOULDER_TRAP, |_| {}), roll),
+            None
+        );
+        let squeak = |g: &mut Game| {
+            let trap = g.level.traps.len() - 1;
+            crate::monster::trap_effects::squeak(&g.level.traps[trap]);
+        };
+        for note in [12_i16, -1, 300] {
+            let save = save_with_trap(SQKY_BOARD, |t| {
+                t.launch_info[..2].copy_from_slice(&note.to_le_bytes());
+            });
+            assert_refused(&save, squeak);
+        }
+        assert_eq!(
+            panic_from(&save_with_trap(SQKY_BOARD, |_| {}), squeak),
+            None
+        );
     }
 }
