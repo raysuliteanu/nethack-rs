@@ -350,3 +350,186 @@ fn corner(mode: u8, seen_angles: u8, which: u32, outer: u8, inner: u8) -> Result
         _ => return Err(format!("wall_angle: unknown corner mode {mode}")),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dungeon::level::Cell;
+
+    fn angle(terrain: Terrain, mode: u8, seen_angles: u8) -> Result<u32, String> {
+        let cell = Cell {
+            terrain,
+            door_flags: mode,
+            ..Cell::default()
+        };
+        wall_angle(&cell, seen_angles)
+    }
+
+    fn check(cases: &[(Terrain, u8, u8, u32)]) {
+        for &(terrain, mode, seen_angles, symbol) in cases {
+            assert_eq!(
+                angle(terrain, mode, seen_angles),
+                Ok(symbol),
+                "{terrain:?} mode {mode} seen {seen_angles:#04x}"
+            );
+        }
+    }
+
+    /// C's wall_angle() in display.c, for T walls: the other three kinds
+    /// are rotated onto the downward T, and each wall mode picks a corner,
+    /// a straight wall, stone or the whole T from the angles seen.
+    #[test]
+    fn t_walls_show_the_part_seen() {
+        use Terrain::{TDownWall, TLeftWall, TRightWall, TUpWall};
+        check(&[
+            (TDownWall, 0, SV4, S_tlcorn),
+            (TDownWall, 0, SV6, S_trcorn),
+            (TDownWall, 0, SV5, S_tdwall),
+            (TDownWall, 0, SV4 | SV6, S_tdwall),
+            (TDownWall, 0, SV1, S_hwall),
+            (TDownWall, 0, SV0 | SV4, S_tdwall),
+            (TUpWall, 0, SV0, S_brcorn),
+            (TLeftWall, 0, SV0, S_brcorn),
+            (TRightWall, 0, SV2, S_blcorn),
+            (TDownWall, WM_T_LONG, SV3, S_tlcorn),
+            (TDownWall, WM_T_LONG, SV7, S_trcorn),
+            (TDownWall, WM_T_LONG, SV5, S_tdwall),
+            (TDownWall, WM_T_LONG, SV3 | SV7, S_tdwall),
+            (TDownWall, WM_T_LONG, SV1, S_stone),
+            (TDownWall, WM_T_BL, SV4 | SV5, S_tlcorn),
+            (TDownWall, WM_T_BL, SV0 | SV7, S_hwall),
+            (TDownWall, WM_T_BL, SV6, S_stone),
+            (TDownWall, WM_T_BL, SV3 | SV6, S_tdwall),
+            (TDownWall, WM_T_BR, SV5 | SV6, S_trcorn),
+            (TDownWall, WM_T_BR, SV0 | SV3, S_hwall),
+            (TDownWall, WM_T_BR, SV4, S_stone),
+            (TDownWall, WM_T_BR, SV1 | SV7, S_tdwall),
+        ]);
+        assert_eq!(
+            angle(TDownWall, 4, SV0),
+            Err("wall_angle: unknown T wall mode 4".to_owned())
+        );
+    }
+
+    /// C's wall_angle() in display.c, for straight walls and secret doors:
+    /// a wall mode hides the wall when it is seen only from one side; a
+    /// secret door in a tree is a tree, and a horizontal one is drawn as a
+    /// horizontal wall.
+    #[test]
+    fn straight_walls_and_secret_doors_show_from_their_side() {
+        use Terrain::{HorizontalWall, SecretDoor, VerticalWall};
+        check(&[
+            (VerticalWall, 0, 0, S_stone),
+            (VerticalWall, 0, SV7, S_vwall),
+            (VerticalWall, 1, SV1, S_vwall),
+            (VerticalWall, 1, SV0 | SV6 | SV7, S_stone),
+            (VerticalWall, 2, SV0, S_vwall),
+            (VerticalWall, 2, SV2 | SV3 | SV4, S_stone),
+            (HorizontalWall, 0, SV2, S_hwall),
+            (HorizontalWall, 1, SV3, S_hwall),
+            (HorizontalWall, 1, SV0 | SV1 | SV2, S_stone),
+            (HorizontalWall, 2, SV0, S_hwall),
+            (HorizontalWall, 2, SV4 | SV5 | SV6, S_stone),
+            (SecretDoor, 0, SV0, S_vwall),
+            (SecretDoor, 1, SV0, S_stone),
+        ]);
+        let tree = Cell {
+            terrain: SecretDoor,
+            can_dig: true,
+            horizontal: true,
+            ..Cell::default()
+        };
+        assert_eq!(wall_angle(&tree, 0), Ok(S_tree));
+        let horizontal = Cell {
+            terrain: SecretDoor,
+            horizontal: true,
+            door_flags: 1,
+            ..Cell::default()
+        };
+        assert_eq!(wall_angle(&horizontal, SV3), Ok(S_hwall));
+        assert_eq!(wall_angle(&horizontal, SV1), Ok(S_stone));
+        assert_eq!(
+            angle(VerticalWall, 3, SV0),
+            Err("wall_angle: unknown vwall mode 3".to_owned())
+        );
+        assert_eq!(
+            angle(HorizontalWall, 5, SV0),
+            Err("wall_angle: unknown hwall mode 5".to_owned())
+        );
+    }
+
+    /// C's set_corner() in wall_angle() in display.c: a plain corner always
+    /// shows; an outer corner needs one of its three outer angles, an inner
+    /// corner any angle but its inner one.
+    #[test]
+    fn corners_show_unless_seen_only_from_the_hidden_side() {
+        use Terrain::{BottomLeftCorner, BottomRightCorner, TopLeftCorner, TopRightCorner};
+        check(&[
+            (TopLeftCorner, 0, 0, S_tlcorn),
+            (TopLeftCorner, WM_C_OUTER, SV4, S_tlcorn),
+            (TopLeftCorner, WM_C_OUTER, SV0 | SV1, S_stone),
+            (TopLeftCorner, WM_C_INNER, SV4, S_stone),
+            (TopLeftCorner, WM_C_INNER, SV4 | SV0, S_tlcorn),
+            (TopRightCorner, WM_C_OUTER, SV7, S_trcorn),
+            (TopRightCorner, WM_C_INNER, SV6, S_stone),
+            (BottomLeftCorner, WM_C_OUTER, SV1, S_blcorn),
+            (BottomLeftCorner, WM_C_OUTER, SV4, S_stone),
+            (BottomLeftCorner, WM_C_INNER, SV2, S_stone),
+            (BottomRightCorner, WM_C_OUTER, SV0, S_brcorn),
+            (BottomRightCorner, WM_C_OUTER, SV4, S_stone),
+            (BottomRightCorner, WM_C_INNER, SV1, S_brcorn),
+        ]);
+    }
+
+    /// C's wall_angle() in display.c, for cross walls: with no mode the
+    /// angles seen pick a corner, a T or the cross; the four corner modes
+    /// are rotated onto the bottom right one; the two diagonal modes hide
+    /// the cross seen only along their diagonal.
+    #[test]
+    fn cross_walls_show_the_part_seen() {
+        use Terrain::CrossWall;
+        check(&[
+            (CrossWall, 0, SV0, S_brcorn),
+            (CrossWall, 0, SV2, S_blcorn),
+            (CrossWall, 0, SV4, S_tlcorn),
+            (CrossWall, 0, SV6, S_trcorn),
+            (CrossWall, 0, SV1, S_tuwall),
+            (CrossWall, 0, SV0 | SV2, S_tuwall),
+            (CrossWall, 0, SV3, S_trwall),
+            (CrossWall, 0, SV2 | SV4, S_trwall),
+            (CrossWall, 0, SV5, S_tdwall),
+            (CrossWall, 0, SV4 | SV6, S_tdwall),
+            (CrossWall, 0, SV7, S_tlwall),
+            (CrossWall, 0, SV0 | SV6, S_tlwall),
+            (CrossWall, 0, SV0 | SV4, S_crwall),
+            (CrossWall, WM_X_BR, SV4, S_stone),
+            (CrossWall, WM_X_BR, SV0, S_brcorn),
+            (CrossWall, WM_X_BR, SV0 | SV4, S_brcorn),
+            (CrossWall, WM_X_BR, SV2, S_blcorn),
+            (CrossWall, WM_X_BR, SV1 | SV2, S_tuwall),
+            (CrossWall, WM_X_BR, SV3 | SV6, S_crwall),
+            (CrossWall, WM_X_BR, SV5, S_trcorn),
+            (CrossWall, WM_X_BR, SV6 | SV7, S_tlwall),
+            (CrossWall, WM_X_BR, SV1, S_tuwall),
+            (CrossWall, WM_X_BR, SV1 | SV7, S_crwall),
+            (CrossWall, WM_X_BR, SV7, S_tlwall),
+            (CrossWall, WM_X_TL, SV0, S_stone),
+            (CrossWall, WM_X_TL, SV4, S_tlcorn),
+            (CrossWall, WM_X_BL, SV2, S_blcorn),
+            (CrossWall, WM_X_BL, SV6, S_stone),
+            (CrossWall, WM_X_TR, SV6, S_trcorn),
+            (CrossWall, WM_X_TLBR, SV1 | SV2, S_blcorn),
+            (CrossWall, WM_X_TLBR, SV5, S_trcorn),
+            (CrossWall, WM_X_TLBR, SV0 | SV4, S_stone),
+            (CrossWall, WM_X_TLBR, SV1 | SV5, S_crwall),
+            (CrossWall, WM_X_BLTR, SV0 | SV7, S_brcorn),
+            (CrossWall, WM_X_BLTR, SV4, S_tlcorn),
+            (CrossWall, WM_X_BLTR, SV2, S_stone),
+            (CrossWall, WM_X_BLTR, SV2 | SV3, S_crwall),
+        ]);
+        assert_eq!(
+            angle(CrossWall, 7, SV0),
+            Err("wall_angle: unknown crosswall mode".to_owned())
+        );
+    }
+}
