@@ -143,6 +143,16 @@ impl SaveReader {
         {
             return Err(SaveError::Invalid("monster without its record"));
         }
+        // C names the god of a temple's priest and of a minion from these,
+        // which a game sets from an altar, the hero or a god: an alignment,
+        // or none.
+        let gods = [crate::game::A_NONE, -1, 0, 1];
+        if records.is_some_and(|x| {
+            x.priest.iter().any(|p| !gods.contains(&p.shrine_alignment))
+                || x.minion.iter().any(|m| !gods.contains(&m.alignment))
+        }) {
+            return Err(SaveError::Invalid("alignment"));
+        }
         // C indexes its kinds of shop and the bill with these, and moves the
         // shopkeeper to the post by the door; shkinit() sets them from a shop
         // of the map.
@@ -3748,6 +3758,43 @@ mod tests {
         }
         for mask in [0, 1, 2, 4, 8 | 4, 16 | 8] {
             assert_eq!(panic_from(&altar(mask), wrath), None);
+        }
+    }
+
+    /// A game gives a temple's priest and a minion the alignment of a god.
+    #[test]
+    fn priests_and_minions_of_no_god_are_refused() {
+        use nethack_data::tables::ids::{NO_MM_FLAGS, PM_ALIGNED_CLERIC, PM_ANGEL};
+        let save = |minion: bool, alignment: i8| {
+            damaged_save(move |g| {
+                let mut at = g.hero.position;
+                at.x += 1;
+                let kind = if minion { PM_ANGEL } else { PM_ALIGNED_CLERIC };
+                let made = g.make_monster(Some(kind), at, NO_MM_FLAGS);
+                let m = g.monsters.get_mut(made.expect("there is room"));
+                let records = m.extensions.get_or_insert_with(Default::default);
+                if minion {
+                    m.is_minion = true;
+                    records.minion = Some(crate::monster::MinionInfo {
+                        alignment,
+                        ..Default::default()
+                    });
+                } else {
+                    m.is_priest = true;
+                    records.priest = Some(crate::monster::PriestInfo {
+                        shrine_alignment: alignment,
+                        ..Default::default()
+                    });
+                }
+            })
+        };
+        for minion in [false, true] {
+            for alignment in [2, 3, -2, 100] {
+                assert_refused(&save(minion, alignment), |_| {});
+            }
+            for alignment in [crate::game::A_NONE, -1, 0, 1] {
+                assert_eq!(panic_from(&save(minion, alignment), |_| {}), None);
+            }
         }
     }
 }
