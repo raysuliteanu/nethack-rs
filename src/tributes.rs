@@ -42,6 +42,11 @@ impl Game {
     /// hero made sense of it.
     /// C: files.c:read_tribute(), into a window
     fn read_book_passage(&mut self, title: &str, book_id: u32) -> bool {
+        if self.program.data_file("tribute").is_none() {
+            // This is actually an error: cannot open tribute file!
+            self.you_feel("too overwhelmed to continue!");
+            return false;
+        }
         let passage =
             self.program
                 .tribute_passage(&mut self.context, &mut self.rng, "books", title, book_id);
@@ -113,9 +118,7 @@ impl Program {
         title: &str,
         book_id: u32,
     ) -> Option<(Vec<String>, i32)> {
-        let file = self
-            .data_file("tribute")
-            .expect("the tribute file is installed, until read_tribute()'s report of it is ported");
+        let file = self.data_file("tribute")?;
         let text = String::from_utf8_lossy(&file);
         let (mut in_section, mut in_title) = (false, false);
         let mut part = FilePart::File;
@@ -294,5 +297,41 @@ mod tests {
                 .death_quote(&mut game.context, &mut game.rng)
                 .is_some()
         );
+    }
+
+    /// C's read_tribute() in files.c: without the tribute file, a novel
+    /// overwhelms the hero and Death has no quote, with no draws.
+    #[test]
+    fn without_a_tribute_file_novels_and_death_say_nothing() {
+        use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+        let directory =
+            std::env::temp_dir().join(format!("nethack-no-tribute-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let mut game = Game::new(1, 1);
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_windows();
+        log.borrow_mut().clear();
+        game.program.data_dir = directory.clone();
+        game.rng
+            .set_observer(Box::<nethack_data::rng::tests::EventLog>::default());
+        assert!(!game.read_book_passage("Guards! Guards!", 100));
+        assert!(
+            game.program
+                .death_quote(&mut game.context, &mut game.rng)
+                .is_none()
+        );
+        let texts: Vec<String> = log
+            .borrow()
+            .iter()
+            .filter_map(|event| match event {
+                WindowEvent::PutString { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(texts, ["You feel too overwhelmed to continue!"]);
+        assert!(nethack_data::rng::tests::take_logged_draws(&mut game.rng).is_empty());
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
     }
 }
