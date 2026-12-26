@@ -437,3 +437,133 @@ impl HeroExtras {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::{MONSTERS, RACES};
+
+    /// C's golemhp() in makemon.c: each golem's fixed hit points, and 0 for
+    /// anything else.
+    #[test]
+    fn golems_have_fixed_hit_points() {
+        for (species, expected) in [
+            (PM_STRAW_GOLEM, 20),
+            (PM_PAPER_GOLEM, 20),
+            (PM_ROPE_GOLEM, 30),
+            (PM_GOLD_GOLEM, 60),
+            (PM_LEATHER_GOLEM, 40),
+            (PM_WOOD_GOLEM, 50),
+            (PM_FLESH_GOLEM, 40),
+            (PM_CLAY_GOLEM, 70),
+            (PM_STONE_GOLEM, 100),
+            (PM_GLASS_GOLEM, 80),
+            (PM_IRON_GOLEM, 120),
+            (PM_NEWT, 0),
+        ] {
+            assert_eq!(golem_hit_points(species), expected, "{species:?}");
+        }
+    }
+
+    /// C's mbirth_limit() in makemon.c: nine Nazgul, three erinyes, and
+    /// MAXMONNO (120) of anything else.
+    #[test]
+    fn birth_limits_are_c_s() {
+        assert_eq!(birth_limit(PM_NAZGUL), 9);
+        assert_eq!(birth_limit(PM_ERINYS), 3);
+        assert_eq!(birth_limit(PM_NEWT), 120);
+        assert_eq!(birth_limit(PM_HIGH_CLERIC), 120);
+    }
+
+    /// C's propagate() in makemon.c: the count of births, extinction at the
+    /// limit or for a unique type, and a ghostly birth that is not counted
+    /// when it could not happen.
+    #[test]
+    fn births_are_counted_up_to_extinction() {
+        let vitals = |catalog: &Catalog, species: Species| catalog.monster_vitals[species.index()];
+        let extinct = |catalog: &Catalog, species: Species| {
+            vitals(catalog, species).flags.intersects(G_EXTINCT)
+        };
+
+        let mut catalog = Catalog::default();
+        assert!(catalog.propagate(PM_NEWT, true, false));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 1);
+        assert!(!extinct(&catalog, PM_NEWT));
+
+        // Without a tally nothing is counted.
+        assert!(catalog.propagate(PM_NEWT, false, false));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 1);
+
+        // The 120th newt makes newts extinct, but is itself allowed.
+        catalog.monster_vitals[PM_NEWT.index()].born = 119;
+        assert!(catalog.propagate(PM_NEWT, true, false));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 120);
+        assert!(extinct(&catalog, PM_NEWT));
+        // Now gone: refused, still counted, but not by a ghost.
+        assert!(!catalog.propagate(PM_NEWT, true, false));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 121);
+        assert!(!catalog.propagate(PM_NEWT, true, true));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 121);
+
+        // The count stops at 255.
+        catalog.monster_vitals[PM_NEWT.index()].born = 255;
+        assert!(!catalog.propagate(PM_NEWT, true, false));
+        assert_eq!(vitals(&catalog, PM_NEWT).born, 255);
+
+        // The ninth Nazgul.
+        catalog.monster_vitals[PM_NAZGUL.index()].born = 8;
+        assert!(catalog.propagate(PM_NAZGUL, true, false));
+        assert!(extinct(&catalog, PM_NAZGUL));
+
+        // A unique type is extinct once made; the high cleric is not.
+        assert!(catalog.propagate(PM_MEDUSA, true, false));
+        assert!(extinct(&catalog, PM_MEDUSA));
+        assert!(!catalog.propagate(PM_MEDUSA, true, false));
+        assert!(catalog.propagate(PM_HIGH_CLERIC, true, false));
+        assert!(!extinct(&catalog, PM_HIGH_CLERIC));
+
+        // Genocide refuses too.
+        catalog.monster_vitals[PM_JACKAL.index()].flags = G_GENOD;
+        assert!(!catalog.propagate(PM_JACKAL, true, false));
+    }
+
+    /// C's peace_minded() in makemon.c, through the tests it makes before
+    /// it draws: flags, the erinyes, race, alignment, the Amulet, minions.
+    #[test]
+    fn peace_is_decided_before_any_draw() {
+        const HUMAN: usize = 0;
+        const ELF: usize = 1;
+        // (species, race, alignment, record, abuse, amulet, expected)
+        for (species, race, kind, record, abuse, amulet, expected) in [
+            (PM_SHOPKEEPER, HUMAN, -1, 0, 0, false, true),
+            (PM_JACKAL, HUMAN, 0, 0, 0, false, false),
+            (PM_ERINYS, HUMAN, 0, 0, 0, false, true),
+            (PM_ERINYS, HUMAN, 0, 0, 1, false, false),
+            (PM_WOODLAND_ELF, ELF, 1, 0, 0, true, true),
+            (PM_HILL_ORC, ELF, -1, 0, 0, false, false),
+            (PM_HILL_ORC, HUMAN, -1, 0, 0, false, false),
+            (PM_ALEAX, HUMAN, -1, 0, 0, false, false),
+            (PM_ALEAX, HUMAN, 1, -1, 0, false, false),
+            (PM_ALEAX, HUMAN, 1, 0, 0, false, true),
+            (PM_WOODLAND_ELF, HUMAN, -1, 0, 0, true, false),
+        ] {
+            let mut hero = Hero::default();
+            hero.alignment.kind = kind;
+            hero.alignment.record = record;
+            hero.alignment.abuse = abuse;
+            hero.special_items.amulet = amulet;
+            let hero_extras = HeroExtras {
+                race: RACES[race],
+                ..HeroExtras::default()
+            };
+            let mut rng = GameRng::new(1, 0);
+            let mut untouched = GameRng::new(1, 0);
+            assert_eq!(
+                hero.peace_minded(&hero_extras, &mut rng, &MONSTERS[species.index()]),
+                expected,
+                "{species:?}"
+            );
+            assert_eq!(rng.below(1000), untouched.below(1000), "{species:?} drew");
+        }
+    }
+}
