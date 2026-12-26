@@ -2208,3 +2208,85 @@ impl Hero {
         self.current_species != self.original_species
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's rounddiv() in hack.c: the quotient of the magnitudes, rounded
+    /// half up, with the sign of the true quotient.
+    #[test]
+    fn division_rounds_to_the_nearest() {
+        for (x, y, expected) in [
+            (7, 2, 4),
+            (5, 2, 3),
+            (4, 3, 1),
+            (5, 3, 2),
+            (1, 3, 0),
+            (3, 6, 1),
+            (0, 5, 0),
+            (-7, 2, -4),
+            (7, -2, -4),
+            (-7, -2, 4),
+            (-4, 3, -1),
+        ] {
+            assert_eq!(rounded_division(x, y), expected, "{x} / {y}");
+        }
+    }
+
+    /// C's armor_to_dragon() in polyself.c: scales and scale mail of a
+    /// colour are that dragon; other armor is no dragon.
+    #[test]
+    fn dragon_armor_names_its_dragon() {
+        for (kind, expected) in [
+            (GRAY_DRAGON_SCALES, PM_GRAY_DRAGON),
+            (GRAY_DRAGON_SCALE_MAIL, PM_GRAY_DRAGON),
+            (SILVER_DRAGON_SCALE_MAIL, PM_SILVER_DRAGON),
+            (GOLD_DRAGON_SCALES, PM_GOLD_DRAGON),
+            (RED_DRAGON_SCALES, PM_RED_DRAGON),
+            (BLACK_DRAGON_SCALE_MAIL, PM_BLACK_DRAGON),
+            (YELLOW_DRAGON_SCALES, PM_YELLOW_DRAGON),
+            (LEATHER_ARMOR, NON_PM),
+        ] {
+            assert_eq!(armor_to_dragon(kind), expected, "{kind:?}");
+        }
+    }
+
+    /// C's name_to_monclass() in mondata.c: a single symbol, the special
+    /// words, a whole word of a class description, then a monster name.
+    #[test]
+    fn class_names_read_as_c_reads_them() {
+        let catalog = Catalog::default();
+        for (name, class, species) in [
+            ("", None, NON_PM),
+            ("d", Some(S_DOG), NON_PM),
+            ("]", Some(S_MIMIC), NON_PM),
+            ("~", Some(S_WORM), PM_LONG_WORM),
+            ("I", Some(S_invisible), NON_PM),
+            ("!", None, NON_PM),
+            ("long", None, NON_PM),
+            ("Long", None, NON_PM),
+            ("the", None, NON_PM),
+            ("long worms", Some(S_WORM), PM_LONG_WORM),
+            ("devils", Some(S_DEMON), NON_PM),
+            ("bug", Some(S_XAN), NON_PM),
+            ("fish", Some(S_EEL), NON_PM),
+            ("dog", Some(S_DOG), NON_PM),
+            ("canines", Some(S_DOG), NON_PM),
+            ("insect", Some(S_ANT), NON_PM),
+            ("horse", Some(S_UNICORN), NON_PM),
+            ("Keystone Kop", Some(S_KOP), NON_PM),
+            ("mimic", Some(S_MIMIC), NON_PM),
+            ("newt", Some(S_LIZARD), PM_NEWT),
+            ("gnome lord", Some(S_GNOME), PM_GNOME_LEADER),
+            ("wolves", Some(S_DOG), PM_WOLF),
+            ("xyzzy", None, NON_PM),
+        ] {
+            assert_eq!(
+                catalog.name_to_monster_class(name),
+                (class, species),
+                "{name}"
+            );
+        }
+    }
+}
