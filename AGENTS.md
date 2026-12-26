@@ -159,8 +159,9 @@ the DevTeam's own log: never report a mismatch with one, cite one as evidence
 in a report, or suggest changing one.
 
 That document is the only list of upstream bugs: do not make Tracker tasks
-for them. Report a bug upstream when it is found and put the issue's link
-in its entry. A bug that upstream has fixed stays reproduced until the port
+for them. When a bug is found, draft its report and ask the user before
+filing it upstream: never open a GitHub issue without their approval. Put
+the issue's link in its entry once it is filed. A bug that upstream has fixed stays reproduced until the port
 moves to a NetHack release with the fix ("Keeping up with upstream" in the
 document); never adopt a fix before its release.
 
