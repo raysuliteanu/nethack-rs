@@ -1607,3 +1607,100 @@ impl Game {
         Rolled::On(other)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's floor_trigger() in trap.c: the traps from the arrow trap to the
+    /// trap door go off when stepped on; teleporters, webs, magic traps and
+    /// the rest do not.
+    #[test]
+    fn traps_up_to_the_trap_door_trigger_from_the_floor() {
+        for kind in -1..=25 {
+            assert_eq!(
+                is_floor_triggered(kind),
+                (1..=14).contains(&kind),
+                "trap {kind}"
+            );
+        }
+    }
+
+    /// C's isclearpath() in trap.c: each square after the start must be on
+    /// the map, terrain a zap passes (pool or above), not a closed or locked
+    /// door, and without a pit, hole or teleporting trap.
+    #[test]
+    fn a_clear_path_stops_at_walls_closed_doors_and_falling_traps() {
+        let start = Coord { x: 10, y: 5 };
+        let path = |change: &dyn Fn(&mut Level)| {
+            let mut level = Level::default();
+            for x in 11..=13 {
+                level
+                    .cell_mut(Coord { x, y: 5 })
+                    .expect("on the map")
+                    .terrain = Terrain::Room;
+            }
+            change(&mut level);
+            level.is_clear_path(start, 3, 1, 0)
+        };
+        let middle = Coord { x: 12, y: 5 };
+        let terrain = |terrain: Terrain, door_flags: u8| {
+            move |level: &mut Level| {
+                let cell = level.cell_mut(middle).expect("on the map");
+                cell.terrain = terrain;
+                cell.door_flags = door_flags;
+            }
+        };
+        let trap =
+            |kind: i32| move |level: &mut Level| level.traps.push(Trap::new(middle, kind as u8));
+        assert!(path(&|_| {}));
+        assert!(path(&terrain(Terrain::Pool, 0)));
+        assert!(!path(&terrain(Terrain::Tree, 0)));
+        assert!(!path(&terrain(Terrain::Stone, 0)));
+        assert!(!path(&terrain(Terrain::Door, 0x08))); // D_LOCKED
+        assert!(!path(&terrain(Terrain::Door, 0x04))); // D_CLOSED
+        assert!(path(&terrain(Terrain::Door, 0x02))); // D_ISOPEN
+        assert!(path(&terrain(Terrain::Door, 0x01))); // D_BROKEN
+        assert!(!path(&trap(PIT)));
+        assert!(!path(&trap(TRAPDOOR)));
+        assert!(!path(&trap(TELEP_TRAP)));
+        assert!(!path(&trap(MAGIC_PORTAL)));
+        assert!(path(&trap(WEB)));
+        assert!(path(&trap(ARROW_TRAP)));
+        // The start itself is not tested, and a path of no squares is clear.
+        let level = Level::default();
+        assert!(level.is_clear_path(start, 0, 1, 0));
+        // Off the right edge of the map.
+        let mut level = Level::default();
+        let edge = Coord { x: 79, y: 5 };
+        level.cell_mut(edge).expect("on the map").terrain = Terrain::Room;
+        assert!(level.is_clear_path(Coord { x: 78, y: 5 }, 1, 1, 0));
+        assert!(!level.is_clear_path(Coord { x: 78, y: 5 }, 2, 1, 0));
+    }
+
+    /// C's fixed_tele_trap() in trap.h: a teleportation trap whose
+    /// destination is on the map.
+    #[test]
+    fn a_fixed_teleporter_has_a_destination_on_the_map() {
+        let at = Coord { x: 5, y: 5 };
+        let cases = [
+            (TELEP_TRAP, Coord { x: -1, y: -1 }, false),
+            (TELEP_TRAP, Coord { x: 7, y: 3 }, true),
+            (TELEP_TRAP, Coord { x: 0, y: 3 }, false),
+            (TELEP_TRAP, Coord { x: 79, y: 20 }, true),
+            (TELEP_TRAP, Coord { x: 80, y: 3 }, false),
+            (LEVEL_TELEP, Coord { x: 7, y: 3 }, false),
+        ];
+        for (kind, destination, fixed) in cases {
+            let mut level = Level::default();
+            let mut trap = Trap::new(at, kind as u8);
+            trap.launch = destination;
+            level.traps.push(trap);
+            assert_eq!(
+                level.is_fixed_teleport_trap(0),
+                fixed,
+                "{kind} to {destination:?}"
+            );
+        }
+    }
+}
