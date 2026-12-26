@@ -3823,4 +3823,41 @@ mod tests {
             }
         }
     }
+
+    /// An object's count of timers wraps as C's 16 bits do.
+    #[test]
+    fn counts_of_timers_wrap() {
+        use crate::timer::{BURN_OBJECT, TIMER_OBJECT, TimerArg};
+        use nethack_data::tables::ids::OIL_LAMP;
+        // A lit lamp whose timer is on, and whose count is `count`.
+        let save = |count: i16| {
+            damaged_save(move |g| {
+                let lamp = g.make_object(OIL_LAMP, false, false);
+                g.add_to_inventory(lamp);
+                let when = g.clock.moves + 1;
+                g.start_timer(when, TIMER_OBJECT, BURN_OBJECT, TimerArg::Object(lamp));
+                g.objects.get_mut(lamp).timer_count = count;
+            })
+        };
+        let lamp = |g: &Game| {
+            let mut lamps = g.objects.object_chain(g.hero_extras.inventory).into_iter();
+            lamps
+                .rfind(|&o| g.objects.get(o).kind == OIL_LAMP)
+                .expect("the lamp is carried")
+        };
+        let stop_and_start = |g: &mut Game| {
+            let lamp = TimerArg::Object(lamp(g));
+            g.stop_timer(BURN_OBJECT, lamp);
+            g.stop_timer(BURN_OBJECT, lamp);
+            let when = g.clock.moves + 1;
+            g.start_timer(when, TIMER_OBJECT, BURN_OBJECT, lamp);
+        };
+        assert_eq!(panic_from(&save(i16::MIN), stop_and_start), None);
+        let start = |g: &mut Game| {
+            let lamp = TimerArg::Object(lamp(g));
+            let when = g.clock.moves + 1;
+            g.start_timer(when, TIMER_OBJECT, BURN_OBJECT, lamp);
+        };
+        assert_eq!(panic_from(&save(i16::MAX), start), None);
+    }
 }

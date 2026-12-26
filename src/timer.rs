@@ -143,7 +143,9 @@ impl Game {
         self.level_extras.next_timer_id = self.level_extras.next_timer_id.wrapping_add(1);
         self.level_extras.insert_timer(timer);
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (kind, arg) {
-            self.objects.get_mut(object).timer_count += 1;
+            // C's 16-bit count, which a damaged file can start at its limit.
+            let count = &mut self.objects.get_mut(object).timer_count;
+            *count = count.wrapping_add(1);
         }
         true
     }
@@ -156,7 +158,8 @@ impl Game {
             return 0;
         };
         if let (TIMER_OBJECT, TimerArg::Object(object)) = (doomed.kind, arg) {
-            self.objects.get_mut(object).timer_count -= 1;
+            let count = &mut self.objects.get_mut(object).timer_count;
+            *count = count.wrapping_sub(1);
         }
         if let (BURN_OBJECT, TimerArg::Object(object)) = (doomed.function_index, arg) {
             self.cleanup_burn(object, doomed.timeout);
@@ -1399,7 +1402,8 @@ impl Game {
         {
             let current = self.level_extras.timers.remove(0);
             if let TimerArg::Object(o) = current.argument {
-                self.objects.get_mut(o).timer_count -= 1;
+                let count = &mut self.objects.get_mut(o).timer_count;
+                *count = count.wrapping_sub(1);
             }
             match (current.function_index, current.argument) {
                 (ROT_ORGANIC, TimerArg::Object(o)) => self.rot_organic(o),
