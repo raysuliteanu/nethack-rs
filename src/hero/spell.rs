@@ -1770,4 +1770,41 @@ mod tests {
             );
         }
     }
+
+    /// C's num_spells(), spell_idx(), known_spell() and age_spells() in
+    /// spell.c: the spellbook ends at the first empty entry; a spell is
+    /// fresh above KEEN / 10 (2000), going stale above 0, else forgotten.
+    #[test]
+    fn spell_knowledge_fades_from_fresh_to_forgotten() {
+        let spell = |id, retention| KnownSpell {
+            id,
+            level: 1,
+            retention,
+        };
+        let mut extras = HeroExtras::default();
+        extras.spellbook[0] = spell(SPE_FORCE_BOLT, 20000);
+        extras.spellbook[1] = spell(SPE_HEALING, 2000);
+        extras.spellbook[2] = spell(SPE_SLEEP, 1);
+        extras.spellbook[3] = spell(SPE_LIGHT, 0);
+        // Past the first empty entry nothing counts.
+        extras.spellbook[5] = spell(SPE_DIG, 100);
+
+        assert_eq!(extras.spell_count(), 4);
+        assert_eq!(extras.spell_index(SPE_SLEEP), Some(2));
+        assert_eq!(extras.spell_index(SPE_DIG), None);
+        for (id, expected) in [
+            (SPE_FORCE_BOLT, SpellKnowledge::Fresh),
+            (SPE_HEALING, SpellKnowledge::GoingStale),
+            (SPE_SLEEP, SpellKnowledge::GoingStale),
+            (SPE_LIGHT, SpellKnowledge::Forgotten),
+            (SPE_DIG, SpellKnowledge::Unknown),
+        ] {
+            assert_eq!(extras.spell_knowledge(id), expected, "{id:?}");
+        }
+
+        extras.age_spells();
+        let retention: Vec<i32> = extras.spellbook[..6].iter().map(|s| s.retention).collect();
+        assert_eq!(retention, [19999, 1999, 0, 0, 0, 100]);
+        assert_eq!(extras.spell_knowledge(SPE_SLEEP), SpellKnowledge::Forgotten);
+    }
 }
