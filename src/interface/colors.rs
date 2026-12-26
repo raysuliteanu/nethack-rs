@@ -697,4 +697,102 @@ mod tests {
         assert_eq!(terminal_color(255), 0xeeeeee);
         assert_eq!(closest_terminal_color(0xff8800), 208);
     }
+
+    /// C's color_distance() in coloratt.c: red weighs more where the reds
+    /// are high, blue where they are low, and green four times.
+    #[test]
+    fn color_distance_weighs_each_part_by_the_mean_red() {
+        for (first, second, distance) in [
+            (0x12_3456, 0x12_3456, 0),
+            (0x00_0000, 0xff_0000, 162_308),
+            (0xff_0000, 0x00_0000, 162_308),
+            (0x00_0000, 0x00_ff00, 260_100),
+            (0x00_0000, 0x00_00ff, 194_820),
+            (0xff_ffff, 0x00_0000, 584_970),
+            (0xff_0000, 0xfe_0000, 2),
+            (0x01_0000, 0x00_0000, 2),
+            (0x00_0100, 0x00_0000, 4),
+            (0x00_0001, 0x00_0000, 2),
+        ] {
+            assert_eq!(
+                color_distance(first, second),
+                distance,
+                "{first:06x} {second:06x}"
+            );
+        }
+    }
+
+    /// C's closest_color() in coloratt.c: an exact match among the 256, else
+    /// the nearest by color_distance().
+    #[test]
+    fn the_closest_terminal_color_is_exact_or_nearest() {
+        for (color, index) in [
+            (0x00_0000, 16),
+            (0xff_ffff, 231),
+            (0x08_0808, 232),
+            (0xee_eeee, 255),
+            (0x00_0001, 16),
+            (0x7f_7f7f, 244),
+            (0x0d_0d0d, 232),
+        ] {
+            assert_eq!(closest_terminal_color(color), index, "{color:06x}");
+        }
+    }
+
+    /// C's rgbstr_to_int32() in coloratt.c: three hyphenated parts of one to
+    /// three decimal digits, the last part after the last hyphen; any other
+    /// text is tried as a color name.
+    #[test]
+    fn color_text_has_three_short_decimal_parts() {
+        for (text, color) in [
+            ("0-0-0", Some(0)),
+            ("12-34-56", Some(0x0c_2238)),
+            ("1-2-3-4", Some(0x01_0204)),
+            ("999-0-0", Some(999 << 16)),
+            ("", None),
+            ("1--3", None),
+            ("1-2-", None),
+            ("-1-2-3", None),
+            ("1234-5-6", None),
+            ("ff-00-00", None),
+            ("red", Some(1 | BASIC_COLOR)),
+            // Not hexadecimal, so a name, which atoi() reads as color 1.
+            ("1-2-3x", Some(1 | BASIC_COLOR)),
+            ("16-x", None),
+        ] {
+            assert_eq!(color_from_text(text), color, "{text:?}");
+        }
+    }
+
+    /// C's check_enhanced_colors() in coloratt.c: "#rrggbb" with nothing
+    /// after it; text that does not scan as three parts is tried as a name.
+    #[test]
+    fn hex_colors_have_three_parts_and_nothing_after() {
+        for (text, color) in [
+            ("#ABCDEF", Some(0xab_cdef)),
+            ("#000000", Some(0)),
+            ("#fff", None),
+            ("#ff8000 ", None),
+            ("#1g2233", None),
+        ] {
+            assert_eq!(enhanced_color(text), color, "{text:?}");
+        }
+    }
+
+    /// C's clr2colorname(), attr2attrname() and color_attr_to_str() in
+    /// coloratt.c: the first name in each table, not an alias.
+    #[test]
+    fn colors_and_attributes_go_by_their_first_names() {
+        assert_eq!(color_name(12), "light blue");
+        assert_eq!(color_name(5), "magenta");
+        assert_eq!(color_name(8), "no color");
+        assert_eq!(attribute_name(0), "none");
+        assert_eq!(attribute_name(4), "underline");
+        assert_eq!(attribute_name(7), "inverse");
+        let style = ColorAttr {
+            color: 12,
+            attribute: 4,
+        };
+        assert_eq!(style_name(&style), "light blue&underline");
+    }
 }
