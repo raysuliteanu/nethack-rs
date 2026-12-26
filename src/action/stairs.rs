@@ -477,7 +477,9 @@ impl Game {
         if new_level == hero_level {
             return;
         }
-        self.leave_level(new_level, falling, leaves_tutorial, new_dungeon);
+        if !self.leave_level(new_level, falling, leaves_tutorial, new_dungeon) {
+            return;
+        }
         self.record_level_change(hero_level, new_level, at_stairs, falling, portal);
 
         let (new, familiar) = self.make_or_reload_level(new_ledger);
@@ -547,7 +549,8 @@ impl Game {
     /// Leaves the current level: runs the level-leaving callbacks, drops what
     /// falls with the hero, frees the hero from traps and holds, gathers
     /// followers, and keeps the level, or discards it with those it leaves for
-    /// good.
+    /// good. False, with the hero still on the level, if its file cannot be
+    /// made.
     /// C: do.c:goto_level()
     /// C: mon.c:set_ustuck()
     fn leave_level(
@@ -556,7 +559,7 @@ impl Game {
         falling: bool,
         leaves_tutorial: bool,
         new_dungeon: bool,
-    ) {
+    ) -> bool {
         self.run_core_callbacks(crate::lua::core_state::NHCB_LVL_LEAVE, "goto_level");
         // Tethered movement makes level change while trapped feasible.
         if self.hero.trap_turns != 0
@@ -564,8 +567,9 @@ impl Game {
         {
             self.buried_ball_to_punishment(); // Before we leave the old level.
         }
-        // Writing the current level flushes output before writing.
-        self.window.mark_synch();
+        if !self.create_current_level_file() {
+            return false;
+        }
         // Context that applies to the level being left; a carried container's
         // lock stays.
         self.context.abandon_lock_of(&self.objects, None);
@@ -599,8 +603,27 @@ impl Game {
         if leaves_tutorial || (new_dungeon && self.topology.in_endgame(new_level)) {
             self.leave_levels_for_good(leaves_tutorial);
         } else {
+            // The file was made above; C panics too if writing it fails.
             self.save_level_and_keep()
                 .unwrap_or_else(|why| game_panic(why));
+        }
+        true
+    }
+
+    /// Makes (empty) the file of the level being left, before anything
+    /// changes; false, saying why, if it cannot be made, as when the
+    /// directory cannot be written.
+    /// C: do.c:currentlevel_rewrite()
+    fn create_current_level_file(&mut self) -> bool {
+        // A level change may be slow: show what is pending first.
+        self.window.mark_synch();
+        let ledger = self.topology.ledger_no(self.hero.level);
+        match self.write_level_file(ledger, &[]) {
+            Ok(()) => true,
+            Err(why) => {
+                self.print_message(&why);
+                false
+            }
         }
     }
 
@@ -1179,5 +1202,65 @@ impl Level {
         self.stairs
             .iter()
             .position(|s| s.destination == from_level && s.is_ladder == is_ladder)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use crate::dungeon::LevelAddress;
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::playground::{FilePrefixes, HAS_FILE, Playground};
+    use crate::program::startup::StartupOptions;
+
+    /// C's goto_level() in do.c makes the file of the level being left
+    /// before anything changes (currentlevel_rewrite()); when it cannot,
+    /// the hero hears why and stays where they are, pet and all. A level
+    /// change needs a started game, whose files then go to a directory that
+    /// does not exist.
+    #[test]
+    fn a_level_file_that_cannot_be_made_keeps_the_hero_on_the_level() {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+            .expect("seed 1 makes a game");
+        game.program.playground = Playground::Directory {
+            root: std::env::temp_dir().join(format!("nethack-rs-missing-{}", std::process::id())),
+            prefixes: FilePrefixes::default(),
+        };
+        let (level, position) = (game.hero.level, game.hero.position);
+        let level_info = game.dungeon_state.level_info[1];
+        let monsters = game.monsters.monster_chain(game.level.monsters);
+        assert!(!monsters.is_empty(), "the Valkyrie's kitten is here");
+
+        let below = LevelAddress {
+            dungeon: 0,
+            level: 2,
+        };
+        game.go_to_level(below, false, false, false);
+
+        assert_eq!((game.hero.level, game.hero.position), (level, position));
+        assert_eq!(game.monsters.monster_chain(game.level.monsters), monsters);
+        // Level 1 of the Dungeons is ledger 1; ENOENT is errno 2.
+        let message = &game.interface.message_state.previous_message;
+        assert!(
+            message.starts_with("Cannot create file \"")
+                && message.ends_with(".1\" for level 1 (errno 2)."),
+            "{message}"
+        );
+        // The start of the game made the file; failing to make it again
+        // does not forget it.
+        assert_eq!(game.dungeon_state.level_info[1], level_info);
+        assert_ne!(level_info & HAS_FILE, 0);
     }
 }
