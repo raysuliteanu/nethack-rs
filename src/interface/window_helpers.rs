@@ -864,6 +864,39 @@ mod tests {
         assert_eq!(prompt_text("What?", "", 0), "What? ");
     }
 
+    /// C's tty_yn_function() in topl.c: the query is cut to QBUFSZ - 1
+    /// characters, the answers after ESC are not shown, and no default shows
+    /// none.
+    #[test]
+    fn long_questions_are_cut_and_hidden_answers_left_out() {
+        let long = "q".repeat(200);
+        assert_eq!(
+            prompt_text(&long, "yn", b'y'),
+            format!("{} [yn] (y) ", "q".repeat(QBUFSZ - 1))
+        );
+        assert_eq!(prompt_text("Pick?", "\x1bab", 0), "Pick? [] ");
+        assert_eq!(prompt_text("Pick?", "abc", 0), "Pick? [abc] ");
+    }
+
+    /// C's key2txt() in cmd.c: names for space, ESC, newline and DEL, and
+    /// visctrl() for the rest.
+    #[test]
+    fn keys_in_the_dumplog_have_names_or_visible_forms() {
+        for (key, text) in [
+            (b' ', "<space>"),
+            (0x1b, "<esc>"),
+            (b'\n', "<enter>"),
+            (0x7f, "<del>"),
+            (b'y', "y"),
+            (0x01, "^A"),
+            (b'\r', "^M"),
+            (0xe1, "M-a"),
+            (0xff, "M-^?"),
+        ] {
+            assert_eq!(key_text(key), text, "{key:#x}");
+        }
+    }
+
     #[test]
     fn ask_yes_no_takes_the_ports_answer_and_logs_it() {
         let mut game = Game::new(1, 1);

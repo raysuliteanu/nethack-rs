@@ -1488,4 +1488,73 @@ mod tests {
         assert_eq!(distance_description(3, -5, false), "5n,3e");
         assert_eq!(distance_description(-2, 7, true), "7south,2west");
     }
+
+    /// C's truncate_to_map() in getpos.c: a step past an edge stops at it,
+    /// and a diagonal one is shortened on both axes.
+    #[test]
+    fn steps_past_any_edge_stop_at_it() {
+        for ((x, y), (dx, dy), end) in [
+            ((5, 5), (3, -2), (8, 3)),
+            ((78, 18), (8, 8), (79, 19)),
+            ((40, 10), (0, -20), (40, 0)),
+            ((40, 18), (-8, 8), (38, 20)),
+            ((2, 1), (-8, -8), (1, 0)),
+            ((1, 10), (-8, 0), (1, 10)),
+        ] {
+            let (mut cursor_x, mut cursor_y) = (x, y);
+            truncate_to_map(&mut cursor_x, &mut cursor_y, dx, dy);
+            assert_eq!((cursor_x, cursor_y), end, "({x},{y}) by ({dx},{dy})");
+        }
+    }
+
+    /// C's dxdy_to_dist_descr() in getpos.c: one step is a direction's name,
+    /// longer distances are counted, each at most 9999.
+    #[test]
+    fn far_distances_are_counted_north_or_south_first() {
+        for ((dx, dy, full), text) in [
+            ((0, -1, false), "north"),
+            ((1, 1, false), "southeast"),
+            ((2, 0, true), "2east"),
+            ((0, 2, false), "2s"),
+            ((1, 2, false), "2s,1e"),
+            ((-3, -3, true), "3north,3west"),
+            ((0, -12_000, false), "9999n"),
+            ((12_000, 1, false), "1s,9999e"),
+        ] {
+            assert_eq!(distance_description(dx, dy, full), text, "({dx},{dy})");
+        }
+    }
+
+    /// C's gloc_filter_classify_glyph() in getpos.c: floor and furniture,
+    /// walls (stone among them) and trees, corridors, water and lava; the
+    /// rest, and glyphs that are not map symbols, are 0.
+    #[test]
+    fn terrain_glyphs_fall_in_five_kinds_for_the_area_filter() {
+        let first_symbol_glyph = |symbol: u32| GLYPH_CMAP_A_OFF + (symbol - S_ndoor) as i32;
+        let second_symbol_glyph = |symbol: u32| GLYPH_CMAP_B_OFF + (symbol - S_grave) as i32;
+        for (glyph, kind) in [
+            (first_symbol_glyph(S_room), 1),
+            (first_symbol_glyph(S_darkroom), 1),
+            (first_symbol_glyph(S_upstair), 1),
+            (GLYPH_ALTAR_OFF, 1),
+            (second_symbol_glyph(S_grave), 1),
+            (second_symbol_glyph(S_fountain), 1),
+            (GLYPH_CMAP_STONE_OFF, 2),
+            (GLYPH_CMAP_MAIN_OFF, 2),
+            (GLYPH_CMAP_MINES_OFF + (S_hwall - S_vwall) as i32, 2),
+            (first_symbol_glyph(S_tree), 2),
+            (first_symbol_glyph(S_corr), 3),
+            (first_symbol_glyph(S_litcorr), 3),
+            (second_symbol_glyph(S_pool), 4),
+            (second_symbol_glyph(S_water), 4),
+            (second_symbol_glyph(S_lava), 5),
+            (second_symbol_glyph(S_lavawall), 5),
+            (first_symbol_glyph(S_engroom), 0),
+            (first_symbol_glyph(S_vodoor), 0),
+            (second_symbol_glyph(S_ice), 0),
+            (GLYPH_MON_OFF, 0),
+        ] {
+            assert_eq!(location_filter_classify_glyph(glyph), kind, "glyph {glyph}");
+        }
+    }
 }
