@@ -196,9 +196,7 @@ impl Game {
         let what = if chicken && (hallucinating || self.hero.has_property(STONE_RES)) {
             "chicken".to_owned()
         } else if hallucinating {
-            let name = self
-                .program
-                .random_monster_name(&self.catalog, &mut self.rng);
+            let name = self.random_monster_name();
             plural(&name)
         } else if crate::object::names::formatting::the_unique_monster(
             &self.catalog.monster_types[species.index()],

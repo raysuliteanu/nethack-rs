@@ -432,11 +432,7 @@ impl Game {
         };
         if self.can_spot_monster(demon) {
             let who = if self.hero.hallucination() {
-                let name = crate::object::names::grammar::an(
-                    &self
-                        .program
-                        .random_monster_name(&self.catalog, &mut self.rng),
-                );
+                let name = crate::object::names::grammar::an(&self.random_monster_name());
                 crate::object::names::grammar::capitalized(name)
             } else {
                 "The picture-painting demon".to_owned()

@@ -447,11 +447,7 @@ impl Game {
                 2 => Some("Your skin begins to peel away.".to_owned()),
                 _ => {
                     let what = if self.hero.hallucination() {
-                        crate::object::names::grammar::an(
-                            &self
-                                .program
-                                .random_monster_name(&self.catalog, &mut self.rng),
-                        )
+                        crate::object::names::grammar::an(&self.random_monster_name())
                     } else {
                         "a green slime".to_owned()
                     };

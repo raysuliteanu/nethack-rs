@@ -210,9 +210,7 @@ impl Game {
                     } else if !self.display.vision.can_see_location(x, y) {
                         self.you_hear("a crumbling sound.");
                     } else if self.hero.hallucination() {
-                        let name = self
-                            .program
-                            .random_monster_name(&self.catalog, &mut self.rng);
+                        let name = self.random_monster_name();
                         self.print_message_the(&format!("{name} shatters."));
                     } else {
                         self.print_message_the("statue shatters.");
@@ -306,8 +304,7 @@ impl Game {
             let name = self.object_name(object);
             let name = self.catalog.the(&mut self.program, &name);
             let cat = if self.hero.hallucination() {
-                self.program
-                    .random_monster_name(&self.catalog, &mut self.rng)
+                self.random_monster_name()
             } else {
                 "cat".to_owned()
             };

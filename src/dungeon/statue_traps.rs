@@ -280,9 +280,7 @@ impl Game {
             self.print_message(&format!("{line} {what}!"));
         } else if self.hero.hallucination() {
             // They don't know it's a statue.
-            let name = self
-                .program
-                .random_monster_name(&self.catalog, &mut self.rng);
+            let name = self.random_monster_name();
             self.print_message_the(&format!("{name} suddenly seems more animated."));
         } else if cause == AnimationCause::Shattering {
             let name = if self.display.vision.can_see_location(x, y) {

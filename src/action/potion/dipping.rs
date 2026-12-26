@@ -481,8 +481,7 @@ impl Game {
             return;
         }
         let what = if self.hero.hallucination() {
-            self.program
-                .random_monster_name(&self.catalog, &mut self.rng)
+            self.random_monster_name()
         } else {
             "ghost".to_owned()
         };

@@ -70,8 +70,7 @@ impl Game {
                 .and_then(|x| x.minion.as_ref())
                 .is_some_and(|x| x.renegade);
         let (mut what, code) = if hallucinating {
-            self.program
-                .random_monster_name_and_code(&self.catalog, &mut self.rng)
+            self.random_monster_name_and_code()
         } else {
             (
                 self.monsters

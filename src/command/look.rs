@@ -647,8 +647,7 @@ impl Game {
                 text
             } else if self.hero.hallucination() {
                 // 'monster' must actually be a statue.
-                self.program
-                    .random_monster_name(&self.catalog, &mut self.rng)
+                self.random_monster_name()
             } else {
                 String::new()
             }

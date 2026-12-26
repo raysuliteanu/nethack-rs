@@ -244,7 +244,7 @@ impl Game {
                     |g| g.monster_name(monster),
                     |g| {
                         if g.hero.hallucination() {
-                            g.program.random_monster_name(&g.catalog, &mut g.rng)
+                            g.random_monster_name()
                         } else {
                             "ghost".to_owned()
                         }

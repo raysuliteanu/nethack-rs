@@ -98,8 +98,7 @@ impl Game {
         let mut name = self.monsters.shop_of(shopkeeper).name.clone();
         if self.hero.hallucination() && !self.program.state.game_over {
             // C first asks for the monster's name, which is random.
-            self.program
-                .random_monster_name(&self.catalog, &mut self.rng);
+            self.random_monster_name();
             let kinds = SHTYPES.iter().filter(|s| s.probability != 0).count() as i32;
             let names = SHTYPES[self.rng.below(kinds) as usize].shopkeeper_names;
             name = names[self.rng.below(names.len() as i32) as usize].to_owned();

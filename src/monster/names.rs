@@ -17,8 +17,6 @@ use crate::game::{Game, MonsterId};
 use crate::monster::MonsterStore;
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::object::names::grammar::{an, capitalized};
-use crate::program::Program;
-use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::ids::*;
@@ -191,9 +189,7 @@ impl Game {
         let name_at_start;
         let given_name = self.monsters.monster_given_name(monster).map(str::to_owned);
         if do_hallu {
-            let (name, code) = self
-                .program
-                .random_monster_name_and_code(&self.catalog, &mut self.rng);
+            let (name, code) = self.random_monster_name_and_code();
             buf.push_str(&name);
             name_at_start = matches!(code, Some(b'-' | b'+' | b'='));
         } else if let Some(name) = given_name.filter(|_| do_name) {
@@ -503,23 +499,21 @@ impl Game {
     }
 }
 
-impl Program {
+impl Game {
     /// A random monster's name, for a hallucinating hero.
     /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name(&mut self, catalog: &Catalog, rng: &mut GameRng) -> String {
-        self.random_monster_name_and_code(catalog, rng).0
+    pub(crate) fn random_monster_name(&mut self) -> String {
+        self.random_monster_name_and_code().0
     }
 
-    /// [`Program::random_monster_name`], with a made-up monster's name code.
+    /// [`Game::random_monster_name`], with a made-up monster's name code.
     /// C: do_name.c:rndmonnam()
-    pub(crate) fn random_monster_name_and_code(
-        &mut self,
-        catalog: &Catalog,
-        rng: &mut GameRng,
-    ) -> (String, Option<u8>) {
+    pub(crate) fn random_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const BOGUSMONSIZE: i32 = 100;
+        let catalog = &self.catalog;
         let name = loop {
-            let name = rng
+            let name = self
+                .rng
                 .below_on_display_rng(i32::from(SPECIAL_PM.0) + BOGUSMONSIZE - i32::from(LOW_PM.0))
                 + i32::from(LOW_PM.0);
             if name >= i32::from(SPECIAL_PM.0) {
@@ -533,10 +527,10 @@ impl Program {
             }
         };
         if name >= i32::from(SPECIAL_PM.0) {
-            return self.bogus_monster_name_and_code(rng);
+            return self.bogus_monster_name_and_code();
         }
-        let gender = rng.below_on_display_rng(2) as usize;
-        let names = &catalog.monster_types[name as usize].names;
+        let gender = self.rng.below_on_display_rng(2) as usize;
+        let names = &self.catalog.monster_types[name as usize].names;
         let name = names[gender]
             .or(names[2])
             .expect("every monster type has a neutral name");
@@ -580,19 +574,21 @@ impl MonsterStore {
     }
 }
 
-impl Program {
+impl Game {
     /// The name of a monster there is not.
     /// C: do_name.c:bogusmon()
-    pub(crate) fn bogus_monster_name(&mut self, rng: &mut GameRng) -> String {
-        self.bogus_monster_name_and_code(rng).0
+    pub(crate) fn bogus_monster_name(&mut self) -> String {
+        self.bogus_monster_name_and_code().0
     }
 
     /// The name of a monster there is not, and the code in front of it for
     /// what kind of name it is, if any.
     /// C: do_name.c:bogusmon()
-    fn bogus_monster_name_and_code(&mut self, rng: &mut GameRng) -> (String, Option<u8>) {
+    fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const MD_PAD_BOGONS: usize = 20;
-        let name = self.random_text_line(rng, "bogusmon", MD_PAD_BOGONS, true);
+        let name = self
+            .program
+            .random_text_line(&mut self.rng, "bogusmon", MD_PAD_BOGONS, true);
         if name.is_empty() {
             return ("bogon".to_owned(), None);
         }

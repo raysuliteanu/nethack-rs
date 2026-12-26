@@ -182,11 +182,7 @@ impl Game {
             self.you_hear("something hissing!");
         } else {
             let what = if self.hero.hallucination() {
-                plural(
-                    &self
-                        .program
-                        .random_monster_name(&self.catalog, &mut self.rng),
-                )
+                plural(&self.random_monster_name())
             } else {
                 "snakes".to_owned()
             };
@@ -1163,11 +1159,7 @@ impl Game {
             }
             RIN_AGGRAVATE_MONSTER => {
                 let what = if self.hero.hallucination() {
-                    plural(
-                        &self
-                            .program
-                            .random_monster_name(&self.catalog, &mut self.rng),
-                    )
+                    plural(&self.random_monster_name())
                 } else {
                     "flies".to_owned()
                 };

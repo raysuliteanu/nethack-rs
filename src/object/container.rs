@@ -984,8 +984,7 @@ impl Game {
         self.objects.get_mut(box_).special = 0;
         if acts {
             let cat = if self.hero.hallucination() {
-                self.program
-                    .random_monster_name(&self.catalog, &mut self.rng)
+                self.random_monster_name()
             } else {
                 "housecat".to_owned()
             };
