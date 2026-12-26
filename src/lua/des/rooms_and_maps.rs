@@ -1009,3 +1009,83 @@ impl Level {
         true
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's splev_chr2typ() in nhlua.c over char2typ[]: the location type of
+    /// each map character (C's `levl_typ_types` numbers), MAX_TYPE for "x",
+    /// MATCH_WALL for "w" and INVALID_TYPE for the rest.
+    #[test]
+    fn map_characters_stand_for_location_types() {
+        for (ch, terrain) in [
+            (b' ', 0),
+            (b'|', 1),
+            (b'-', 2),
+            (b'B', 7),
+            (b'T', 13),
+            (b'S', 14),
+            (b'H', 15),
+            (b'P', 16),
+            (b'}', 17),
+            (b'W', 18),
+            (b'L', 20),
+            (b'Z', 21),
+            (b'F', 22),
+            (b'+', 23),
+            (b'#', 24),
+            (b'.', 25),
+            (b'{', 28),
+            (b'\\', 29),
+            (b'K', 30),
+            (b'I', 33),
+            (b'A', 35),
+            (b'C', 36),
+            (b'x', 37),
+            (b'w', 38),
+            (b'q', 127),
+            (b'\0', 127),
+        ] {
+            assert_eq!(map_char_terrain(ch), terrain, "{:?}", char::from(ch));
+        }
+    }
+
+    /// C's check_mapchr() in nhlua.c: only a text of one character names a
+    /// location type.
+    #[test]
+    fn only_one_character_names_a_location_type() {
+        for (text, terrain) in [
+            (Some("T"), 13),
+            (Some("x"), MAX_TYPE),
+            (Some(""), INVALID_TYPE),
+            (Some(".."), INVALID_TYPE),
+            (None, INVALID_TYPE),
+        ] {
+            assert_eq!(check_map_char(text), terrain, "{text:?}");
+        }
+    }
+
+    /// C's match_maptyps() in sp_lev.c: MATCH_WALL fits stone and walls up
+    /// to DBWALL; a real type fits only itself; MAX_TYPE and INVALID_TYPE
+    /// fit anything.
+    #[test]
+    fn script_terrain_matches_level_terrain() {
+        for (terrain, level_terrain, matches) in [
+            (MATCH_WALL, Terrain::Stone, true),
+            (MATCH_WALL, Terrain::DrawbridgeWall, true),
+            (MATCH_WALL, Terrain::Tree, false),
+            (MATCH_WALL, Terrain::Room, false),
+            (Terrain::Room as i8, Terrain::Room, true),
+            (Terrain::Room as i8, Terrain::Corridor, false),
+            (MAX_TYPE, Terrain::LavaPool, true),
+            (INVALID_TYPE, Terrain::Water, true),
+        ] {
+            assert_eq!(
+                match_map_types(terrain, level_terrain),
+                matches,
+                "{terrain} on {level_terrain:?}"
+            );
+        }
+    }
+}

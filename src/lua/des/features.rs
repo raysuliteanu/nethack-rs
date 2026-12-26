@@ -1980,3 +1980,33 @@ impl Level {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's get_traptype_byname() in sp_lev.c over trap_types[]: the names
+    /// ignore case; "random" is -1; an unknown name is none (C's NO_TRAP).
+    /// The numbers are C's trap types.
+    #[test]
+    fn traps_are_named_in_any_case() {
+        for (name, trap_type) in [
+            ("arrow", Some(1)),
+            ("falling rock", Some(3)),
+            ("board", Some(4)),
+            ("land mine", Some(6)),
+            ("Level Teleport", Some(16)),
+            ("MAGIC PORTAL", Some(17)),
+            ("anti magic", Some(21)),
+            ("vibrating square", Some(23)),
+            ("random", Some(-1)),
+            ("magic", Some(20)),
+            ("trap door", Some(14)),
+            ("trapdoor", None),
+            ("land", None),
+            ("", None),
+        ] {
+            assert_eq!(trap_type_by_name(name.as_bytes()), trap_type, "{name:?}");
+        }
+    }
+}

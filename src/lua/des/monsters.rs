@@ -530,3 +530,35 @@ fn create_monster(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's def_char_to_monclass() in drawing.c over def_monsyms[]: the first
+    /// class whose symbol it is, counted from 1, else MAXMCLASSES (61).
+    #[test]
+    fn monster_class_symbols_give_their_first_class() {
+        for (symbol, class) in [
+            (b'a', 1),
+            (b'm', 13),
+            (b'z', 26),
+            (b'A', 27),
+            (b'Z', 52),
+            (b'@', 53),
+            (b' ', 54),
+            (b'&', 56),
+            (b'~', 59),
+            (b']', 60),
+            (b'\0', 61),
+            (b'1', 61),
+        ] {
+            assert_eq!(
+                monster_class_from_char(symbol),
+                class,
+                "{:?}",
+                char::from(symbol)
+            );
+        }
+    }
+}

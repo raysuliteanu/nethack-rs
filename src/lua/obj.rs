@@ -869,3 +869,35 @@ pub(super) unsafe fn register_obj(state: *mut ffi::lua_State, game: *mut super::
         ffi::lua_setglobal(state, c"obj".as_ptr());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's def_char_to_objclass() in drawing.c over def_oc_syms[]: the
+    /// class whose symbol it is, counted from 1, else MAXOCLASSES (18).
+    #[test]
+    fn object_class_symbols_give_their_class() {
+        for (symbol, class) in [
+            (b']', 1),
+            (b')', 2),
+            (b'[', 3),
+            (b'"', 5),
+            (b'%', 7),
+            (b'+', 10),
+            (b'$', 12),
+            (b'`', 14),
+            (b'0', 15),
+            (b'.', 17),
+            (b'\0', 18),
+            (b'a', 18),
+        ] {
+            assert_eq!(
+                object_class_from_char(symbol as i8),
+                class,
+                "{:?}",
+                char::from(symbol)
+            );
+        }
+    }
+}

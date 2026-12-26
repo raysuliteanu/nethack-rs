@@ -685,3 +685,17 @@ pub(super) unsafe fn register_des(state: *mut ffi::lua_State, game: *mut super::
         ffi::lua_setglobal(state, c"des".as_ptr());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's Align2amask() in align.h: none is 0, lawful 4, and the others
+    /// are moved up by 2 (chaotic 1, neutral 2).
+    #[test]
+    fn alignments_become_masks() {
+        for (alignment, mask) in [(crate::game::A_NONE, 0), (1, 4), (0, 2), (-1, 1), (-2, 0)] {
+            assert_eq!(alignment_to_mask(alignment), mask, "{alignment}");
+        }
+    }
+}
