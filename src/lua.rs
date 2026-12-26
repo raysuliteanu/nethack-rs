@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::ptr::NonNull;
 
-use crate::end_of_game::game_panic;
+use crate::end_of_game::{game_panic, resume_game_panic, take_game_panic};
 use crate::game::Game;
 use nethack_data::rng::GameRng;
 
@@ -354,6 +354,11 @@ unsafe fn protected_call(
             (*sandbox).hook_count = 0;
         }
         let status = ffi::lua_pcallk(state, argument_count, result_count, 0, 0, None);
+        // C's panic() never returned into Lua: with Lua's frames gone, the
+        // game panic that guard() held goes on.
+        if let Some(payload) = HELD_GAME_PANIC.take() {
+            resume_game_panic(payload);
+        }
         // C panics, as the game state may be corrupt.
         if !sandbox.is_null() && (*sandbox).exceeded {
             game_panic("Lua time exceeded");
@@ -1618,12 +1623,33 @@ unsafe fn raise_error(state: *mut ffi::lua_State, message: impl AsRef<str>) -> i
     unsafe { ffi::lua_error(state) }
 }
 
+thread_local! {
+    /// A [`game_panic()`] caught by [`guard()`], held while a Lua error
+    /// takes it out of Lua's C frames for [`protected_call()`] to resume.
+    static HELD_GAME_PANIC: std::cell::RefCell<Option<Box<dyn std::any::Any + Send>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
 /// Runs a native Lua function's body, turning a Rust panic into a Lua
 /// error: a panic must not unwind into Lua's C frames, and this lets a
 /// script fail with the panic's message (such as code not ported yet).
+///
+/// C's own panic() ends the game wherever it is called, so a
+/// [`game_panic()`] is held instead and resumed by [`protected_call()`]
+/// once Lua has returned; until then no native function runs, so a script
+/// `pcall` that catches the error changes nothing in the game.
 fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i32 {
+    if HELD_GAME_PANIC.with_borrow(Option::is_some) {
+        return unsafe { raise_error(state, "the game has ended") };
+    }
+    // No panic is in flight: a mark left here is a caught one's.
+    take_game_panic();
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
         Ok(results) => results,
+        Err(payload) if take_game_panic() => {
+            HELD_GAME_PANIC.set(Some(payload));
+            unsafe { raise_error(state, "the game has ended") }
+        }
         Err(payload) => {
             let message = payload
                 .downcast_ref::<String>()
@@ -1899,6 +1925,20 @@ mod tests {
                 assert!(error.to_string().contains("RND(0)"), "{error}");
             }
         }
+    }
+
+    /// C's panic() in end.c does not return: called from a native function
+    /// of a level script (here create_monster() in sp_lev.c, given a class
+    /// that no monster has), it ends the game with its own text, and no
+    /// script `pcall` catches it.
+    #[test]
+    #[should_panic(expected = "create_monster: unknown monster class '1'")]
+    fn game_panic_in_a_native_function_ends_the_game() {
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
+            .expect("load dungeon.lua");
+        let mut engine = LuaEngine::new(&mut game).expect("create Lua engine");
+        let _ = engine.execute("panic", "pcall(des.monster, { class = '1' })");
     }
 
     /// Runs `nhcore.lua`, the quest texts and every level script of a whole

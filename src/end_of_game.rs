@@ -260,7 +260,28 @@ fn engrave_stone(stone: &mut [Vec<char>], line: usize, text: &str) {
 /// C: end.c:panic()
 #[track_caller]
 pub(crate) fn game_panic(message: impl std::fmt::Display) -> ! {
+    GAME_PANICKING.set(true);
     panic!("{message}")
+}
+
+thread_local! {
+    /// Marks the panic unwinding now as C's own, for code that catches
+    /// panics and must let these go on (`guard()` in `lua.rs`).
+    static GAME_PANICKING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the panic unwinding now came from [`game_panic()`] (or
+/// [`resume_game_panic()`]), clearing the mark. Called with no panic in
+/// flight, it clears a mark left by a game panic that was caught.
+pub(crate) fn take_game_panic() -> bool {
+    GAME_PANICKING.replace(false)
+}
+
+/// Goes on unwinding a [`game_panic()`] that was caught and held, still as
+/// C's panic.
+pub(crate) fn resume_game_panic(payload: Box<dyn std::any::Any + Send>) -> ! {
+    GAME_PANICKING.set(true);
+    std::panic::resume_unwind(payload)
 }
 
 fn plural_ending(n: i64) -> &'static str {
