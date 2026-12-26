@@ -808,3 +808,51 @@ impl Game {
             || self.level.stasis_until >= self.clock.moves
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::level_generation::special_level::DestinationArea;
+
+    /// C's tele_jump_ok() in teleport.c: with an excluded area in the down
+    /// or up arrival region (its low x above 0), a jump may not cross the
+    /// area's edge either way; the destination must be on the map.
+    #[test]
+    fn teleports_may_not_cross_an_arrival_region_edge() {
+        let area = DestinationArea {
+            excluded_low_x: 10,
+            excluded_low_y: 5,
+            excluded_high_x: 15,
+            excluded_high_y: 8,
+            ..DestinationArea::default()
+        };
+        let cases = [
+            ((11, 6), (15, 8), true),
+            ((11, 6), (16, 8), false),
+            ((20, 2), (10, 5), false),
+            ((20, 2), (30, 10), true),
+            ((20, 2), (0, 10), false),
+            ((20, 2), (30, 21), false),
+        ];
+        for (down, up) in [
+            (area, DestinationArea::default()),
+            (DestinationArea::default(), area),
+        ] {
+            let extras = LevelExtras {
+                down_destination: down,
+                up_destination: up,
+                ..LevelExtras::default()
+            };
+            for ((x1, y1), (x2, y2), allowed) in cases {
+                assert_eq!(
+                    extras.teleport_jump_allowed(x1, y1, x2, y2),
+                    allowed,
+                    "({x1}, {y1}) to ({x2}, {y2})"
+                );
+            }
+        }
+        // Without an excluded area anywhere on the map goes.
+        let extras = LevelExtras::default();
+        assert!(extras.teleport_jump_allowed(11, 6, 16, 8));
+    }
+}
