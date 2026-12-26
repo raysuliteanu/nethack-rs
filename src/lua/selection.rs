@@ -1431,3 +1431,183 @@ pub(super) unsafe fn register(state: *mut ffi::lua_State, game: *mut super::Game
         ffi::lua_setglobal(state, c"selection".as_ptr());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn points(selection: &Selection) -> Vec<(i16, i16)> {
+        (0..COLNO as i16)
+            .flat_map(|x| (0..ROWNO as i16).map(move |y| (x, y)))
+            .filter(|&(x, y)| selection.get(x, y))
+            .collect()
+    }
+
+    fn bounds(selection: &mut Selection) -> (i16, i16, i16, i16) {
+        let rect = selection.bounds_of();
+        (rect.low_x, rect.low_y, rect.high_x, rect.high_y)
+    }
+
+    fn with(points: &[(i16, i16)]) -> Selection {
+        let mut selection = Selection::default();
+        for &(x, y) in points {
+            selection.set(x, y, true);
+        }
+        selection
+    }
+
+    /// C's selection_new(), selection_setpoint() and selection_getbounds()
+    /// in selvar.c: an empty selection is bounded by the whole map; setting
+    /// points grows the bounds, and points off the map are not set.
+    #[test]
+    fn set_points_grow_the_bounds() {
+        let mut selection = Selection::default();
+        assert_eq!(bounds(&mut selection), (0, 0, 79, 20));
+        selection.set(3, 4, true);
+        selection.set(10, 2, true);
+        selection.set(-1, 0, true);
+        selection.set(80, 0, true);
+        selection.set(0, 21, true);
+        assert_eq!(bounds(&mut selection), (3, 2, 10, 4));
+        assert_eq!(points(&selection), [(3, 4), (10, 2)]);
+        assert!(!selection.get(80, 0) && !selection.get(-1, 0));
+    }
+
+    /// C's selection_setpoint() and selection_recalc_bounds() in selvar.c:
+    /// clearing a point marks the bounds dirty; a point set while they are
+    /// does not grow them, and they are found again from the points.
+    #[test]
+    fn cleared_points_make_the_bounds_be_found_again() {
+        let mut selection = with(&[(3, 4), (10, 2)]);
+        selection.set(10, 2, false);
+        assert_eq!(bounds(&mut selection), (3, 4, 3, 4));
+        selection.set(5, 5, true);
+        selection.set(5, 5, false);
+        selection.set(30, 10, true);
+        assert_eq!(bounds(&mut selection), (3, 4, 30, 10));
+        selection.set(3, 4, false);
+        selection.set(30, 10, false);
+        assert_eq!(bounds(&mut selection), (0, 0, 79, 20));
+    }
+
+    /// C's selection_clear() in selvar.c: every point set or none.
+    #[test]
+    fn a_selection_is_cleared_to_all_or_nothing() {
+        let mut selection = with(&[(3, 4)]);
+        selection.clear(true);
+        assert_eq!(points(&selection).len(), 80 * 21);
+        assert_eq!(bounds(&mut selection), (0, 0, 79, 20));
+        selection.clear(false);
+        assert!(points(&selection).is_empty());
+        assert_eq!(bounds(&mut selection), (0, 0, 79, 20));
+    }
+
+    /// C's selection_do_line() in selvar.c: Bresenham's line, stepping along
+    /// the longer axis.
+    #[test]
+    fn lines_step_along_the_longer_axis() {
+        for ((x1, y1, x2, y2), expected) in [
+            ((4, 4, 4, 4), vec![(4, 4)]),
+            ((1, 1, 5, 3), vec![(1, 1), (2, 2), (3, 2), (4, 3), (5, 3)]),
+            ((3, 5, 2, 1), vec![(2, 1), (2, 2), (2, 3), (3, 4), (3, 5)]),
+            ((0, 0, 3, 3), vec![(0, 0), (1, 1), (2, 2), (3, 3)]),
+            ((7, 2, 4, 2), vec![(4, 2), (5, 2), (6, 2), (7, 2)]),
+        ] {
+            let mut selection = Selection::default();
+            selection.do_line(x1, y1, x2, y2);
+            assert_eq!(points(&selection), expected, "({x1},{y1})-({x2},{y2})");
+        }
+    }
+
+    /// C's selection_do_ellipse() in selvar.c, McIlroy's algorithm; the
+    /// outline when C's last parameter is 1, which the port calls not
+    /// filled.
+    #[test]
+    fn ellipses_are_outlined() {
+        let mut selection = Selection::default();
+        selection.do_ellipse(5, 5, 1, 1, false);
+        assert_eq!(points(&selection), [(4, 5), (5, 4), (5, 6), (6, 5)]);
+        let mut selection = Selection::default();
+        selection.do_ellipse(10, 5, 2, 1, false);
+        assert_eq!(
+            points(&selection),
+            [
+                (8, 5),
+                (9, 4),
+                (9, 6),
+                (10, 4),
+                (10, 6),
+                (11, 4),
+                (11, 6),
+                (12, 5)
+            ]
+        );
+    }
+
+    /// C's selection_do_ellipse() in selvar.c, filled: whole rows.
+    #[test]
+    fn filled_ellipses_have_their_middle() {
+        let mut selection = Selection::default();
+        selection.do_ellipse(5, 5, 1, 1, true);
+        assert_eq!(points(&selection), [(4, 5), (5, 4), (5, 5), (5, 6), (6, 5)]);
+    }
+
+    /// C's selection_do_grow() in selvar.c: each point spreads in the
+    /// directions given (W_NORTH 1, W_SOUTH 2, W_EAST 4, W_WEST 8), and
+    /// diagonally between two given directions next to each other.
+    #[test]
+    fn selections_grow_in_the_directions_given() {
+        for (direction, added) in [
+            (1, vec![(10, 9)]),
+            (4, vec![(11, 10)]),
+            (8 | 1, vec![(9, 9), (9, 10), (10, 9)]),
+            (1 | 2, vec![(10, 9), (10, 11)]),
+        ] {
+            let mut selection = with(&[(10, 10)]);
+            selection.do_grow(direction);
+            let mut expected = added;
+            expected.push((10, 10));
+            expected.sort_unstable();
+            assert_eq!(points(&selection), expected, "{direction}");
+        }
+        let mut selection = with(&[(10, 10)]);
+        selection.do_grow(15);
+        let square: Vec<_> = (9..=11)
+            .flat_map(|x| (9..=11).map(move |y| (x, y)))
+            .collect();
+        assert_eq!(points(&selection), square);
+    }
+
+    /// C's selection_size_description() and selection_is_irregular() in
+    /// selvar.c: a gap inside the bounds makes it irregular, but only one
+    /// at a location isok() accepts, which column 0 is not.
+    #[test]
+    fn sizes_are_described_by_shape() {
+        let square: Vec<_> = (5..=7).flat_map(|x| (5..=7).map(move |y| (x, y))).collect();
+        let wide: Vec<_> = (5..=8).flat_map(|x| (2..=3).map(move |y| (x, y))).collect();
+        for (set, text) in [
+            (square, "square 3 by 3"),
+            (wide, "rectangular 4 by 2"),
+            (vec![(4, 4)], "square 1 by 1"),
+            (vec![(4, 4), (6, 4)], "irregularly shaped 3 by 1"),
+            (vec![(0, 3), (0, 5)], "rectangular 1 by 3"),
+            (vec![], "irregularly shaped 80 by 21"),
+        ] {
+            assert_eq!(with(&set).size_description(), text, "{set:?}");
+        }
+        let mut all = Selection::default();
+        all.clear(true);
+        assert_eq!(all.size_description(), "rectangular 80 by 21");
+    }
+
+    /// C's selection_not() in selvar.c: every point flips.
+    #[test]
+    fn a_selection_is_inverted() {
+        let mut selection = Selection::default();
+        selection.clear(true);
+        selection.set(3, 4, false);
+        selection.not();
+        assert_eq!(points(&selection), [(3, 4)]);
+        assert_eq!(bounds(&mut selection), (3, 4, 3, 4));
+    }
+}
