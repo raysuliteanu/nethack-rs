@@ -3086,3 +3086,100 @@ impl MonsterStore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+    use crate::object::Object;
+    use nethack_data::tables::ObjectTypeId;
+
+    /// Adds an object of type `kind` with id `id` to `store`.
+    fn add(store: &mut ObjectStore, catalog: &Catalog, id: u32, kind: ObjectTypeId) -> ObjectId {
+        store.insert(Object {
+            id,
+            kind,
+            class: catalog.object_types.types[kind.index()].class,
+            quantity: 1,
+            ..Object::default()
+        })
+    }
+
+    /// C's mpoisons_subj() in mhitu.c: a weapon attack is the "weapon"
+    /// only if the wielded weapon is poisoned, else the "attack"; touch,
+    /// gaze and bite have their words, and anything else is a "sting".
+    #[test]
+    fn poison_comes_from_the_attacking_part() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let plain = add(&mut objects, &catalog, 1, ORCISH_DAGGER);
+        let poisoned = add(&mut objects, &catalog, 2, ORCISH_DAGGER);
+        objects.get_mut(poisoned).set_poisoned(true);
+        let mut monsters = MonsterStore::default();
+        // (attack, wielded, word)
+        let cases = [
+            (AT_WEAP, None, "attack"),
+            (AT_WEAP, Some(plain), "attack"),
+            (AT_WEAP, Some(poisoned), "weapon"),
+            (AT_TUCH, Some(poisoned), "contact"),
+            (AT_GAZE, None, "gaze"),
+            (AT_BITE, None, "bite"),
+            (AT_STNG, None, "sting"),
+            (AT_CLAW, None, "sting"),
+        ];
+        for (i, (kind, weapon, word)) in cases.into_iter().enumerate() {
+            let monster = monsters.insert(Monster {
+                id: i as u32 + 1,
+                species: PM_SOLDIER_ANT,
+                weapon,
+                ..Monster::default()
+            });
+            let attack = Attack {
+                kind,
+                damage_type: AD_DRST,
+                dice_count: 1,
+                dice_sides: 4,
+            };
+            assert_eq!(
+                monsters.poisonous_part(&objects, monster, &attack),
+                word,
+                "{kind:?} {weapon:?}"
+            );
+        }
+    }
+
+    /// C's is_flimsy() and is_blunt_weapon() in obj.h: flimsy is leather
+    /// or softer, or a rubber hose; blunt is a weapon or weapon-tool that
+    /// can whack.
+    #[test]
+    fn flimsy_and_blunt_objects_are_known_by_material_and_blow() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        // (kind, flimsy, blunt)
+        let cases = [
+            (CLUB, false, true),
+            (AKLYS, false, true),
+            (FLAIL, false, true),
+            (LONG_SWORD, false, false),
+            (DAGGER, false, false),
+            (ELVEN_DAGGER, false, false),
+            (BULLWHIP, true, false),
+            (RUBBER_HOSE, true, true),
+            (PICK_AXE, false, true),
+            (UNICORN_HORN, false, false),
+            (TOWEL, true, false),
+            (HEAVY_IRON_BALL, false, false),
+            (APPLE, true, false),
+            (LEATHER_GLOVES, true, false),
+        ];
+        for (i, (kind, flimsy, blunt)) in cases.into_iter().enumerate() {
+            let object = add(&mut store, &catalog, i as u32 + 1, kind);
+            assert_eq!(store.is_flimsy(&catalog, object), flimsy, "flimsy {kind:?}");
+            assert_eq!(
+                store.is_blunt_weapon(&catalog, object),
+                blunt,
+                "blunt {kind:?}"
+            );
+        }
+    }
+}

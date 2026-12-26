@@ -1044,3 +1044,31 @@ impl Level {
             .or(hero.steed.filter(|_| hero.is_at(at.x, at.y)))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's adtyp_to_expltype() in explode.c: electricity and magic look
+    /// magical, cold frosty, poison, disease and plain force noxious, and
+    /// fire (with anything else) fiery.
+    #[test]
+    fn an_explosion_looks_like_its_damage() {
+        for (damage_type, look) in [
+            (AD_ELEC, BlastLook::Magical),
+            (AD_SPEL, BlastLook::Magical),
+            (AD_DREN, BlastLook::Magical),
+            (AD_ENCH, BlastLook::Magical),
+            (AD_FIRE, BlastLook::Fiery),
+            (AD_COLD, BlastLook::Frosty),
+            (AD_DRST, BlastLook::Noxious),
+            (AD_DRDX, BlastLook::Noxious),
+            (AD_DRCO, BlastLook::Noxious),
+            (AD_DISE, BlastLook::Noxious),
+            (AD_PEST, BlastLook::Noxious),
+            (AD_PHYS, BlastLook::Noxious),
+        ] {
+            assert_eq!(BlastLook::of_damage(damage_type), look, "{damage_type:?}");
+        }
+    }
+}

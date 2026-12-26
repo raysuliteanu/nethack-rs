@@ -2094,3 +2094,38 @@ enum MonsterAttack {
         weapon: Option<ObjectId>,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's attk_protection() in mhitm.c: what an attacker must wear to
+    /// touch a dangerous defender safely: nothing needed (~0) for attacks
+    /// at range, gloves for claws, touches and weapons, boots for kicks,
+    /// a helmet for butts, cloak and gloves for hugs, and nothing helps
+    /// (0) for bites, stings, engulfing and tentacles.
+    #[test]
+    fn attacks_are_protected_by_the_armor_of_the_body_part() {
+        for (kind, slots) in [
+            (AT_NONE, WornSlots::all()),
+            (AT_SPIT, WornSlots::all()),
+            (AT_EXPL, WornSlots::all()),
+            (AT_BOOM, WornSlots::all()),
+            (AT_GAZE, WornSlots::all()),
+            (AT_BREA, WornSlots::all()),
+            (AT_MAGC, WornSlots::all()),
+            (AT_CLAW, W_ARMG),
+            (AT_TUCH, W_ARMG),
+            (AT_WEAP, W_ARMG),
+            (AT_KICK, W_ARMF),
+            (AT_BUTT, W_ARMH),
+            (AT_HUGS, W_ARMC | W_ARMG),
+            (AT_BITE, WornSlots::empty()),
+            (AT_STNG, WornSlots::empty()),
+            (AT_ENGL, WornSlots::empty()),
+            (AT_TENT, WornSlots::empty()),
+        ] {
+            assert_eq!(attack_protection(kind), slots, "{kind:?}");
+        }
+    }
+}
