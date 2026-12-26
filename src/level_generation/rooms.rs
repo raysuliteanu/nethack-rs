@@ -969,6 +969,92 @@ mod tests {
         }
     }
 
+    fn rect(low_x: i16, low_y: i16, high_x: i16, high_y: i16) -> Rect {
+        Rect {
+            low_x,
+            low_y,
+            high_x,
+            high_y,
+        }
+    }
+
+    /// C's intersect() in rect.c: the overlap of two rectangles, edges
+    /// included, or none.
+    #[test]
+    fn rectangles_intersect_where_they_overlap() {
+        let a = rect(10, 5, 20, 10);
+        let cases = [
+            (rect(15, 7, 25, 15), Some(rect(15, 7, 20, 10))),
+            (rect(0, 0, 79, 20), Some(a)),
+            (rect(12, 6, 13, 7), Some(rect(12, 6, 13, 7))),
+            (rect(20, 10, 30, 12), Some(rect(20, 10, 20, 10))),
+            (rect(21, 5, 30, 10), None),
+            (rect(10, 11, 20, 12), None),
+            (rect(0, 0, 9, 20), None),
+            (rect(0, 0, 79, 4), None),
+        ];
+        for (other, overlap) in cases {
+            assert_eq!(intersect(a, other), overlap, "{other:?}");
+        }
+    }
+
+    /// C's add_rect(), get_rect() and remove_rect() in rect.c: a rectangle
+    /// inside one already free is not added, and removing one moves the
+    /// last into its place.
+    #[test]
+    fn free_rectangles_are_added_only_when_new_and_removed_by_swapping() {
+        let mut list = RectList::default();
+        assert_eq!(list.rects[..list.count], [rect(0, 0, 79, 20)]);
+        list.add_rect(rect(10, 5, 20, 10));
+        assert_eq!(list.count, 1, "inside the whole map");
+        assert_eq!(list.get_rect(&rect(5, 5, 6, 6)), Some(rect(0, 0, 79, 20)));
+        list.remove_rect(&rect(1, 1, 2, 2));
+        assert_eq!(list.count, 1, "only an equal rectangle is removed");
+        list.remove_rect(&rect(0, 0, 79, 20));
+        assert_eq!(list.count, 0);
+        assert_eq!(list.get_rect(&rect(5, 5, 6, 6)), None);
+        for r in [rect(0, 0, 9, 9), rect(20, 0, 29, 9), rect(40, 0, 49, 9)] {
+            list.add_rect(r);
+        }
+        list.add_rect(rect(21, 1, 22, 2));
+        assert_eq!(list.count, 3);
+        list.remove_rect(&rect(0, 0, 9, 9));
+        assert_eq!(
+            list.rects[..list.count],
+            [rect(40, 0, 49, 9), rect(20, 0, 29, 9)]
+        );
+    }
+
+    /// C's split_rects() in rect.c: taking a room out of a free rectangle
+    /// leaves the parts above, left of, below and right of it that are
+    /// big enough, with a smaller margin needed against the map's edge.
+    #[test]
+    fn splitting_free_rectangles_keeps_the_big_enough_parts() {
+        let mut list = RectList::default();
+        let whole = rect(0, 0, 79, 20);
+        // Above: 5 - 0 - 1 = 4 rows is not more than YLIM + 1 + 4 = 8; left:
+        // 9 columns is not more than XLIM + 1 + 4 = 9. Below: 9 rows, and
+        // right: 58 columns, are kept.
+        list.split_rectangles(&whole, &rect(10, 5, 20, 10));
+        assert_eq!(
+            list.rects[..list.count],
+            [rect(0, 12, 79, 20), rect(22, 0, 79, 20)]
+        );
+        // From the right part: left 17 > 9, below 13 > 8, and right
+        // 33 > 2 * XLIM + 4 = 12 since this part does not start at column 0.
+        let right = rect(22, 0, 79, 20);
+        list.split_rectangles(&right, &rect(40, 2, 45, 6));
+        assert_eq!(
+            list.rects[..list.count],
+            [
+                rect(0, 12, 79, 20),
+                rect(22, 0, 38, 20),
+                rect(22, 8, 79, 20),
+                rect(47, 0, 79, 20),
+            ]
+        );
+    }
+
     #[test]
     fn make_rooms_produces_sorted_topology() {
         let mut level = Level::default();

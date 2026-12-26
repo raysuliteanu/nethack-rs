@@ -974,6 +974,54 @@ impl crate::game::Game {
 mod tests {
     use super::*;
 
+    /// C's trap_engravings[] in mklev.c: a trap door's niche says "Vlad
+    /// was here", a teleporter's "ad aerarium", and other traps' nothing.
+    #[test]
+    fn only_trap_doors_and_teleporters_have_niche_engravings() {
+        for kind in 0..=25 {
+            let expected = match kind {
+                14 => Some("Vlad was here"),
+                15 | 16 => Some("ad aerarium"),
+                _ => None,
+            };
+            assert_eq!(trap_engraving(kind), expected, "trap {kind}");
+        }
+    }
+
+    /// C's cardinal_nextto_room() in mklev.c: one of the four squares
+    /// beside the spot is on the map, not an edge, and in the room.
+    #[test]
+    fn a_niche_must_be_beside_a_square_of_its_room() {
+        let at = (10, 5);
+        let cases = [
+            ((11, 5), 3, false, true),
+            ((10, 4), 3, false, true),
+            ((9, 5), 3, false, true),
+            ((10, 6), 3, false, true),
+            ((11, 6), 3, false, false), // diagonal
+            ((11, 5), 3, true, false),  // the room's edge
+            ((11, 5), 4, false, false), // the next room
+        ];
+        for ((x, y), room_no, edge, beside) in cases {
+            let mut level = Level::default();
+            let cell = level.cell_mut(Coord { x, y }).expect("on the map");
+            cell.room_no = room_no;
+            cell.edge = edge;
+            assert_eq!(
+                level.cardinal_next_to_room(0, at.0, at.1),
+                beside,
+                "({x}, {y})"
+            );
+        }
+        // Column 0 is off the map even if it says it is in the room.
+        let mut level = Level::default();
+        level
+            .cell_mut(Coord { x: 0, y: 5 })
+            .expect("in the array")
+            .room_no = 3;
+        assert!(!level.cardinal_next_to_room(0, 1, 5));
+    }
+
     #[test]
     fn doors_may_not_replace_secret_corridors() {
         let mut level = Level::default();
