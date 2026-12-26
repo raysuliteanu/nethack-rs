@@ -255,9 +255,12 @@ fn get_location(
                     }
                 }
             }
-            // C reports a failure with impossible() unless NO_LOC_WARN.
-            if !found && humidity & NO_LOC_WARN != 0 {
-                (*x, *y) = (-1, -1);
+            if !found {
+                if humidity & NO_LOC_WARN == 0 {
+                    game.impossible("get_location:  can't find a place!");
+                } else {
+                    (*x, *y) = (-1, -1);
+                }
             }
         }
     }
@@ -697,5 +700,133 @@ mod tests {
         for (alignment, mask) in [(crate::game::A_NONE, 0), (1, 4), (0, 2), (-1, 1), (-2, 0)] {
             assert_eq!(alignment_to_mask(alignment), mask, "{alignment}");
         }
+    }
+
+    use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+
+    type EventLog = std::rc::Rc<std::cell::RefCell<Vec<WindowEvent>>>;
+
+    /// A game with a dungeon, which the callbacks consult, and a window
+    /// that keeps what it is told. `Game::new()`'s level is all stone.
+    fn game_with_log() -> (Game, EventLog) {
+        let mut game = Game::new(1, 1);
+        game.init_dungeons(std::path::Path::new(crate::REFERENCE_DAT_DIR), false, "Arc")
+            .expect("load dungeon.lua");
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_windows();
+        log.borrow_mut().clear();
+        (game, log)
+    }
+
+    /// The texts the window was told to show, in order.
+    fn texts(log: &EventLog) -> Vec<String> {
+        log.borrow()
+            .iter()
+            .filter_map(|e| match e {
+                WindowEvent::PutString { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Runs `script` as a level script would.
+    fn run_script(game: &mut Game, script: &str) {
+        let mut engine = crate::lua::LuaEngine::new(game).expect("create Lua engine");
+        engine.execute("test", script).expect("the script runs");
+    }
+
+    /// C's get_location() in sp_lev.c: when neither the hundred random
+    /// tries nor the walk over the whole area find a spot, NO_LOC_WARN
+    /// gives (-1, -1); without it C reports "get_location:  can't find a
+    /// place!" with impossible() and keeps the last spot of the walk.
+    #[test]
+    fn get_location_reports_finding_no_place() {
+        let (mut game, log) = game_with_log();
+        game.level_generation.map_origin_x = 1;
+        game.level_generation.map_origin_y = 0;
+        game.level_generation.map_width = 3;
+        game.level_generation.map_height = 2;
+        // No stone is dry.
+        let (mut x, mut y) = (-1, -1);
+        get_location(&mut game, &mut x, &mut y, DRY | NO_LOC_WARN, None);
+        assert_eq!((x, y), (-1, -1));
+        assert_eq!(texts(&log), Vec::<String>::new());
+        let (mut x, mut y) = (-1, -1);
+        get_location(&mut game, &mut x, &mut y, DRY, None);
+        assert_eq!((x, y), (3, 1));
+        assert_eq!(texts(&log)[0], "get_location:  can't find a place!");
+    }
+
+    /// C's lspo_drawbridge() in sp_lev.c and create_drawbridge() in
+    /// dbridge.c: "random" is direction -1, which create_drawbridge()
+    /// reports as "bad direction in create_drawbridge" and makes west; with
+    /// no wall there, lspo_drawbridge() reports "Cannot create drawbridge."
+    #[test]
+    fn drawbridge_reports_a_bad_direction_and_a_missing_wall() {
+        let (mut game, log) = game_with_log();
+        run_script(
+            &mut game,
+            "des.drawbridge({ dir = 'random', state = 'open', x = 5, y = 5 })",
+        );
+        let shown = texts(&log);
+        let reports: Vec<&String> = shown.iter().filter(|t| t.contains("drawbridge")).collect();
+        assert_eq!(
+            reports,
+            [
+                "bad direction in create_drawbridge",
+                "Cannot create drawbridge."
+            ]
+        );
+
+        // With a wall to the west, the bridge is made there. A level
+        // script's x counts from column 1.
+        let (mut game, log) = game_with_log();
+        game.level
+            .cell_mut(nethack_data::support::coord::Coord { x: 5, y: 5 })
+            .expect("on the map")
+            .terrain = Terrain::VerticalWall;
+        run_script(
+            &mut game,
+            "des.drawbridge({ dir = 'random', state = 'open', x = 5, y = 5 })",
+        );
+        assert_eq!(texts(&log)[0], "bad direction in create_drawbridge");
+        assert!(!texts(&log).iter().any(|t| t == "Cannot create drawbridge."));
+        let terrain = |game: &Game, x, y| {
+            game.level
+                .cell(nethack_data::support::coord::Coord { x, y })
+                .expect("on the map")
+                .terrain
+        };
+        assert_eq!(terrain(&game, 6, 5), Terrain::DrawbridgeDown);
+        assert_eq!(terrain(&game, 5, 5), Terrain::Door);
+    }
+
+    /// C's lspo_region() in sp_lev.c: a region that needs a room when the
+    /// level has MAXNROFROOMS (40) already is reported as "Too many rooms on
+    /// new level!" and only lights its area.
+    #[test]
+    fn region_reports_too_many_rooms() {
+        let (mut game, log) = game_with_log();
+        for _ in 0..crate::dungeon::level::MAX_ROOMS {
+            game.level
+                .rooms
+                .push(crate::dungeon::level::Room::ordinary(30, 31, 10, 11));
+        }
+        run_script(
+            &mut game,
+            "des.region({ region = { 2, 2, 4, 4 }, type = 'temple', lit = 1 })",
+        );
+        assert_eq!(texts(&log)[0], "Too many rooms on new level!");
+        assert_eq!(game.level.rooms.len(), crate::dungeon::level::MAX_ROOMS);
+        let lit = |x, y| {
+            game.level
+                .cell(nethack_data::support::coord::Coord { x, y })
+                .expect("on the map")
+                .lit
+        };
+        // (3, 2) to (5, 4) on the map, and its walls.
+        assert!(lit(2, 1) && lit(6, 5) && !lit(7, 5));
     }
 }

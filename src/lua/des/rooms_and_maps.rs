@@ -903,7 +903,9 @@ pub(super) unsafe extern "C" fn des_region(state: *mut ffi::lua_State) -> c_int 
                 && !do_arrival_room
                 && !game.level_generation.making_themed_rooms;
             if room_not_needed || game.level.rooms.len() >= crate::dungeon::level::MAX_ROOMS {
-                // C reports a full room list with impossible().
+                if !room_not_needed {
+                    game.impossible("Too many rooms on new level!");
+                }
                 game.level.light_region(lit, dx1, dy1, dx2, dy2);
                 return 0;
             }

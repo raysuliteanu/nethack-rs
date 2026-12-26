@@ -467,6 +467,9 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
         }
         // As C's `create_drawbridge()`; "random" (-1) is reported with
         // impossible() and made west.
+        if !(0..=3).contains(&direction) {
+            game.impossible("bad direction in create_drawbridge");
+        }
         let lava = game
             .level
             .cell(nethack_data::support::coord::Coord { x, y })
@@ -484,7 +487,8 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
             .cell(nethack_data::support::coord::Coord { x: x2, y: y2 })
             .expect("C's level scripts keep drawbridge walls on the map")
             .terrain;
-        if wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall {
+        let created = wall != Terrain::Stone && wall <= Terrain::DrawbridgeWall;
+        if created {
             let (a, b) = (
                 nethack_data::support::coord::Coord { x, y },
                 nethack_data::support::coord::Coord { x: x2, y: y2 },
@@ -531,7 +535,9 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
                 cell.door_flags |= 4;
             }
         }
-        // C reports a failure with impossible().
+        if !created {
+            game.impossible("Cannot create drawbridge.");
+        }
         game.des_coder().script_set_locations[crate::dungeon::level::cell_index(x, y)] = true;
         0
     })
