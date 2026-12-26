@@ -48,13 +48,18 @@ pub(crate) const UTOTYPE_PORTAL: i32 = 0x04;
 const UTOTYPE_RMPORTAL: i32 = 0x10;
 const UTOTYPE_DEFERRED: i32 = 0x20;
 
-/// C: ACH_MINE, ACH_SOKO, ACH_BGRM
-const ACH_HELL: i8 = 2;
-const ACH_ENDG: i8 = 7;
-const ACH_ASTR: i8 = 8;
-const ACH_MINE: i8 = 15;
-pub(crate) const ACH_SOKO: i8 = 21;
-const ACH_BGRM: i8 = 22;
+/// C: ACH_HELL
+const ACHIEVEMENT_GEHENNOM: i8 = 2;
+/// C: ACH_ENDG
+const ACHIEVEMENT_END_GAME: i8 = 7;
+/// C: ACH_ASTR
+const ACHIEVEMENT_ASTRAL_PLANE: i8 = 8;
+/// C: ACH_MINE
+const ACHIEVEMENT_MINES: i8 = 15;
+/// C: ACH_SOKO
+pub(crate) const ACHIEVEMENT_SOKOBAN: i8 = 21;
+/// C: ACH_BGRM
+const ACHIEVEMENT_BIG_ROOM: i8 = 22;
 
 impl Game {
     /// Puts the hero on the down stairs, or the special equivalent.
@@ -851,7 +856,7 @@ impl Game {
                 self.print_message_the("odor of burnt flesh and decay pervades the air.");
                 self.you_hear("groans and moans everywhere.");
             }
-            self.record_achievement(ACH_HELL);
+            self.record_achievement(ACHIEVEMENT_GEHENNOM);
         }
         // In case we've managed to bypass the Valley's stairway down.
         if in_hell && !in_valley {
@@ -875,11 +880,11 @@ impl Game {
     ) {
         if self.topology.in_endgame(hero_level) {
             if new_dungeon {
-                self.record_achievement(ACH_ENDG);
+                self.record_achievement(ACHIEVEMENT_END_GAME);
             }
             if new && self.topology.is_named(hero_level, "astral") {
                 self.reach_final_level(); // Guardian angel, &c.
-                self.record_achievement(ACH_ASTR);
+                self.record_achievement(ACHIEVEMENT_ASTRAL_PLANE);
             } else if new_dungeon && self.hero.special_items.amulet {
                 self.resurrect_wizard(); // Force confrontation with Wizard.
             }
@@ -901,17 +906,17 @@ impl Game {
             }
         } else if self.topology.in_mines(hero_level) {
             if new_dungeon {
-                self.record_achievement(ACH_MINE);
+                self.record_achievement(ACHIEVEMENT_MINES);
             }
         } else if self.topology.in_sokoban(hero_level) {
             if new_dungeon {
-                self.record_achievement(ACH_SOKO);
+                self.record_achievement(ACHIEVEMENT_SOKOBAN);
             }
         } else {
             if new && self.topology.is_named(hero_level, "rogue") {
                 self.you("enter what seems to be an older, more primitive world.");
             } else if new && self.topology.is_named(hero_level, "bigrm") {
-                self.record_achievement(ACH_BGRM);
+                self.record_achievement(ACHIEVEMENT_BIG_ROOM);
             }
             // The quest leader's call from the quest's entrance level.
             let events = &self.hero.events;

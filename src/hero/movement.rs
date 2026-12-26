@@ -223,8 +223,9 @@ impl Game {
                 y: hero_y,
             })
         {
-            const ACH_TOWN: i8 = 16;
-            self.record_achievement(ACH_TOWN);
+            /// C: ACH_TOWN
+            const ACHIEVEMENT_MINETOWN: i8 = 16;
+            self.record_achievement(ACHIEVEMENT_MINETOWN);
             self.context.action.achievements.minetown_reached = true;
         }
         let entered = self.hero.entered_rooms;

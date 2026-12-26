@@ -737,7 +737,7 @@ impl Game {
     /// them hear how near it comes.
     /// C: music.c:do_play_instrument()
     fn play_for_drawbridge(&mut self, tune: &[u8]) {
-        use crate::hero::prayer::ACH_TUNE;
+        use crate::hero::prayer::ACHIEVEMENT_TUNE;
         let hero = self.hero.position;
         let nearby = |g: &Self| {
             for y in hero.y - 1..=hero.y + 1 {
@@ -757,7 +757,7 @@ impl Game {
             if let Some(Coord { x, y }) = nearby(self) {
                 // Tune now fully known.
                 self.hero.events.heard_tune = 2;
-                self.record_achievement(ACH_TUNE);
+                self.record_achievement(ACHIEVEMENT_TUNE);
                 if self.level.terrain_at(x, y) == Terrain::DrawbridgeDown {
                     self.close_drawbridge(Coord { x, y });
                 } else {
@@ -789,7 +789,7 @@ impl Game {
             // followed by excess; otherwise, tune would have matched above.
             if gears == 5 {
                 self.hero.events.heard_tune = 2;
-                self.record_achievement(ACH_TUNE);
+                self.record_achievement(ACHIEVEMENT_TUNE);
             }
         }
     }

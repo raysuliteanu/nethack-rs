@@ -3123,9 +3123,12 @@ impl Game {
         if o.class == COIN_CLASS {
             self.display.state.update_status = true;
         }
-        const ACH_BELL: i8 = 1;
-        const ACH_CNDL: i8 = 3;
-        const ACH_BOOK: i8 = 4;
+        /// C: ACH_BELL
+        const ACHIEVEMENT_BELL: i8 = 1;
+        /// C: ACH_CNDL
+        const ACHIEVEMENT_CANDELABRUM: i8 = 3;
+        /// C: ACH_BOOK
+        const ACHIEVEMENT_BOOK: i8 = 4;
         use crate::command::chronicle::{MINES_PRIZE, SOKOBAN_PRIZE};
         use crate::end_of_game::ACHIEVEMENT_AMULET;
         let (id, is_artifact) = (o.id, o.artifact != 0);
@@ -3137,15 +3140,15 @@ impl Game {
             }
             CANDELABRUM_OF_INVOCATION => {
                 held.menorah = true;
-                self.record_achievement(ACH_CNDL);
+                self.record_achievement(ACHIEVEMENT_CANDELABRUM);
             }
             BELL_OF_OPENING => {
                 held.bell = true;
-                self.record_achievement(ACH_BELL);
+                self.record_achievement(ACHIEVEMENT_BELL);
             }
             SPE_BOOK_OF_THE_DEAD => {
                 held.book = true;
-                self.record_achievement(ACH_BOOK);
+                self.record_achievement(ACHIEVEMENT_BOOK);
             }
             _ if is_artifact => {
                 if self.objects.is_quest_artifact(&self.hero_extras, object) {

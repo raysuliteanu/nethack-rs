@@ -380,8 +380,9 @@ impl Game {
         let Some(priest) = self.find_priest(room_no) else {
             return self.enter_untended_temple();
         };
-        const ACH_TMPL: i8 = 18;
-        self.record_achievement(ACH_TMPL);
+        /// C: ACH_TMPL
+        const ACHIEVEMENT_TEMPLE: i8 = 18;
+        self.record_achievement(ACHIEVEMENT_TEMPLE);
         let shrined = self.monsters.priest_has_shrine(&self.level, priest);
         let hero_level = self.hero.level;
         let at_sanctum = self.topology.is_named(hero_level, "sanctum");

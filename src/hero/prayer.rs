@@ -55,7 +55,7 @@ const STRIDENT: i32 = 4;
 const MOST_VALUE: i32 = 24;
 
 /// C: ACH_TUNE
-pub(crate) const ACH_TUNE: i8 = 31;
+pub(crate) const ACHIEVEMENT_TUNE: i8 = 31;
 
 const INTRINSIC: i64 = 0x0700_0000;
 
@@ -1363,7 +1363,7 @@ impl Game {
                     let tune = self.topology.castle_tune.clone();
                     self.print_message(&format!("It sounds like:  \"{tune}\"."));
                     self.hero.events.heard_tune += 1;
-                    self.record_achievement(ACH_TUNE);
+                    self.record_achievement(ACHIEVEMENT_TUNE);
                 }
             }
             2 | 3 => self.golden_glow(),

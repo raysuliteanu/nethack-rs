@@ -388,7 +388,8 @@ impl Game {
         oracle: crate::game::MonsterId,
     ) -> crate::command::CommandResult {
         use crate::command::CommandResult;
-        const ACH_ORCL: i8 = 19;
+        /// C: ACH_ORCL
+        const ACHIEVEMENT_ORACLE: i8 = 19;
         const MINOR_COST: i64 = 50;
         let major_cost = 500 + 50 * i64::from(self.hero.experience_level);
         self.context.multi_turn = 0;
@@ -431,7 +432,7 @@ impl Game {
         self.display.state.update_status = true;
         let events = self.hero.events;
         if !events.major_oracle && !events.minor_oracle {
-            self.record_achievement(ACH_ORCL);
+            self.record_achievement(ACHIEVEMENT_ORACLE);
         }
         // The first oracle of each type gives experience points, fewer if the
         // other was done.

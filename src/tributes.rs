@@ -81,7 +81,8 @@ impl Game {
     /// The hero reads novel `book`.
     /// C: spell.c:study_book(), for a novel
     pub(crate) fn read_novel(&mut self, book: ObjectId) {
-        const ACH_NOVL: i8 = 20;
+        /// C: ACH_NOVL
+        const ACHIEVEMENT_NOVEL: i8 = 20;
         let title = self.objects.title_of_novel(&mut self.rng, book);
         let book_id = self.objects.get(book).id;
         if !self.read_book_passage(title, book_id) {
@@ -91,7 +92,7 @@ impl Game {
         self.charge_for_use(book, false);
         self.make_known(SPE_NOVEL);
         if !self.hero.events.read_tribute {
-            self.record_achievement(ACH_NOVL);
+            self.record_achievement(ACHIEVEMENT_NOVEL);
             // Give bonus of 20 experience points and 4 * 20 + 0 for the score.
             self.more_experienced(20, 0);
             self.check_new_experience_level();

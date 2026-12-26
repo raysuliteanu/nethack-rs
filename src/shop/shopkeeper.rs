@@ -963,8 +963,9 @@ impl Game {
             }
             return nobody(self);
         }
-        const ACH_SHOP: i8 = 17;
-        self.record_achievement(ACH_SHOP);
+        /// C: ACH_SHOP
+        const ACHIEVEMENT_SHOP: i8 = 17;
+        self.record_achievement(ACHIEVEMENT_SHOP);
         let player = self.hero_extras.player_name.clone();
         let shop = self.monsters.shop_of_mut(shopkeeper);
         shop.bill_state = BillState::Active;
