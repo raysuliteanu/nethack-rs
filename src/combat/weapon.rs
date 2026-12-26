@@ -481,3 +481,270 @@ impl Hero {
         self.weapon_skills[skill.index()].skill as i8
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    /// A store with one object of each type in `kinds`, with ids from 1.
+    fn store_of(catalog: &Catalog, kinds: &[ObjectTypeId]) -> ObjectStore {
+        let mut store = ObjectStore::default();
+        for (i, &kind) in kinds.iter().enumerate() {
+            store.insert(Object {
+                id: i as u32 + 1,
+                kind,
+                class: catalog.object_types.types[kind.index()].class,
+                quantity: 1,
+                ..Object::default()
+            });
+        }
+        store
+    }
+
+    /// C's weapon_descr() in weapon.c: the skill's name, with the class's
+    /// name for what is no weapon, and "stone", "gem", "arrow", "bolt",
+    /// "hook" and "mattock" for the special cases, made singular.
+    #[test]
+    fn a_weapon_is_described_by_its_skill() {
+        let catalog = Catalog::default();
+        let cases = [
+            (LONG_SWORD, "long sword"),
+            (ELVEN_DAGGER, "dagger"),
+            (SCIMITAR, "saber"),
+            (SILVER_SABER, "saber"),
+            (WAR_HAMMER, "hammer"),
+            (HALBERD, "polearm"),
+            (BULLWHIP, "whip"),
+            (JAVELIN, "spear"),
+            (AKLYS, "club"),
+            (SLING, "sling"),
+            (BOW, "bow"),
+            (ARROW, "arrow"),
+            (YA, "arrow"),
+            (CROSSBOW_BOLT, "bolt"),
+            (ROCK, "stone"),
+            (LUCKSTONE, "stone"),
+            (FLINT, "stone"),
+            (RUBY, "gem"),
+            (GRAPPLING_HOOK, "hook"),
+            (FLAIL, "flail"),
+            (DWARVISH_MATTOCK, "mattock"),
+            (PICK_AXE, "pick-axe"),
+            (UNICORN_HORN, "unicorn horn"),
+            (CORPSE, "corpse"),
+            (TIN, "tin"),
+            (EGG, "egg"),
+            (STATUE, "statue"),
+            (BOULDER, "boulder"),
+            (TOWEL, "towel"),
+            (TIN_OPENER, "tin opener"),
+            (APPLE, "food"),
+            (LOCK_PICK, "tool"),
+            (POT_WATER, "potion"),
+            (RIN_ADORNMENT, "ring"),
+            (HEAVY_IRON_BALL, "iron ball"),
+            (GOLD_PIECE, "coin"),
+        ];
+        let kinds: Vec<_> = cases.iter().map(|c| c.0).collect();
+        let store = store_of(&catalog, &kinds);
+        for (i, (kind, expected)) in cases.into_iter().enumerate() {
+            let object = ObjectId(i as u32 + 1);
+            assert_eq!(
+                store.weapon_description(&catalog, object),
+                expected,
+                "{kind:?}"
+            );
+        }
+    }
+
+    /// C's weapon_descr() in weapon.c: a glob is a "glob", not "food".
+    #[test]
+    fn a_glob_is_described_as_a_glob() {
+        let catalog = Catalog::default();
+        let mut store = store_of(&catalog, &[GLOB_OF_GRAY_OOZE]);
+        store.get_mut(ObjectId(1)).globby = true;
+        assert_eq!(store.weapon_description(&catalog, ObjectId(1)), "glob");
+    }
+
+    /// C's weapon_type() in weapon.c: bare hands without an object, no
+    /// skill for what is not a weapon, tool or gem, and the skill without
+    /// its sign for ammunition and missiles.
+    #[test]
+    fn the_skill_of_an_object_is_its_unsigned_class_skill() {
+        let catalog = Catalog::default();
+        let kinds = [
+            LONG_SWORD, ARROW, DART, RUBY, PICK_AXE, LOCK_PICK, APPLE, BOULDER,
+        ];
+        let store = store_of(&catalog, &kinds);
+        assert_eq!(store.weapon_type(&catalog, None), P_BARE_HANDED_COMBAT);
+        let expected = [
+            P_LONG_SWORD,
+            P_BOW,
+            P_DART,
+            P_SLING,
+            P_PICK_AXE,
+            P_NONE,
+            P_NONE,
+            P_NONE,
+        ];
+        for (i, skill) in expected.into_iter().enumerate() {
+            let object = ObjectId(i as u32 + 1);
+            assert_eq!(
+                store.weapon_type(&catalog, Some(object)),
+                skill,
+                "{:?}",
+                kinds[i]
+            );
+        }
+    }
+
+    /// C's is_ammo(), is_launcher(), is_missile(), is_weptool() and
+    /// bimanual() in obj.h, which sort weapons by their class skill.
+    #[test]
+    fn weapons_are_sorted_into_ammunition_launchers_and_missiles() {
+        let catalog = Catalog::default();
+        // (kind, ammo, launcher, missile, weapon tool, two-handed)
+        let cases = [
+            (ARROW, true, false, false, false, false),
+            (CROSSBOW_BOLT, true, false, false, false, false),
+            (ROCK, true, false, false, false, false),
+            (RUBY, true, false, false, false, false),
+            (BOW, false, true, false, false, false),
+            (SLING, false, true, false, false, false),
+            (CROSSBOW, false, true, false, false, false),
+            (DART, false, false, true, false, false),
+            (SHURIKEN, false, false, true, false, false),
+            (BOOMERANG, false, false, true, false, false),
+            (DAGGER, false, false, false, false, false),
+            (TWO_HANDED_SWORD, false, false, false, false, true),
+            (HALBERD, false, false, false, false, true),
+            (DWARVISH_MATTOCK, false, false, false, false, true),
+            (PICK_AXE, false, false, false, true, false),
+            (UNICORN_HORN, false, false, false, true, true),
+            (LOCK_PICK, false, false, false, false, false),
+            (BOULDER, false, false, false, false, false),
+        ];
+        let kinds: Vec<_> = cases.iter().map(|c| c.0).collect();
+        let store = store_of(&catalog, &kinds);
+        for (i, (kind, ammo, launcher, missile, tool, two_handed)) in cases.into_iter().enumerate()
+        {
+            let o = ObjectId(i as u32 + 1);
+            assert_eq!(store.is_ammo(&catalog, o), ammo, "ammo {kind:?}");
+            assert_eq!(
+                store.is_launcher(&catalog, o),
+                launcher,
+                "launcher {kind:?}"
+            );
+            assert_eq!(store.is_missile(&catalog, o), missile, "missile {kind:?}");
+            assert_eq!(store.is_weapon_tool(&catalog, o), tool, "tool {kind:?}");
+            assert_eq!(store.bimanual(&catalog, o), two_handed, "bimanual {kind:?}");
+        }
+    }
+
+    /// C's skill_level_name() in weapon.c: the six levels by name, and
+    /// "Unknown" for a restricted skill or a level out of range.
+    #[test]
+    fn skill_levels_have_names() {
+        let mut hero = Hero::default();
+        for (level, name) in [
+            (P_ISRESTRICTED, "Unknown"),
+            (P_UNSKILLED, "Unskilled"),
+            (P_BASIC, "Basic"),
+            (P_SKILLED, "Skilled"),
+            (P_EXPERT, "Expert"),
+            (P_MASTER, "Master"),
+            (P_GRAND_MASTER, "Grand Master"),
+            (7, "Unknown"),
+        ] {
+            hero.weapon_skills[P_DAGGER.index()].skill = level.into();
+            assert_eq!(hero.skill_level_name(P_DAGGER), name, "level {level}");
+        }
+    }
+
+    /// C's skill_name() in weapon.c, P_NAME(): the object's name for most
+    /// weapon skills, the odd names for the rest, and "martial arts" for
+    /// bare hands of a Samurai or Monk.
+    #[test]
+    fn skills_have_names() {
+        let mut extras = HeroExtras::default();
+        for (skill, name) in [
+            (P_DAGGER, "dagger"),
+            (P_TWO_HANDED_SWORD, "two-handed sword"),
+            (P_SABER, "saber"),
+            (P_POLEARMS, "polearms"),
+            (P_UNICORN_HORN, "unicorn horn"),
+            (P_ATTACK_SPELL, "attack spells"),
+            (P_MATTER_SPELL, "matter spells"),
+            (P_BARE_HANDED_COMBAT, "bare handed combat"),
+            (P_TWO_WEAPON_COMBAT, "two weapon combat"),
+            (P_RIDING, "riding"),
+        ] {
+            assert_eq!(extras.skill_name(skill), name);
+        }
+        for (species, name) in [
+            (PM_MONK, "martial arts"),
+            (PM_SAMURAI, "martial arts"),
+            (PM_VALKYRIE, "bare handed combat"),
+        ] {
+            extras.role.species = species;
+            assert_eq!(extras.skill_name(P_BARE_HANDED_COMBAT), name);
+        }
+    }
+
+    /// C's unrestrict_weapon_skill() in weapon.c: a restricted skill
+    /// becomes unskilled with Basic as its limit and no practice; one
+    /// that is not restricted is left alone.
+    #[test]
+    fn unrestricting_a_skill_opens_it_up_to_basic() {
+        let mut hero = Hero::default();
+        hero.weapon_skills[P_LANCE.index()].advance = 30;
+        hero.unrestrict_weapon_skill(P_LANCE);
+        let s = hero.weapon_skills[P_LANCE.index()];
+        assert_eq!(
+            (s.skill, s.max_skill, s.advance),
+            (P_UNSKILLED.into(), P_BASIC.into(), 0)
+        );
+        let skilled = crate::hero::new_hero::Skill {
+            skill: P_SKILLED.into(),
+            max_skill: P_EXPERT.into(),
+            advance: 99,
+        };
+        hero.weapon_skills[P_BOW.index()] = skilled;
+        hero.unrestrict_weapon_skill(P_BOW);
+        assert_eq!(hero.weapon_skills[P_BOW.index()], skilled);
+    }
+
+    /// C's could_advance() and peaked_skill() in weapon.c: advancing
+    /// needs level * level * 20 practice, a skill below its limit and a
+    /// free place in the record of advances (60); a peaked skill is at
+    /// its limit with that practice. Restricted skills are neither.
+    #[test]
+    fn a_skill_can_advance_with_practice_below_its_limit() {
+        // (skill, max, advance, skills advanced, could advance, peaked)
+        let cases = [
+            (P_ISRESTRICTED, P_ISRESTRICTED, 100, 0, false, false),
+            (P_UNSKILLED, P_BASIC, 19, 0, false, false),
+            (P_UNSKILLED, P_BASIC, 20, 0, true, false),
+            (P_BASIC, P_EXPERT, 79, 0, false, false),
+            (P_BASIC, P_EXPERT, 80, 0, true, false),
+            (P_SKILLED, P_EXPERT, 180, 59, true, false),
+            (P_SKILLED, P_EXPERT, 180, 60, false, false),
+            (P_BASIC, P_BASIC, 80, 0, false, true),
+            (P_BASIC, P_BASIC, 79, 0, false, false),
+            (P_EXPERT, P_BASIC, 320, 0, false, true),
+        ];
+        for (level, max, advance, advanced, could, peaked) in cases {
+            let mut hero = Hero::default();
+            hero.weapon_skills[P_AXE.index()] = crate::hero::new_hero::Skill {
+                skill: level.into(),
+                max_skill: max.into(),
+                advance,
+            };
+            hero.skills_advanced = advanced;
+            let case = (level, max, advance, advanced);
+            assert_eq!(hero.could_advance(P_AXE), could, "{case:?}");
+            assert_eq!(hero.peaked_skill(P_AXE), peaked, "{case:?}");
+        }
+    }
+}
