@@ -533,3 +533,221 @@ impl ObjectStore {
         i32::from(o.erosion.max(o.corrosion))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+    use crate::object::Object;
+
+    /// A game whose hero has `value` in attribute `attribute`, and nothing
+    /// else adding to it.
+    fn game_with_attribute(attribute: usize, value: i8) -> Game {
+        let mut game = Game::new(1, 1);
+        game.hero.attributes.values[attribute] = value;
+        game.hero.attribute_bonus.values[attribute] = 0;
+        game.hero.attribute_temporary.values[attribute] = 0;
+        game
+    }
+
+    /// C's dbon() in weapon.c: -1 below 6, 0 to 15, 1 for 16 and 17, 2 for
+    /// 18, then 3 to 18/75, 4 to 18/90, 5 to 18/99 and 6 from 18/100
+    /// (STR18(x) is 18 + x). Strength is the hero's, read through ACURR(),
+    /// which needs a whole `Game`.
+    #[test]
+    fn strength_adds_to_damage_by_steps() {
+        for (strength, bonus) in [
+            (3, -1),
+            (5, -1),
+            (6, 0),
+            (15, 0),
+            (16, 1),
+            (17, 1),
+            (18, 2),
+            (19, 3),
+            (93, 3),
+            (94, 4),
+            (108, 4),
+            (109, 5),
+            (117, 5),
+            (118, 6),
+            (125, 6),
+        ] {
+            let game = game_with_attribute(A_STR, strength);
+            assert_eq!(game.strength_damage_bonus(), bonus, "strength {strength}");
+        }
+    }
+
+    /// C's dbon() in weapon.c: a polymorphed hero (Upolyd) gets no bonus.
+    /// Needs a whole `Game`, as above.
+    #[test]
+    fn a_polymorphed_hero_gets_no_strength_bonus() {
+        let mut game = game_with_attribute(A_STR, 118);
+        game.hero.original_species = PM_HUMAN;
+        game.hero.current_species = PM_JACKAL;
+        assert_eq!(game.strength_damage_bonus(), 0);
+    }
+
+    /// C's spell_damage_bonus() in zap.c: low intelligence takes 3 (not
+    /// below 1, and 0 stays 0); 14 and up adds 1, 19 and up 2 and 25 adds
+    /// 3, but only from level 5, and 3 only from level 14. Intelligence
+    /// and level are the hero's, which need a whole `Game`.
+    #[test]
+    fn intelligence_and_level_change_spell_damage() {
+        // (intelligence, level, damage, result)
+        for (intelligence, level, damage, result) in [
+            (9, 1, 0, 0),
+            (9, 1, 1, 1),
+            (9, 1, 2, 1),
+            (9, 1, 3, 1),
+            (9, 1, 4, 1),
+            (9, 1, 10, 7),
+            (3, 30, 10, 7),
+            (10, 30, 10, 10),
+            (13, 30, 10, 10),
+            (14, 4, 10, 10),
+            (25, 4, 10, 10),
+            (14, 5, 10, 11),
+            (18, 5, 10, 11),
+            (19, 5, 10, 12),
+            (24, 30, 10, 12),
+            (25, 13, 10, 12),
+            (25, 14, 10, 13),
+        ] {
+            let mut game = game_with_attribute(A_INT, intelligence);
+            game.hero.experience_level = level;
+            assert_eq!(
+                game.spell_damage_with_bonus(damage),
+                result,
+                "intelligence {intelligence}, level {level}, damage {damage}"
+            );
+        }
+    }
+
+    /// C's spell_hit_bonus() in zap.c: -4 restricted or unskilled, 0 basic,
+    /// 2 skilled, 3 expert in the spell's school; then -3 for dexterity
+    /// below 4, -2 below 6, -1 below 8, nothing to 13 and dexterity - 14
+    /// from 14. Needs a whole `Game` for the hero's skills and dexterity.
+    #[test]
+    fn skill_and_dexterity_change_spell_to_hit() {
+        // (skill in attack spells, dexterity, bonus)
+        for (skill, dexterity, bonus) in [
+            (P_ISRESTRICTED, 10, -4),
+            (P_UNSKILLED, 10, -4),
+            (P_BASIC, 10, 0),
+            (P_SKILLED, 10, 2),
+            (P_EXPERT, 10, 3),
+            (P_BASIC, 3, -3),
+            (P_BASIC, 4, -2),
+            (P_BASIC, 5, -2),
+            (P_BASIC, 6, -1),
+            (P_BASIC, 7, -1),
+            (P_BASIC, 8, 0),
+            (P_BASIC, 13, 0),
+            (P_BASIC, 14, 0),
+            (P_BASIC, 18, 4),
+            (P_UNSKILLED, 3, -7),
+            (P_EXPERT, 25, 14),
+        ] {
+            let mut game = game_with_attribute(A_DEX, dexterity);
+            game.hero.weapon_skills[P_ATTACK_SPELL.index()].skill = skill.into();
+            assert_eq!(
+                game.spell_to_hit_bonus(SPE_FORCE_BOLT),
+                bonus,
+                "skill {skill}, dexterity {dexterity}"
+            );
+        }
+    }
+
+    /// C's hitval() in weapon.c, for objects that are no artifacts (so no
+    /// die is rolled): enchantment of weapons and weapon-tools, the type's
+    /// to-hit bonus, 2 for blessed weapons against undead, 2 for spears
+    /// against S_XORN, S_DRAGON..., 2 for a trident against eels and
+    /// snakes out of water, 2 for picks against wall-passing thick-skinned
+    /// monsters. WEPTOOL() in objects.h puts a tool's direction (PIERCE 1,
+    /// WHACK 4) in its to-hit bonus, so a pick-axe has +4 and a unicorn
+    /// horn +1. Needs a whole `Game`: hitval() takes the defender's terrain
+    /// for the trident.
+    #[test]
+    fn weapons_hit_better_against_some_monsters() {
+        // (weapon, enchantment, blessed, defender, bonus)
+        let cases = [
+            (LONG_SWORD, 0, false, PM_NEWT, 0),
+            (LONG_SWORD, 3, false, PM_NEWT, 3),
+            (LONG_SWORD, -3, false, PM_NEWT, -3),
+            (LONG_SWORD, 0, true, PM_KOBOLD_ZOMBIE, 2),
+            (LONG_SWORD, 0, true, PM_NEWT, 0),
+            (DAGGER, 0, false, PM_NEWT, 2),
+            (ELVEN_DAGGER, 1, false, PM_NEWT, 3),
+            (SPEAR, 0, false, PM_RED_DRAGON, 2),
+            (SPEAR, 0, false, PM_NEWT, 0),
+            (JAVELIN, 0, false, PM_XORN, 2),
+            (TRIDENT, 0, false, PM_GIANT_EEL, 2),
+            (TRIDENT, 0, false, PM_NEWT, 0),
+            (TRIDENT, 0, false, PM_XORN, 0),
+            (PICK_AXE, 0, false, PM_XORN, 6),
+            (PICK_AXE, 0, false, PM_NEWT, 4),
+            (DWARVISH_MATTOCK, 0, false, PM_XORN, 1),
+            (UNICORN_HORN, 0, false, PM_NEWT, 1),
+            (TOWEL, 5, true, PM_KOBOLD_ZOMBIE, 0),
+            (ROCK, 0, true, PM_KOBOLD_ZOMBIE, 0),
+        ];
+        for (i, (kind, special, blessed, species, bonus)) in cases.into_iter().enumerate() {
+            let mut game = Game::new(1, 1);
+            let id = 100 + i as u32;
+            let class = game.catalog.object_types.types[kind.index()].class;
+            let object = game.objects.insert(Object {
+                id,
+                kind,
+                class,
+                special,
+                blessed,
+                quantity: 1,
+                ..Object::default()
+            });
+            let monster = game.monsters.insert(Monster {
+                id,
+                species,
+                shapeshifter_species: NON_PM,
+                ..Monster::default()
+            });
+            assert_eq!(
+                game.weapon_to_hit(object, Creature::Monster(monster)),
+                bonus,
+                "{kind:?} {special} blessed {blessed} against {species:?}"
+            );
+        }
+    }
+
+    /// C's shade_glare() in artifact.c: silver hurts shades, and so do
+    /// artifacts that do extra damage to undead (SPFX_DFLAG2, M2_UNDEAD).
+    #[test]
+    fn silver_and_undead_slayers_hurt_shades() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        let cases = [
+            (LONG_SWORD, 0, false),
+            (SILVER_SABER, 0, true),
+            (SILVER_DAGGER, 0, true),
+            (LONG_SWORD, ART_SUNSWORD.0, true),
+            (LONG_SWORD, ART_GIANTSLAYER.0, false),
+            (LONG_SWORD, ART_EXCALIBUR.0, false),
+            (SILVER_MACE, ART_DEMONBANE.0, true),
+        ];
+        for (i, (kind, artifact, hurts)) in cases.into_iter().enumerate() {
+            let object = store.insert(Object {
+                id: i as u32 + 1,
+                kind,
+                class: WEAPON_CLASS,
+                artifact: artifact as i8,
+                quantity: 1,
+                ..Object::default()
+            });
+            assert_eq!(
+                store.hurts_shades(&catalog, object),
+                hurts,
+                "{kind:?} artifact {artifact}"
+            );
+        }
+    }
+}
