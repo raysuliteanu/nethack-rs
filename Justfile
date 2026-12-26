@@ -311,7 +311,7 @@ feature-sweep count="151":
         --require grappled,horn-of-plenty,unicorn-horn-cured,royal-jelly-rubbed,candelabrum-filled,candelabrum-lit,trap-set,corpse-tinned,silent-chat \
         oracle/scripts/wishes
     ./scripts/replay-scenarios.py --prompts --wizard \
-        --require gehennom,vlads-tower,quest,endgame,shop-robbed,throw-ranges oracle/scripts/wishes-wizard
+        --require gehennom,vlads-tower,quest,endgame,shop-robbed,shop-used-up,throw-ranges oracle/scripts/wishes-wizard
     ./scripts/play-sweep.sh --supplies oracle/scripts/supplies.txt 500 $(seq 47 {{count}})
 
 # Play the C tty game and the port side by side on a terminal under the same

@@ -28,6 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MESSAGES = {
     "door-opens": r"The door opens",
     "shop-robbed": r"You escaped the shop without paying",
+    "shop-used-up": r"Used up items?:",
     "throw-ranges": r"throw/hurtle range calculations",
     "door-resists": r"The door resists|This door is locked",
     "boulder-pushed": r"effort you move",

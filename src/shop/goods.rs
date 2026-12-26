@@ -960,11 +960,17 @@ impl Game {
         let quantity = self.objects.get(object).quantity;
         let billed = self.monsters.shop_of(shopkeeper).bill[index].quantity;
         if billed > quantity {
-            // Some of it was used up: that is still to be paid for.
-            let used = self.copy_object(object);
-            let o = self.objects.get_mut(used);
-            o.quantity = billed - quantity;
-            o.weight = 0; // Superfluous.
+            // Some of it was used up: that is still to be paid for. C copies
+            // the struct here, not through bill_dummy_object(): no
+            // extensions, the next id as it comes, the lit flag kept.
+            let mut copy = self.objects.get(object).clone();
+            copy.extensions = None;
+            copy.id = self.context.next_id(&mut self.rng);
+            copy.location = OBJ_FREE;
+            copy.worn_mask = WornSlots::empty();
+            copy.quantity = billed - quantity;
+            copy.weight = 0; // Superfluous.
+            let used = self.objects.insert(copy);
             let entry = &mut self.monsters.shop_of_mut(shopkeeper).bill[index];
             entry.quantity = billed - quantity;
             entry.object_id = used.0;
@@ -1934,7 +1940,7 @@ pub(crate) enum UnpaidPrice {
 mod tests {
     use super::*;
     use crate::monster::{Monster, MonsterExtensions, ShopkeeperInfo};
-    use crate::object::Object;
+    use crate::object::{Object, ObjectExtensions};
     use nethack_data::tables::OBJECTS;
     use nethack_data::tables::ids::ART_EXCALIBUR;
 
@@ -2100,6 +2106,47 @@ mod tests {
         assert!(objects.is_unpaid(sack));
         objects.get_mut(box_).unpaid = false;
         assert!(!objects.is_unpaid(sack));
+    }
+
+    /// C's sub_one_frombill() in shk.c: when part of a billed stack was
+    /// used up, the rest is billed as a struct copy of the stack, with no
+    /// extensions, the next id as next_ident() gives it (not one chosen for
+    /// the same price) and the stack's lit flag kept. It reads the game's
+    /// id counter, random numbers, objects and shopkeepers, so it needs a
+    /// whole `Game`.
+    #[test]
+    fn the_used_up_part_of_a_stack_is_billed_as_a_plain_copy() {
+        let mut game = Game::new(1, 1);
+        let stack = put(&mut game.objects, WAX_CANDLE, |o| {
+            o.id = 8; // 8 % 4 == 0: the price adjustment of an unknown candle
+            o.quantity = 2;
+            o.unpaid = true;
+            o.lit = true;
+            o.location = OBJ_INVENT;
+            o.extensions = Some(Box::new(ObjectExtensions {
+                name: Some("Bright".to_owned()),
+                ..ObjectExtensions::default()
+            }));
+        });
+        let shopkeeper = shopkeeper(&mut game.monsters, &[(8, 20, 5)]);
+        // 401 % 4 != 0, so a price-keeping id would be 404.
+        game.context.action.next_id = 401;
+        game.take_one_off_bill(stack, shopkeeper);
+        assert!(!game.objects.get(stack).unpaid);
+        let entry = &game.monsters.shop_of(shopkeeper).bill[0];
+        assert_eq!(
+            (entry.object_id, entry.quantity, entry.used_up),
+            (401, 3, true)
+        );
+        assert!([402, 403].contains(&game.context.action.next_id));
+        let used = game.objects.get(ObjectId(401));
+        assert_eq!(game.off_level_lists.bill_objects, Some(ObjectId(401)));
+        assert_eq!(
+            (used.quantity, used.weight, used.location),
+            (3, 0, OBJ_ONBILL)
+        );
+        assert!(used.lit);
+        assert!(used.extensions.is_none());
     }
 
     /// C's record_price_quote() and append_price_quote() in shk.c: the
