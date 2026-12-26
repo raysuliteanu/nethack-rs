@@ -2877,3 +2877,497 @@ impl Context {
         false
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::tables::{MONSTERS, OBJECTS};
+
+    fn put(
+        objects: &mut ObjectStore,
+        kind: ObjectTypeId,
+        change: impl FnOnce(&mut Object),
+    ) -> ObjectId {
+        let mut object = Object {
+            id: objects.len() as u32 + 1,
+            kind,
+            class: OBJECTS[kind.index()].class,
+            quantity: 1,
+            corpse_species: i32::from(NON_PM.0),
+            ..Object::default()
+        };
+        change(&mut object);
+        objects.insert(object)
+    }
+
+    /// Puts `object` first in `container`.
+    fn contain(objects: &mut ObjectStore, container: ObjectId, object: ObjectId) {
+        let first = objects.get(container).contents;
+        let o = objects.get_mut(object);
+        o.location = OBJ_CONTAINED;
+        o.container = Some(container);
+        o.next = first;
+        objects.get_mut(container).contents = Some(object);
+    }
+
+    fn species(monster: Species) -> i32 {
+        i32::from(monster.0)
+    }
+
+    /// C's undead_to_corpse() in mon.c: zombies, mummies and vampires leave
+    /// their living race's corpse; any other type is its own.
+    #[test]
+    fn undead_leave_their_living_race_s_corpse() {
+        for (undead, living) in [
+            (PM_KOBOLD_ZOMBIE, PM_KOBOLD),
+            (PM_KOBOLD_MUMMY, PM_KOBOLD),
+            (PM_DWARF_ZOMBIE, PM_DWARF),
+            (PM_GNOME_MUMMY, PM_GNOME),
+            (PM_ORC_ZOMBIE, PM_ORC),
+            (PM_ELF_MUMMY, PM_ELF),
+            (PM_VAMPIRE, PM_HUMAN),
+            (PM_VAMPIRE_LEADER, PM_HUMAN),
+            (PM_HUMAN_ZOMBIE, PM_HUMAN),
+            (PM_HUMAN_MUMMY, PM_HUMAN),
+            (PM_GIANT_ZOMBIE, PM_GIANT),
+            (PM_ETTIN_MUMMY, PM_ETTIN),
+            (PM_GHOUL, PM_GHOUL),
+            (PM_SKELETON, PM_SKELETON),
+            (PM_NEWT, PM_NEWT),
+        ] {
+            assert_eq!(
+                undead_to_corpse(species(undead)),
+                species(living),
+                "{undead:?}"
+            );
+        }
+        assert_eq!(undead_to_corpse(species(NON_PM)), species(NON_PM));
+    }
+
+    /// C's zombie_form() in mon.c: by the monster's class, with ettins,
+    /// elves and dwarves picked out; zombies and the rest have none.
+    #[test]
+    fn a_corpse_rises_as_its_class_s_zombie() {
+        for (monster, zombie) in [
+            (PM_KOBOLD, PM_KOBOLD_ZOMBIE),
+            (PM_LARGE_KOBOLD, PM_KOBOLD_ZOMBIE),
+            (PM_HILL_ORC, PM_ORC_ZOMBIE),
+            (PM_ETTIN, PM_ETTIN_ZOMBIE),
+            (PM_HILL_GIANT, PM_GIANT_ZOMBIE),
+            (PM_WOODLAND_ELF, PM_ELF_ZOMBIE),
+            (PM_HUMAN, PM_HUMAN_ZOMBIE),
+            (PM_KEYSTONE_KOP, PM_HUMAN_ZOMBIE),
+            (PM_DWARF, PM_DWARF_ZOMBIE),
+            (PM_DWARF_LEADER, PM_DWARF_ZOMBIE),
+            (PM_HOBBIT, NON_PM),
+            (PM_MIND_FLAYER, NON_PM),
+            (PM_GNOME_LEADER, PM_GNOME_ZOMBIE),
+            (PM_KOBOLD_ZOMBIE, NON_PM),
+            (PM_NEWT, NON_PM),
+        ] {
+            assert_eq!(
+                zombie_form(&MONSTERS[monster.index()]),
+                species(zombie),
+                "{monster:?}"
+            );
+        }
+    }
+
+    /// C's nonrotting_corpse() in eat.c: lizards, lichens, the Riders and
+    /// acid blobs never rot.
+    #[test]
+    fn only_some_corpses_never_rot() {
+        for (monster, keeps) in [
+            (PM_LIZARD, true),
+            (PM_LICHEN, true),
+            (PM_DEATH, true),
+            (PM_PESTILENCE, true),
+            (PM_FAMINE, true),
+            (PM_ACID_BLOB, true),
+            (PM_NEWT, false),
+            (PM_BROWN_MOLD, false),
+        ] {
+            assert_eq!(
+                non_rotting_corpse_type(species(monster)),
+                keeps,
+                "{monster:?}"
+            );
+        }
+    }
+
+    /// C's weight() in mkobj.c for ordinary objects, coins, the heavy iron
+    /// ball, the Candelabrum, globs and impossible quantities.
+    #[test]
+    fn an_object_weighs_its_type_s_weight_per_item() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let mut weigh = |kind, change: &dyn Fn(&mut Object)| {
+            let object = put(&mut objects, kind, |o| change(o));
+            objects.weight(&catalog, object)
+        };
+        assert_eq!(weigh(LONG_SWORD, &|_| {}), 40);
+        assert_eq!(weigh(LONG_SWORD, &|o| o.quantity = 3), 120);
+        assert_eq!(weigh(ARROW, &|o| o.quantity = 55), 55);
+        assert_eq!(weigh(LONG_SWORD, &|o| o.quantity = 0), 0);
+        assert_eq!(weigh(LONG_SWORD, &|o| o.quantity = -1), 0);
+        // Coins weigh a hundredth each, rounded, but at least 1.
+        for (quantity, weight) in [(1, 1), (49, 1), (50, 1), (149, 1), (150, 2), (1000, 10)] {
+            assert_eq!(
+                weigh(GOLD_PIECE, &|o| o.quantity = quantity),
+                weight,
+                "{quantity} gold"
+            );
+        }
+        assert_eq!(weigh(HEAVY_IRON_BALL, &|_| {}), 480);
+        assert_eq!(weigh(HEAVY_IRON_BALL, &|o| o.weight = 960), 960);
+        assert_eq!(weigh(CANDELABRUM_OF_INVOCATION, &|_| {}), 10);
+        assert_eq!(weigh(CANDELABRUM_OF_INVOCATION, &|o| o.special = 7), 24);
+        // A glob weighs what it holds, whatever its type's weight.
+        assert_eq!(
+            weigh(GLOB_OF_GRAY_OOZE, &|o| {
+                o.globby = true;
+                o.weight = 37;
+            }),
+            37
+        );
+        // A corpse of no species weighs as a type of weight 0: half the
+        // count, rounded up.
+        assert_eq!(weigh(CORPSE, &|_| {}), 1);
+        assert_eq!(weigh(CORPSE, &|o| o.quantity = 3), 2);
+    }
+
+    /// C's weight() in mkobj.c for corpses and partly eaten food, which
+    /// eaten_stat() in eat.c scales by what is left, to at least 1.
+    #[test]
+    fn corpses_weigh_their_monster_and_eaten_food_less() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let mut weigh = |kind, change: &dyn Fn(&mut Object)| {
+            let object = put(&mut objects, kind, |o| change(o));
+            objects.weight(&catalog, object)
+        };
+        let human = species(PM_HUMAN);
+        assert_eq!(weigh(CORPSE, &|o| o.corpse_species = human), 1450);
+        assert_eq!(
+            weigh(CORPSE, &|o| {
+                o.corpse_species = human;
+                o.quantity = 2;
+            }),
+            2900
+        );
+        // Capped at C's LARGEST_INT.
+        assert_eq!(
+            weigh(CORPSE, &|o| {
+                o.corpse_species = species(PM_ETTIN);
+                o.quantity = 100;
+            }),
+            32767
+        );
+        // A human corpse gives 400 nutrition.
+        for (left, weight) in [(400, 1450), (200, 725), (1, 3), (1000, 1450)] {
+            assert_eq!(
+                weigh(CORPSE, &|o| {
+                    o.corpse_species = human;
+                    o.nutrition_left = left;
+                }),
+                weight,
+                "{left} left"
+            );
+        }
+        // A food ration weighs 20 and gives 800; an apple weighs 2 and gives 50.
+        for (kind, left, weight) in [
+            (FOOD_RATION, 400, 10),
+            (FOOD_RATION, 799, 19),
+            (FOOD_RATION, 1, 1),
+            (APPLE, 25, 1),
+            (APPLE, 50, 2),
+        ] {
+            assert_eq!(
+                weigh(kind, &|o| o.nutrition_left = left),
+                weight,
+                "{kind:?} {left}"
+            );
+        }
+        assert_eq!(
+            weigh(APPLE, &|o| {
+                o.quantity = 10;
+                o.nutrition_left = 25;
+            }),
+            10
+        );
+    }
+
+    /// C's weight() in mkobj.c for statues: one of a monster weighs 1.5
+    /// times its corpse, but at least (2 * size + 1) * 100.
+    #[test]
+    fn a_statue_weighs_by_its_monster() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        for (monster, weight) in [
+            (NON_PM, 2500),
+            (PM_HUMAN, 2175),
+            (PM_KILLER_BEE, 100),
+            (PM_NEWT, 100),
+            (PM_WRAITH, 500),
+            (PM_ETTIN, 2550),
+        ] {
+            let statue = put(&mut objects, STATUE, |o| {
+                o.corpse_species = species(monster)
+            });
+            assert_eq!(objects.weight(&catalog, statue), weight, "{monster:?}");
+        }
+        let statue = put(&mut objects, STATUE, |o| {
+            o.corpse_species = species(PM_HUMAN)
+        });
+        let sword = put(&mut objects, LONG_SWORD, |_| {});
+        contain(&mut objects, statue, sword);
+        assert_eq!(objects.weight(&catalog, statue), 2215);
+    }
+
+    /// C's weight() in mkobj.c for containers: the box plus its contents,
+    /// a bag of holding's contents doubled when cursed, a quarter when
+    /// blessed and half otherwise, rounded up.
+    #[test]
+    fn a_bag_of_holding_lightens_its_contents_by_its_blessing() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let large_box = put(&mut objects, LARGE_BOX, |_| {});
+        assert_eq!(objects.weight(&catalog, large_box), 350);
+        let sword = put(&mut objects, LONG_SWORD, |_| {});
+        let arrows = put(&mut objects, ARROW, |o| o.quantity = 10);
+        contain(&mut objects, large_box, sword);
+        contain(&mut objects, large_box, arrows);
+        assert_eq!(objects.weight(&catalog, large_box), 400);
+
+        for (blessed, cursed, weight) in [(false, false, 36), (true, false, 26), (false, true, 97)]
+        {
+            let bag = put(&mut objects, BAG_OF_HOLDING, |o| {
+                o.blessed = blessed;
+                o.cursed = cursed;
+            });
+            let sword = put(&mut objects, LONG_SWORD, |_| {});
+            let arrow = put(&mut objects, ARROW, |_| {});
+            contain(&mut objects, bag, sword);
+            contain(&mut objects, bag, arrow);
+            assert_eq!(
+                objects.weight(&catalog, bag),
+                weight,
+                "blessed {blessed} cursed {cursed}"
+            );
+        }
+
+        let bag = put(&mut objects, BAG_OF_HOLDING, |_| {});
+        let sack = put(&mut objects, SACK, |_| {});
+        let sword = put(&mut objects, LONG_SWORD, |_| {});
+        contain(&mut objects, sack, sword);
+        contain(&mut objects, bag, sack);
+        assert_eq!(objects.weight(&catalog, sack), 55);
+        assert_eq!(objects.weight(&catalog, bag), 43);
+    }
+
+    /// C's container_weight() in mkobj.c: sets the weight of the object and
+    /// of every container it is in.
+    #[test]
+    fn recomputing_a_weight_updates_every_container_around_it() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let large_box = put(&mut objects, LARGE_BOX, |_| {});
+        let sack = put(&mut objects, SACK, |_| {});
+        let sword = put(&mut objects, LONG_SWORD, |_| {});
+        contain(&mut objects, sack, sword);
+        contain(&mut objects, large_box, sack);
+        objects.container_weight(&catalog, sword);
+        assert_eq!(objects.get(sword).weight, 40);
+        assert_eq!(objects.get(sack).weight, 55);
+        assert_eq!(objects.get(large_box).weight, 405);
+    }
+
+    /// C's is_flammable() and is_rottable() in mkobj.c: by material, with
+    /// candles and fire resistance never burning, plastic burning but not
+    /// rotting, and dragon hide rotting but not burning.
+    #[test]
+    fn what_burns_and_what_rots_follows_the_material() {
+        let mut catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        for (kind, flammable, rottable) in [
+            (CLUB, true, true),
+            (LEATHER_ARMOR, true, true),
+            (SCR_BLANK_PAPER, true, true),
+            (APPLE, true, true),
+            (CREDIT_CARD, true, false),
+            (TALLOW_CANDLE, false, true),
+            (WAX_CANDLE, false, true),
+            (ACID_VENOM, false, false),
+            (RED_DRAGON_SCALES, false, true),
+            (LONG_SWORD, false, false),
+            (WAN_FIRE, false, false),
+            (WORTHLESS_WHITE_GLASS, false, false),
+        ] {
+            let object = put(&mut objects, kind, |_| {});
+            assert_eq!(
+                objects.is_flammable(&catalog, object),
+                flammable,
+                "{kind:?} burns"
+            );
+            assert_eq!(
+                objects.is_rottable(&catalog, object),
+                rottable,
+                "{kind:?} rots"
+            );
+        }
+        // No cloth item gives fire resistance; if one did, it would not burn.
+        catalog.object_types.types[TOWEL.index()].property = FIRE_RES;
+        let towel = put(&mut objects, TOWEL, |_| {});
+        assert!(!objects.is_flammable(&catalog, towel));
+        assert!(objects.is_rottable(&catalog, towel));
+    }
+
+    /// C's erosion_matters() in objnam.c: weapons, armor, balls and chains,
+    /// and tools only when they are weapon-tools.
+    #[test]
+    fn erosion_matters_for_weapons_armor_and_weapon_tools() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        for (kind, matters) in [
+            (LONG_SWORD, true),
+            (PLATE_MAIL, true),
+            (HEAVY_IRON_BALL, true),
+            (IRON_CHAIN, true),
+            (PICK_AXE, true),
+            (UNICORN_HORN, true),
+            (GRAPPLING_HOOK, true),
+            (TOWEL, false),
+            (LARGE_BOX, false),
+            (RIN_ADORNMENT, false),
+            (WAN_STRIKING, false),
+            (APPLE, false),
+            (BOULDER, false),
+        ] {
+            let object = put(&mut objects, kind, |_| {});
+            assert_eq!(
+                objects.erosion_matters(&catalog, object),
+                matters,
+                "{kind:?}"
+            );
+        }
+    }
+
+    /// C's clear_dknown() and unknow_object() in mkobj.c: which objects show
+    /// their description unseen, and what else the hero forgets.
+    #[test]
+    fn forgetting_an_object_keeps_only_plain_descriptions() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        for (kind, description_known) in [
+            (WAN_STRIKING, false),
+            (RIN_ADORNMENT, false),
+            (POT_WATER, false),
+            (SCR_BLANK_PAPER, false),
+            (RUBY, false),
+            (SPE_BLANK_PAPER, false),
+            (LONG_SWORD, false),
+            (ARROW, false),
+            (PICK_AXE, false),
+            (ACID_VENOM, false),
+            (PLATE_MAIL, true),
+            (SMALL_SHIELD, true),
+            (ELVEN_SHIELD, false),
+            (ORCISH_SHIELD, false),
+            (LARGE_SHIELD, true),
+            (SHIELD_OF_REFLECTION, false),
+            (AMULET_OF_ESP, true),
+            (APPLE, false),
+            (CORPSE, false),
+            (GOLD_PIECE, false),
+            (BOULDER, true),
+            (HEAVY_IRON_BALL, true),
+            (GLOB_OF_GRAY_OOZE, true),
+        ] {
+            let object = put(&mut objects, kind, |o| {
+                o.description_known = !description_known
+            });
+            objects.clear_description_known(&catalog, object);
+            assert_eq!(
+                objects.get(object).description_known,
+                description_known,
+                "{kind:?}"
+            );
+        }
+        for (kind, known) in [(LONG_SWORD, false), (WAN_STRIKING, false), (APPLE, true)] {
+            let object = put(&mut objects, kind, |o| {
+                o.known = !known;
+                o.buc_known = true;
+                o.erosion_proof_known = true;
+                o.contents_known = true;
+                o.lock_known = true;
+                o.trap_known = true;
+            });
+            objects.unknow_object(&catalog, object);
+            let o = objects.get(object);
+            assert_eq!(o.known, known, "{kind:?}");
+            assert!(
+                !(o.buc_known
+                    || o.erosion_proof_known
+                    || o.contents_known
+                    || o.lock_known
+                    || o.trap_known),
+                "{kind:?}"
+            );
+        }
+    }
+
+    /// C's dead_species() in mon.c: no species is dead; otherwise the type,
+    /// or for an egg also its young form, must be genocided. Genociding
+    /// the grown form does not kill the eggs of the young one.
+    #[test]
+    fn an_egg_is_dead_when_its_type_or_young_form_is_genocided() {
+        let mut catalog = Catalog::default();
+        assert!(catalog.dead_species(species(NON_PM), false));
+        assert!(catalog.dead_species(species(NON_PM), true));
+        assert!(!catalog.dead_species(species(PM_CROCODILE), true));
+        catalog.monster_vitals[PM_BABY_CROCODILE.index()].flags |= G_GENOD;
+        assert!(catalog.dead_species(species(PM_CROCODILE), true));
+        assert!(!catalog.dead_species(species(PM_CROCODILE), false));
+        assert!(catalog.dead_species(species(PM_BABY_CROCODILE), false));
+
+        let mut catalog = Catalog::default();
+        catalog.monster_vitals[PM_CROCODILE.index()].flags |= G_GENOD;
+        assert!(catalog.dead_species(species(PM_CROCODILE), false));
+        assert!(!catalog.dead_species(species(PM_BABY_CROCODILE), true));
+    }
+
+    /// C's oid_price_adjustment() in shk.c: an object whose type the hero
+    /// does not know (glass gems aside) costs more when its id is a
+    /// multiple of 4.
+    #[test]
+    fn unidentified_objects_cost_more_for_one_id_in_four() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let seen_sword = put(&mut objects, LONG_SWORD, |o| o.description_known = true);
+        let unseen_sword = put(&mut objects, LONG_SWORD, |_| {});
+        let seen_potion = put(&mut objects, POT_WATER, |o| o.description_known = true);
+        let glass = put(&mut objects, WORTHLESS_WHITE_GLASS, |_| {});
+        let ruby = put(&mut objects, RUBY, |_| {});
+        for (object, id, adjustment) in [
+            (seen_sword, 4, 0),
+            (seen_sword, 8, 0),
+            (unseen_sword, 0, 1),
+            (unseen_sword, 4, 1),
+            (unseen_sword, 5, 0),
+            (unseen_sword, 7, 0),
+            (seen_potion, 12, 1),
+            (seen_potion, 13, 0),
+            (glass, 8, 0),
+            (ruby, 8, 1),
+            (ruby, 9, 0),
+        ] {
+            let o = objects.get(object);
+            assert_eq!(
+                catalog.object_id_price_adjustment(o, id),
+                adjustment,
+                "{:?} id {id}",
+                o.kind
+            );
+        }
+    }
+}
