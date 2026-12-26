@@ -540,4 +540,157 @@ mod tests {
         assert_eq!(code_point("u+41 "), 0x41);
         assert_eq!(code_point("2591"), 0);
     }
+
+    /// C's unicode_val() in utf8map.c: "U+" or "u+" and then hexadecimal
+    /// digits of either case, read up to the first other character; anything
+    /// else is 0.
+    #[test]
+    fn code_points_stop_at_the_first_other_character() {
+        let cases = [
+            ("U+abcDEF", 0xab_cdef),
+            ("U+0041", 0x41),
+            ("U+1234567", 0x123_4567),
+            ("U+12G4", 0x12),
+            ("U+", 0),
+            ("U+G1", 0),
+            ("U-41", 0),
+            ("X+41", 0),
+            ("", 0),
+        ];
+        for (text, value) in cases {
+            assert_eq!(code_point(text), value, "{text:?}");
+        }
+    }
+
+    /// C's fix_glyphname() in glyphs.c: capitals become small letters,
+    /// digits stay, and everything else that is not a small letter becomes
+    /// an underscore.
+    #[test]
+    fn glyph_names_keep_only_small_letters_and_digits() {
+        let cases = [
+            ("Giant Ant", "giant_ant"),
+            ("S_vwall2", "s_vwall2"),
+            ("flask of nwater", "flask_of_nwater"),
+            ("a-b'c.d", "a_b_c_d"),
+            ("", ""),
+        ];
+        for (text, name) in cases {
+            assert_eq!(as_glyph_name(text), name, "{text:?}");
+        }
+    }
+
+    /// C's compose_glyph_name() in glyphs.c, for monsters, bodies and
+    /// statues: each kind of glyph adds its own prefix to the monster's
+    /// name.
+    #[test]
+    fn monster_body_and_statue_glyphs_are_named_by_kind() {
+        let archeologist = i32::from(PM_ARCHEOLOGIST.0);
+        let cases = [
+            (GLYPH_MON_FEM_OFF + archeologist, "G_female_archeologist"),
+            (GLYPH_PET_MALE_OFF, "G_pet_male_giant_ant"),
+            (GLYPH_PET_FEM_OFF, "G_pet_female_giant_ant"),
+            (GLYPH_INVIS_OFF, "G_invisible"),
+            (GLYPH_DETECT_FEM_OFF, "G_detected_female_giant_ant"),
+            (GLYPH_RIDDEN_MALE_OFF, "G_ridden_male_giant_ant"),
+            (GLYPH_BODY_OFF + archeologist, "G_body_archeologist"),
+            (GLYPH_BODY_PILETOP_OFF, "G_piletop_body_giant_ant"),
+            (GLYPH_STATUE_FEM_OFF, "G_statue_of_female_giant_ant"),
+            (
+                GLYPH_STATUE_MALE_PILETOP_OFF,
+                "G_piletop_statue_of_male_giant_ant",
+            ),
+            (GLYPH_UNEXPLORED_OFF, "G_unexplored"),
+        ];
+        for (glyph, name) in cases {
+            assert_eq!(glyph_name(glyph).as_deref(), Some(name), "glyph {glyph}");
+        }
+    }
+
+    /// C's compose_glyph_name() in glyphs.c, for objects: wands, scrolls,
+    /// potions and rings get their class's words, water is "flask of n"
+    /// water (UB-088), the blank papers and slime mold have names of their
+    /// own, and the unused scroll and wand slots have no name.
+    #[test]
+    fn object_glyphs_are_named_with_their_class() {
+        let object = |kind: ObjectTypeId| GLYPH_OBJ_OFF + i32::from(kind.0);
+        let cases = [
+            (GLYPH_OBJ_OFF, Some("G_strange_object")),
+            (object(WAN_LIGHT), Some("G_wand_of_light")),
+            (object(POT_WATER), Some("G_flask_of_nwater")),
+            (object(SCR_BLANK_PAPER), Some("G_blank_scroll")),
+            (object(SPE_BLANK_PAPER), Some("G_blank_spellbook")),
+            (object(SCR_MAIL), Some("G_mail")),
+            (object(SLIME_MOLD), Some("G_slime_mold")),
+            (
+                GLYPH_OBJ_PILETOP_OFF + i32::from(LAND_MINE.0),
+                Some("G_piletop_unset_land_mine"),
+            ),
+            (object(SCR_STINKING_CLOUD) + 1, None),
+            (object(SCR_MAIL) - 1, None),
+            (object(WAN_LIGHTNING) + 1, None),
+        ];
+        for (glyph, name) in cases {
+            assert_eq!(glyph_name(glyph).as_deref(), name, "glyph {glyph}");
+        }
+    }
+
+    /// C's compose_glyph_name() in glyphs.c, for the map: walls name their
+    /// branch, altars their alignment, zaps their beam, swallow glyphs their
+    /// monster (none for one that cannot engulf) and explosions their kind.
+    #[test]
+    fn map_glyphs_are_named_by_their_set() {
+        let fog_cloud = i32::from(PM_FOG_CLOUD.0);
+        let cases = [
+            (GLYPH_CMAP_MAIN_OFF + 1, Some("G_hwall_main")),
+            (GLYPH_CMAP_MINES_OFF, Some("G_vwall_mines")),
+            (GLYPH_CMAP_SOKO_OFF + 10, Some("G_trwall_sokoban")),
+            (GLYPH_CMAP_A_OFF, Some("G_ndoor")),
+            (GLYPH_ALTAR_OFF, Some("G_unaligned_altar")),
+            (GLYPH_ALTAR_OFF + 3, Some("G_lawful_altar")),
+            (GLYPH_ALTAR_OFF + 4, Some("G_altar_other")),
+            (GLYPH_CMAP_B_OFF, Some("G_grave")),
+            (GLYPH_ZAP_OFF + 4 + 3, Some("G_fire_zap_rslant")),
+            (GLYPH_ZAP_OFF + 4 * 7, Some("G_acid_zap_vbeam")),
+            (GLYPH_CMAP_C_OFF, Some("G_digbeam")),
+            (
+                GLYPH_SWALLOW_OFF + (fog_cloud << 3),
+                Some("G_swallow_fog_cloud_top_left"),
+            ),
+            (
+                GLYPH_SWALLOW_OFF + (fog_cloud << 3) + 7,
+                Some("G_swallow_fog_cloud_bottom_right"),
+            ),
+            (GLYPH_SWALLOW_OFF, None), // a giant ant cannot engulf
+            (GLYPH_EXPLODE_OFF + 9 * 5 + 4, Some("G_fiery_expl_mc")),
+            (GLYPH_EXPLODE_OFF, Some("G_dark_expl_tl")),
+        ];
+        for (glyph, name) in cases {
+            assert_eq!(glyph_name(glyph).as_deref(), name, "glyph {glyph}");
+        }
+    }
+
+    /// C's glyph_to_obj() in display.h: bodies are corpses and statues
+    /// statues, in their pile-top forms too; other glyphs are no object.
+    #[test]
+    fn object_of_a_glyph_counts_bodies_and_statues() {
+        let corpse = Some(i32::from(CORPSE.0));
+        let statue = Some(i32::from(STATUE.0));
+        let cases = [
+            (GLYPH_OBJ_OFF, Some(0)),
+            (GLYPH_OBJ_OFF + 5, Some(5)),
+            (GLYPH_CMAP_OFF - 1, Some(i32::from(NUM_OBJECTS) - 1)),
+            (GLYPH_OBJ_PILETOP_OFF + 7, Some(7)),
+            (GLYPH_BODY_OFF, corpse),
+            (GLYPH_BODY_PILETOP_OFF + 3, corpse),
+            (GLYPH_STATUE_MALE_OFF, statue),
+            (GLYPH_STATUE_FEM_OFF + 3, statue),
+            (GLYPH_STATUE_FEM_PILETOP_OFF, statue),
+            (GLYPH_CMAP_OFF, None),
+            (GLYPH_MON_OFF, None),
+            (GLYPH_UNEXPLORED_OFF, None),
+        ];
+        for (glyph, kind) in cases {
+            assert_eq!(object_kind_of(glyph), kind, "glyph {glyph}");
+        }
+    }
 }

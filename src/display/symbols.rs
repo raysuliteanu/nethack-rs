@@ -950,4 +950,140 @@ mod tests {
             Some("SYMBOLS=S_pool:~")
         );
     }
+
+    /// C's get_othersym() in symbols.c: an override wins over the set's
+    /// symbol; with neither, nothing and unexplored are blank, the boulder
+    /// is the rock class's '`', the invisible marker 'I', and the pet and
+    /// hero overrides have no default.
+    #[test]
+    fn other_symbols_fall_back_to_their_defaults() {
+        let mut symbols = Symbols::default();
+        symbols.primary_symbols[SYM_OFF_X..].fill(0);
+        symbols.rogue_symbols[SYM_OFF_X..].fill(0);
+        let defaults = [
+            (SYM_NOTHING, b' '),
+            (SYM_UNEXPLORED, b' '),
+            (SYM_BOULDER, b'`'),
+            (SYM_INVISIBLE, b'I'),
+            (SYM_PET_OVERRIDE, 0),
+            (SYM_HERO_OVERRIDE, 0),
+        ];
+        for (index, symbol) in defaults {
+            assert_eq!(symbols.other_symbol(index, GraphicsSet::Primary), symbol);
+            assert_eq!(symbols.other_symbol(index, GraphicsSet::Rogue), symbol);
+        }
+        symbols.primary_symbols[SYM_OFF_X + SYM_BOULDER] = b'#';
+        symbols.override_primary_symbols[SYM_OFF_X + SYM_INVISIBLE] = b'?';
+        symbols.primary_symbols[SYM_OFF_X + SYM_INVISIBLE] = b'!';
+        symbols.override_rogue_symbols[SYM_OFF_X + SYM_HERO_OVERRIDE] = b'@';
+        let set = [
+            (SYM_BOULDER, GraphicsSet::Primary, b'#'),
+            (SYM_INVISIBLE, GraphicsSet::Primary, b'?'),
+            (SYM_BOULDER, GraphicsSet::Rogue, b'`'),
+            (SYM_HERO_OVERRIDE, GraphicsSet::Rogue, b'@'),
+            (SYM_HERO_OVERRIDE, GraphicsSet::Primary, 0),
+        ];
+        for (index, which, symbol) in set {
+            assert_eq!(
+                symbols.other_symbol(index, which),
+                symbol,
+                "{index} {which:?}"
+            );
+        }
+    }
+
+    /// C's init_rogue_symbols() in symbols.c: doors are '+', stairs '%',
+    /// objects take the old Rogue symbols (armor ']', amulets ',', food ':',
+    /// gold '*'), monsters keep theirs, and the set has no color.
+    #[test]
+    fn the_rogue_level_has_its_own_doors_stairs_and_objects() {
+        let symbols = Symbols::default();
+        let rogue = |i: usize| symbols.rogue_symbols[i];
+        let primary = |i: usize| symbols.primary_symbols[i];
+        for door in [S_vodoor, S_hodoor, S_ndoor] {
+            assert_eq!(rogue(door as usize), b'+');
+        }
+        assert_eq!(primary(S_ndoor as usize), b'.');
+        assert_eq!(rogue(S_upstair as usize), b'%');
+        assert_eq!(rogue(S_dnstair as usize), b'%');
+        assert_eq!(rogue(nethack_data::tables::ids::S_room as usize), b'.');
+        let objects = [
+            (3, b']'),
+            (5, b','),
+            (7, b':'),
+            (12, b'*'),
+            (13, b'*'),
+            (2, b')'),
+        ];
+        for (class, symbol) in objects {
+            assert_eq!(rogue(SYM_OFF_O + class), symbol, "class {class}");
+        }
+        assert_eq!(primary(SYM_OFF_O + 3), b'[');
+        assert_eq!(primary(SYM_OFF_O + 12), b'$');
+        assert_eq!(rogue(SYM_OFF_M + 1), primary(SYM_OFF_M + 1));
+        assert!(symbols.sets[GraphicsSet::Rogue as usize].no_color);
+        assert!(!symbols.sets[GraphicsSet::Primary as usize].no_color);
+    }
+
+    /// C's assign_graphics() in symbols.c: each shown symbol is the set's
+    /// override if it has one, else the set's own symbol.
+    #[test]
+    fn shown_symbols_take_the_override_first() {
+        let mut symbols = Symbols::default();
+        let pool = nethack_data::tables::ids::S_pool as usize;
+        symbols.override_rogue_symbols[pool] = b'~';
+        symbols.override_primary_symbols[S_ndoor as usize] = b'x';
+        symbols.assign_graphics(GraphicsSet::Rogue);
+        assert_eq!(symbols.current_graphics, GraphicsSet::Rogue);
+        assert_eq!(symbols.shown_symbols[pool], b'~');
+        assert_eq!(symbols.shown_symbols[S_ndoor as usize], b'+');
+        symbols.assign_graphics(GraphicsSet::Primary);
+        assert_eq!(symbols.current_graphics, GraphicsSet::Primary);
+        assert_eq!(symbols.shown_symbols[pool], b'}');
+        assert_eq!(symbols.shown_symbols[S_ndoor as usize], b'x');
+    }
+
+    /// C's optfn_symset() and optfn_roguesymset() in options.c: the set's
+    /// name or "default", ", active" for a named set in use, and the
+    /// primary set's handler when it has one; for a configuration file the
+    /// primary set gives only its name, while the Rogue level's set still
+    /// says it is active (UB-087).
+    #[test]
+    fn symbol_set_option_values_match_c() {
+        let mut display = Display::default();
+        assert_eq!(
+            display.symbol_set_text(GraphicsSet::Primary, false),
+            "default"
+        );
+        assert_eq!(
+            display.symbol_set_text(GraphicsSet::Rogue, false),
+            "default"
+        );
+        let primary = &mut display.symbols.sets[GraphicsSet::Primary as usize];
+        primary.name = Some("DECgraphics".to_owned());
+        primary.handling = SymbolHandling::Dec;
+        display.symbols.sets[GraphicsSet::Rogue as usize].name = Some("RogueEpyx".to_owned());
+        display.symbols.current_graphics = GraphicsSet::Primary;
+        let cases = [
+            (
+                GraphicsSet::Primary,
+                false,
+                "DECgraphics, active, handler=DEC",
+            ),
+            (GraphicsSet::Primary, true, "DECgraphics"),
+            (GraphicsSet::Rogue, false, "RogueEpyx"),
+        ];
+        for (set, for_file, text) in cases {
+            assert_eq!(display.symbol_set_text(set, for_file), text);
+        }
+        display.symbols.current_graphics = GraphicsSet::Rogue;
+        let cases = [
+            (GraphicsSet::Primary, false, "DECgraphics, handler=DEC"),
+            (GraphicsSet::Rogue, false, "RogueEpyx, active"),
+            (GraphicsSet::Rogue, true, "RogueEpyx, active"),
+        ];
+        for (set, for_file, text) in cases {
+            assert_eq!(display.symbol_set_text(set, for_file), text);
+        }
+    }
 }
