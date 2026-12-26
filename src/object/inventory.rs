@@ -3485,3 +3485,407 @@ mod getobj_tests {
         assert_eq!(c("acegik"), "acegik");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+    use nethack_data::tables::OBJECTS;
+    use nethack_data::tables::WornSlots;
+
+    fn put(
+        objects: &mut ObjectStore,
+        kind: ObjectTypeId,
+        change: impl FnOnce(&mut Object),
+    ) -> ObjectId {
+        let mut object = Object {
+            id: objects.len() as u32 + 1,
+            kind,
+            class: OBJECTS[kind.index()].class,
+            quantity: 1,
+            ..Object::default()
+        };
+        change(&mut object);
+        objects.insert(object)
+    }
+
+    /// Links `items` into a `next` list and returns its head.
+    fn chain(objects: &mut ObjectStore, items: &[ObjectId]) -> Option<ObjectId> {
+        for pair in items.windows(2) {
+            objects.get_mut(pair[0]).next = Some(pair[1]);
+        }
+        if let Some(&last) = items.last() {
+            objects.get_mut(last).next = None;
+        }
+        items.first().copied()
+    }
+
+    /// An inventory of objects with the given letters.
+    fn inventory(objects: &mut ObjectStore, letters: &[u8]) -> Vec<ObjectId> {
+        letters
+            .iter()
+            .map(|&letter| {
+                let kind = if letter == b'$' { GOLD_PIECE } else { DAGGER };
+                put(objects, kind, |o| o.inventory_letter = letter as i8)
+            })
+            .collect()
+    }
+
+    fn letters(objects: &ObjectStore, head: Option<ObjectId>) -> String {
+        objects
+            .object_chain(head)
+            .into_iter()
+            .map(|o| char::from(objects.get(o).inventory_letter as u8))
+            .collect()
+    }
+
+    /// C's invletter_value() in invent.c: '$', then a to z, A to Z, '#',
+    /// and anything else last.
+    #[test]
+    fn inventory_letters_order_gold_lower_upper_then_the_rest() {
+        for (letter, value) in [
+            (b'$', 1),
+            (b'a', 2),
+            (b'z', 27),
+            (b'A', 28),
+            (b'Z', 53),
+            (b'#', 54),
+            (b'?', 55),
+            (b'0', 55),
+            (0, 55),
+        ] {
+            assert_eq!(
+                inventory_letter_value(letter),
+                value,
+                "{:?}",
+                char::from(letter)
+            );
+        }
+    }
+
+    /// C's compactify() in invent.c: runs of three or more letters become
+    /// "x-y", and three or more '#' become "#-#".
+    #[test]
+    fn letter_runs_and_unlettered_runs_are_dashed() {
+        let compact =
+            |s: &str| String::from_utf8(compact_letter_ranges(s.as_bytes())).expect("ASCII");
+        for (letters, compacted) in [
+            ("ab", "ab"),
+            ("abc", "a-c"),
+            ("abcde", "a-e"),
+            ("$abc", "$a-c"),
+            ("abxyz", "abx-z"),
+            ("abcxyz", "a-cx-z"),
+            ("zAB", "zAB"),
+            ("XYZ", "X-Z"),
+            ("ab##", "ab##"),
+            ("ab###", "ab#-#"),
+            ("ab####", "ab#-#"),
+            ("a##b", "a##b"),
+        ] {
+            assert_eq!(compact(letters), compacted, "{letters}");
+        }
+    }
+
+    /// C's let_to_name() in invent.c: the class name, perhaps "Unpaid ", and
+    /// with the symbol after padding the name to seven.
+    #[test]
+    fn class_headings_pad_the_name_before_the_symbol() {
+        for (class, unpaid, symbol, heading) in [
+            (WEAPON_CLASS, false, false, "Weapons"),
+            (WEAPON_CLASS, true, false, "Unpaid Weapons"),
+            (WEAPON_CLASS, false, true, "Weapons  (')')"),
+            (ARMOR_CLASS, false, true, "Armor    ('[')"),
+            (RING_CLASS, true, true, "Unpaid Rings    ('=')"),
+            (AMULET_CLASS, false, true, "Amulets  ('\"')"),
+            (FOOD_CLASS, false, true, "Comestibles  ('%')"),
+            (COIN_CLASS, false, true, "Coins    ('$')"),
+            (GEM_CLASS, false, true, "Gems/Stones  ('*')"),
+            (VENOM_CLASS, false, true, "Venoms   ('.')"),
+        ] {
+            assert_eq!(class_heading_text(class, unpaid, symbol), heading);
+        }
+    }
+
+    /// C's reassign() in invent.c: gold moves to the front as '$', and the
+    /// rest are lettered a to z, A to Z, then '#', in order.
+    #[test]
+    fn reassigning_letters_puts_gold_first() {
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        let items = inventory(&mut objects, b"qz$Bc");
+        hero_extras.inventory = chain(&mut objects, &items);
+        hero_extras.reassign_inventory_letters(&mut objects);
+        assert_eq!(letters(&objects, hero_extras.inventory), "$abcd");
+        assert_eq!(hero_extras.last_inventory_letter, 4);
+
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        let items = inventory(&mut objects, &[b'x'; 54]);
+        hero_extras.inventory = chain(&mut objects, &items);
+        hero_extras.reassign_inventory_letters(&mut objects);
+        let expected: String = ('a'..='z').chain('A'..='Z').chain("##".chars()).collect();
+        assert_eq!(letters(&objects, hero_extras.inventory), expected);
+        assert_eq!(hero_extras.last_inventory_letter, 51);
+    }
+
+    /// C's assigninvlet() in invent.c: gold is '$'; an object keeps a free
+    /// letter of its own, else takes the first free one after the last
+    /// given, wrapping, or '#' when none is free.
+    #[test]
+    fn a_new_object_takes_the_next_free_letter() {
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        let carried = inventory(&mut objects, b"abd");
+        hero_extras.inventory = chain(&mut objects, &carried);
+        let mut assign = |objects: &mut ObjectStore, letter: u8, last: i32| {
+            let object = put(objects, DAGGER, |o| o.inventory_letter = letter as i8);
+            hero_extras.last_inventory_letter = last;
+            objects.assign_inventory_letter(&mut hero_extras, object);
+            (
+                objects.get(object).inventory_letter as u8,
+                hero_extras.last_inventory_letter,
+            )
+        };
+        assert_eq!(assign(&mut objects, b'q', 1), (b'q', 1));
+        assert_eq!(assign(&mut objects, b'a', 1), (b'c', 2));
+        assert_eq!(assign(&mut objects, 0, 0), (b'c', 2));
+        assert_eq!(assign(&mut objects, b'#', 2), (b'e', 4));
+        assert_eq!(assign(&mut objects, 0, 25), (b'A', 26));
+        assert_eq!(assign(&mut objects, 0, 51), (b'c', 2));
+        let gold = put(&mut objects, GOLD_PIECE, |o| {
+            o.inventory_letter = b'a' as i8
+        });
+        hero_extras.last_inventory_letter = 7;
+        objects.assign_inventory_letter(&mut hero_extras, gold);
+        assert_eq!(objects.get(gold).inventory_letter as u8, b'$');
+        assert_eq!(hero_extras.last_inventory_letter, 7);
+
+        let mut objects = ObjectStore::default();
+        let all: Vec<u8> = (b'a'..=b'z').chain(b'A'..=b'Z').collect();
+        let carried = inventory(&mut objects, &all);
+        hero_extras.inventory = chain(&mut objects, &carried);
+        let extra = put(&mut objects, DAGGER, |o| o.inventory_letter = b'k' as i8);
+        hero_extras.last_inventory_letter = 9;
+        objects.assign_inventory_letter(&mut hero_extras, extra);
+        assert_eq!(objects.get(extra).inventory_letter as u8, b'#');
+        assert_eq!(hero_extras.last_inventory_letter, 9);
+    }
+
+    /// C's reorder_invent() in invent.c sorts by the letter with its case
+    /// swapped: '#' and '$' first, then a to z, then A to Z.
+    #[test]
+    fn the_inventory_sorts_lower_case_before_upper_case() {
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        let items = inventory(&mut objects, b"Baz$A#c");
+        hero_extras.inventory = chain(&mut objects, &items);
+        hero_extras.reorder_inventory(&mut objects);
+        assert_eq!(letters(&objects, hero_extras.inventory), "#$aczAB");
+    }
+
+    /// C's money_cnt() and inv_cnt() in hack.c: the first stack of coins
+    /// counts as the money, and gold is left out of the count by its '$'.
+    #[test]
+    fn money_is_the_first_stack_of_coins() {
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        assert_eq!(hero_extras.money_count(&objects), 0);
+        assert_eq!(hero_extras.inventory_count(&objects, true), 0);
+        let items = inventory(&mut objects, b"a$b$");
+        objects.get_mut(items[1]).quantity = 50;
+        objects.get_mut(items[3]).quantity = 7;
+        // Coins not lettered '$' still count as money, but not as gold here.
+        let stray = put(&mut objects, GOLD_PIECE, |o| {
+            o.quantity = 3;
+            o.inventory_letter = b'c' as i8;
+        });
+        hero_extras.inventory = chain(&mut objects, &[items[0], stray, items[1], items[2]]);
+        assert_eq!(hero_extras.money_count(&objects), 3);
+        hero_extras.inventory = chain(&mut objects, &items);
+        assert_eq!(hero_extras.money_count(&objects), 50);
+        assert_eq!(hero_extras.inventory_count(&objects, true), 4);
+        assert_eq!(hero_extras.inventory_count(&objects, false), 2);
+    }
+
+    /// C's is_worn() in invent.c: armor, accessories, a saddle and the
+    /// weapon slots count; ball and chain do not.
+    #[test]
+    fn only_worn_and_wielded_slots_count_as_worn() {
+        let mut objects = ObjectStore::default();
+        for (slot, worn) in [
+            (WornSlots::empty(), false),
+            (W_ARM, true),
+            (W_ARMU, true),
+            (W_RINGL, true),
+            (W_AMUL, true),
+            (W_TOOL, true),
+            (W_SADDLE, true),
+            (W_WEP, true),
+            (W_SWAPWEP, true),
+            (W_QUIVER, true),
+            (W_BALL, false),
+            (W_CHAIN, false),
+            (W_ART, false),
+        ] {
+            let object = put(&mut objects, DAGGER, |o| o.worn_mask = slot);
+            assert_eq!(objects.is_worn(object), worn, "{slot:?}");
+        }
+    }
+
+    /// C's inuse_classify() in invent.c: a rating from 1 (attached leash)
+    /// to 16 (amulet) and its heading; which ring is the off hand's depends
+    /// on handedness.
+    #[test]
+    fn things_in_use_rate_by_slot() {
+        let mut objects = ObjectStore::default();
+        let mut hero = Hero::default();
+        let classify =
+            |objects: &mut ObjectStore, hero: &Hero, kind, slot, change: fn(&mut Object)| {
+                let object = put(objects, kind, |o| {
+                    o.worn_mask = slot;
+                    change(o);
+                });
+                objects.in_use_classify(hero, object)
+            };
+        let none = WornSlots::empty();
+        let plain: fn(&mut Object) = |_| {};
+        let leashed: fn(&mut Object) = |o| o.corpse_species = 5;
+        assert_eq!(classify(&mut objects, &hero, LEASH, none, leashed), (1, 1));
+        assert_eq!(
+            classify(&mut objects, &hero, LEASH, W_WEP, leashed),
+            (12, 3)
+        );
+        assert_eq!(
+            classify(&mut objects, &hero, OIL_LAMP, none, |o| o.lit = true),
+            (2, 1)
+        );
+        for (slot, rating, heading) in [
+            (W_ARMU, 3, 2),
+            (W_ARMF, 4, 2),
+            (W_ARMG, 5, 2),
+            (W_ARMH, 6, 2),
+            (W_ARMS, 7, 2),
+            (W_ARMC, 8, 2),
+            (W_ARM, 9, 2),
+            (W_QUIVER, 10, 3),
+            (W_SWAPWEP, 11, 3),
+            (W_WEP, 12, 3),
+            (W_TOOL, 13, 4),
+            (W_RINGL, 14, 4),
+            (W_RINGR, 15, 4),
+            (W_AMUL, 16, 4),
+        ] {
+            assert_eq!(
+                classify(&mut objects, &hero, DAGGER, slot, plain),
+                (rating, heading),
+                "{slot:?}"
+            );
+        }
+        hero.handedness = 1;
+        assert_eq!(
+            classify(&mut objects, &hero, DAGGER, W_RINGR, plain),
+            (14, 4)
+        );
+        assert_eq!(
+            classify(&mut objects, &hero, DAGGER, W_RINGL, plain),
+            (15, 4)
+        );
+    }
+
+    /// The tie-breaking part of C's sortloot_cmp() in invent.c: blessed,
+    /// uncursed, cursed, unknown; greased first; less eroded first; known
+    /// erosion-proof first; then higher known enchantment, for types that
+    /// use it, unknown counting as -1000.
+    #[test]
+    fn loot_of_one_name_sorts_best_first() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let mut compare = |first: fn(&mut Object), second: fn(&mut Object), kind| {
+            let a = put(&mut objects, kind, first);
+            let b = put(&mut objects, kind, second);
+            objects.compare_loot_quality(&catalog, a, b)
+        };
+        let unknown: fn(&mut Object) = |_| {};
+        let blessed: fn(&mut Object) = |o| {
+            o.buc_known = true;
+            o.blessed = true;
+        };
+        let uncursed: fn(&mut Object) = |o| o.buc_known = true;
+        let cursed: fn(&mut Object) = |o| {
+            o.buc_known = true;
+            o.cursed = true;
+        };
+        assert_eq!(compare(blessed, uncursed, DAGGER), -1);
+        assert_eq!(compare(uncursed, blessed, DAGGER), 1);
+        assert_eq!(compare(cursed, unknown, DAGGER), -1);
+        assert_eq!(compare(unknown, blessed, DAGGER), 3);
+        assert_eq!(compare(|o| o.greased = true, unknown, DAGGER), -1);
+        assert_eq!(compare(|o| o.erosion = 2, |o| o.corrosion = 3, DAGGER), -1);
+        assert_eq!(compare(|o| o.corrosion = 3, unknown, DAGGER), 3);
+        assert_eq!(
+            compare(
+                |o| o.erosion_proof = true,
+                |o| {
+                    o.erosion_proof = true;
+                    o.erosion_proof_known = true;
+                },
+                DAGGER
+            ),
+            1
+        );
+        let plus_two: fn(&mut Object) = |o| {
+            o.known = true;
+            o.special = 2;
+        };
+        let minus_one: fn(&mut Object) = |o| {
+            o.known = true;
+            o.special = -1;
+        };
+        assert_eq!(compare(plus_two, minus_one, DAGGER), -3);
+        assert_eq!(compare(unknown, minus_one, DAGGER), 999);
+        // Food and types that do not use `known` ignore the enchantment.
+        assert_eq!(compare(plus_two, minus_one, EGG), 0);
+        assert_eq!(compare(plus_two, minus_one, BOULDER), 0);
+        assert_eq!(compare(unknown, unknown, DAGGER), 0);
+    }
+
+    /// C's check_for_puzzling_nonmerge() in invent.c: pairs of lettered
+    /// corpses of one species and different genders; a letter with no
+    /// corpse counts as a giant ant of no gender (UB-109).
+    #[test]
+    fn corpses_of_one_species_and_two_genders_are_puzzling() {
+        let mut objects = ObjectStore::default();
+        let mut context = Context::default();
+        let newt = i32::from(PM_NEWT.0);
+        let corpse = |objects: &mut ObjectStore, letter: u8, species, special| {
+            put(objects, CORPSE, |o| {
+                o.inventory_letter = letter as i8;
+                o.corpse_species = species;
+                o.special = special;
+            })
+        };
+        assert_eq!(context.mark_puzzling_corpses(&objects, None), 0);
+        let male = corpse(&mut objects, b'a', newt, 2);
+        let female = corpse(&mut objects, b'c', newt, 1);
+        let other_female = corpse(&mut objects, b'd', newt, 0);
+        let unlettered = corpse(&mut objects, b'#', newt, 2);
+        let head = chain(&mut objects, &[male, female, other_female, unlettered]);
+        // a with c and with d.
+        assert_eq!(context.mark_puzzling_corpses(&objects, head), 2);
+        assert_eq!(
+            context.loop_state.puzzling_letters,
+            1 << 26 | 1 << 28 | 1 << 29
+        );
+
+        let head = chain(&mut objects, &[female, other_female]);
+        assert_eq!(context.mark_puzzling_corpses(&objects, head), 0);
+        assert_eq!(context.loop_state.puzzling_letters, 0);
+
+        // A giant ant corpse differs from each of the 51 empty letters.
+        let ant = corpse(&mut objects, b'B', i32::from(PM_GIANT_ANT.0), 1);
+        let head = chain(&mut objects, &[ant]);
+        assert_eq!(context.mark_puzzling_corpses(&objects, head), 51);
+        assert_eq!(context.loop_state.puzzling_letters, (1 << 52) - 1);
+    }
+}
