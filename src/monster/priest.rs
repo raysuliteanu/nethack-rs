@@ -1086,6 +1086,66 @@ mod tests {
         assert_eq!(altar_alignment(4), 1);
     }
 
+    /// C's mon_aligntyp() in priest.c: a priest's shrine, a minion's own
+    /// alignment, else its type's, reduced to its sign with A_NONE kept.
+    #[test]
+    fn monsters_are_aligned_by_shrine_minion_or_type() {
+        use crate::monster::{MinionInfo, Monster, MonsterExtensions, PriestInfo};
+        let catalog = crate::game::Catalog::default();
+        let of_type = |species| Monster {
+            species,
+            ..Monster::default()
+        };
+        for (species, expected) in [
+            (PM_HILL_ORC, -1),
+            (PM_ALEAX, 1),
+            (PM_NEWT, 0),
+            (PM_WIZARD_OF_YENDOR, crate::game::A_NONE),
+        ] {
+            assert_eq!(
+                catalog.alignment_type_of(&of_type(species)),
+                expected,
+                "{species:?}"
+            );
+        }
+        let priest = Monster {
+            is_priest: true,
+            extensions: Some(Box::new(MonsterExtensions {
+                priest: Some(PriestInfo {
+                    shrine_alignment: -1,
+                    ..PriestInfo::default()
+                }),
+                ..MonsterExtensions::default()
+            })),
+            ..of_type(PM_ALIGNED_CLERIC)
+        };
+        assert_eq!(catalog.alignment_type_of(&priest), -1);
+        let minion = Monster {
+            is_minion: true,
+            extensions: Some(Box::new(MonsterExtensions {
+                minion: Some(MinionInfo {
+                    alignment: 5,
+                    ..MinionInfo::default()
+                }),
+                ..MonsterExtensions::default()
+            })),
+            ..of_type(PM_HILL_ORC)
+        };
+        assert_eq!(catalog.alignment_type_of(&minion), 1);
+        let renegade = Monster {
+            is_minion: true,
+            extensions: Some(Box::new(MonsterExtensions {
+                minion: Some(MinionInfo {
+                    alignment: crate::game::A_NONE,
+                    ..MinionInfo::default()
+                }),
+                ..MonsterExtensions::default()
+            })),
+            ..of_type(PM_ALEAX)
+        };
+        assert_eq!(catalog.alignment_type_of(&renegade), crate::game::A_NONE);
+    }
+
     #[test]
     fn no_temple_without_rooms() {
         let game = Game::new(1, 1);

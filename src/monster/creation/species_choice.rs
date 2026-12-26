@@ -504,3 +504,41 @@ impl Catalog {
             && monster_type.index != i32::from(PM_MAIL_DAEMON.0)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's mk_gen_ok() in makemon.c: refused for a status or generation
+    /// flag in the masks, for the four placeholder types, and for the mail
+    /// daemon.
+    #[test]
+    fn some_types_are_never_chosen_at_random() {
+        let mut catalog = Catalog::default();
+        let none = (SpeciesStatus::empty(), GenerationFlags::empty());
+        let ok = |catalog: &Catalog, species: Species, (vitals, generation)| {
+            catalog.can_generate(species.index(), vitals, generation)
+        };
+        assert!(ok(&catalog, PM_NEWT, none));
+        assert!(ok(&catalog, PM_HIGH_CLERIC, none));
+        assert!(!ok(
+            &catalog,
+            PM_HIGH_CLERIC,
+            (SpeciesStatus::empty(), G_NOGEN)
+        ));
+        assert!(!ok(&catalog, PM_MEDUSA, (SpeciesStatus::empty(), G_UNIQ)));
+        assert!(ok(
+            &catalog,
+            PM_NEWT,
+            (SpeciesStatus::empty(), G_NOGEN | G_UNIQ)
+        ));
+        for placeholder in [PM_ORC, PM_GIANT, PM_ELF, PM_HUMAN] {
+            assert!(!ok(&catalog, placeholder, none), "{placeholder:?}");
+        }
+        assert!(!ok(&catalog, PM_MAIL_DAEMON, none));
+
+        catalog.monster_vitals[PM_NEWT.index()].flags = G_GENOD;
+        assert!(!ok(&catalog, PM_NEWT, (G_GONE, GenerationFlags::empty())));
+        assert!(ok(&catalog, PM_NEWT, none));
+    }
+}
