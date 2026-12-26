@@ -2746,3 +2746,278 @@ enum WearProblem {
     /// The hero's horns are in the way.
     Horns,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+    use crate::object::worn::HeroWorn;
+
+    /// C's armcat_to_wornmask() in worn.c: each armor category's slot,
+    /// and none (0) for any other number.
+    #[test]
+    fn armor_categories_have_their_slots() {
+        for (category, slot) in [
+            (ARM_SUIT, Some(W_ARM)),
+            (ARM_SHIELD, Some(W_ARMS)),
+            (ARM_HELM, Some(W_ARMH)),
+            (ARM_GLOVES, Some(W_ARMG)),
+            (ARM_BOOTS, Some(W_ARMF)),
+            (ARM_CLOAK, Some(W_ARMC)),
+            (ARM_SHIRT, Some(W_ARMU)),
+            (7, None),
+            (-1, None),
+        ] {
+            assert_eq!(
+                ArmorSlot::of_armor_category(category).map(ArmorSlot::mask),
+                slot,
+                "{category}"
+            );
+        }
+    }
+
+    /// C's hard_helmet() in do_wear.c: a helmet of metal (iron to
+    /// mithril) or of glass, which can crack; no other object.
+    #[test]
+    fn metal_and_glass_helmets_are_hard() {
+        let catalog = Catalog::default();
+        let mut store = ObjectStore::default();
+        assert!(!store.hard_helmet(&catalog, None));
+        for (i, (kind, hard)) in [
+            (HELMET, true),
+            (ORCISH_HELM, true),
+            (DWARVISH_IRON_HELM, true),
+            (DENTED_POT, true),
+            (HELM_OF_TELEPATHY, true),
+            (HELM_OF_BRILLIANCE, true),
+            (ELVEN_LEATHER_HELM, false),
+            (FEDORA, false),
+            (CORNUTHAUM, false),
+            (DUNCE_CAP, false),
+            (GAUNTLETS_OF_POWER, false),
+            (LONG_SWORD, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let object = store.insert(Object {
+                id: i as u32 + 1,
+                kind,
+                class: catalog.object_types.types[kind.index()].class,
+                quantity: 1,
+                ..Object::default()
+            });
+            assert_eq!(store.hard_helmet(&catalog, Some(object)), hard, "{kind:?}");
+        }
+    }
+
+    const CLOAK: ObjectId = ObjectId(1);
+    const SUIT: ObjectId = ObjectId(2);
+    const SHIRT: ObjectId = ObjectId(3);
+    const GLOVES: ObjectId = ObjectId(4);
+    const LEFT_RING: ObjectId = ObjectId(5);
+    const RIGHT_RING: ObjectId = ObjectId(6);
+    const HELMET_WORN: ObjectId = ObjectId(7);
+
+    /// Seven objects standing for worn things, with ids from 1; those in
+    /// `known_cursed` are cursed and known to be.
+    fn worn_things(known_cursed: &[ObjectId]) -> ObjectStore {
+        let mut store = ObjectStore::default();
+        for id in 1..=7 {
+            let cursed = known_cursed.contains(&ObjectId(id));
+            store.insert(Object {
+                id,
+                cursed,
+                buc_known: cursed,
+                worn_mask: W_ARMOR,
+                quantity: 1,
+                ..Object::default()
+            });
+        }
+        store
+    }
+
+    /// The hero wears what `worn` says.
+    fn wearing(worn: HeroWorn) -> HeroExtras {
+        HeroExtras {
+            worn,
+            ..HeroExtras::default()
+        }
+    }
+
+    /// C's inaccessible_equipment() in do_wear.c: a cloak covers the suit,
+    /// a suit or a cloak covers the shirt, and gloves cover the rings;
+    /// when only known curses count, only a cover known to be cursed does.
+    #[test]
+    fn worn_things_can_be_covered_by_others() {
+        let everything = HeroWorn {
+            cloak: Some(CLOAK),
+            body_armor: Some(SUIT),
+            shirt: Some(SHIRT),
+            gloves: Some(GLOVES),
+            left_ring: Some(LEFT_RING),
+            right_ring: Some(RIGHT_RING),
+            helmet: Some(HELMET_WORN),
+            ..HeroWorn::default()
+        };
+        let no_cloak = HeroWorn {
+            cloak: None,
+            ..everything
+        };
+        let shirt_and_cloak = HeroWorn {
+            body_armor: None,
+            ..everything
+        };
+        let bare = HeroWorn {
+            cloak: None,
+            body_armor: None,
+            gloves: None,
+            ..everything
+        };
+        // (worn, known cursed, object, only if known cursed, covered)
+        let cases = [
+            (everything, &[][..], SUIT, false, true),
+            (no_cloak, &[], SUIT, false, false),
+            (everything, &[], SHIRT, false, true),
+            (no_cloak, &[], SHIRT, false, true),
+            (shirt_and_cloak, &[], SHIRT, false, true),
+            (bare, &[], SHIRT, false, false),
+            (everything, &[], LEFT_RING, false, true),
+            (everything, &[], RIGHT_RING, false, true),
+            (bare, &[], LEFT_RING, false, false),
+            (everything, &[], HELMET_WORN, false, false),
+            (everything, &[], CLOAK, false, false),
+            (everything, &[], SUIT, true, false),
+            (everything, &[CLOAK], SUIT, true, true),
+            (everything, &[SUIT], SHIRT, true, true),
+            (everything, &[CLOAK], SHIRT, true, true),
+            (everything, &[SHIRT], SHIRT, true, false),
+            (everything, &[GLOVES], LEFT_RING, true, true),
+            (everything, &[], RIGHT_RING, true, false),
+        ];
+        for (worn, known_cursed, object, only_known, covered) in cases {
+            let objects = worn_things(known_cursed);
+            assert_eq!(
+                wearing(worn).inaccessible_equipment(&objects, object, only_known),
+                covered,
+                "{object:?} known cursed {known_cursed:?} only those {only_known}, {worn:?}"
+            );
+        }
+        // C checks that the cover is known to be cursed, not just cursed.
+        let mut objects = worn_things(&[]);
+        objects.get_mut(CLOAK).cursed = true;
+        assert!(!wearing(everything).inaccessible_equipment(&objects, SUIT, true));
+    }
+
+    /// C's count_worn_stuff() in do_wear.c: helmet, shield, gloves, boots
+    /// and only the outermost of cloak, suit and shirt count as armor,
+    /// rings, amulet and blindfold as accessories; the last of each counted
+    /// is the one taken off when it is the only one.
+    #[test]
+    fn worn_stuff_counts_only_the_outermost_body_armor() {
+        let (helmet, shield, boots) = (Some(ObjectId(11)), Some(ObjectId(12)), Some(ObjectId(13)));
+        let (amulet, blindfold) = (Some(ObjectId(14)), Some(ObjectId(15)));
+        let cases = [
+            (HeroWorn::default(), (0, 0, None), None),
+            (
+                HeroWorn {
+                    shirt: Some(SHIRT),
+                    ..HeroWorn::default()
+                },
+                (1, 0, Some(SHIRT)),
+                None,
+            ),
+            (
+                HeroWorn {
+                    shirt: Some(SHIRT),
+                    body_armor: Some(SUIT),
+                    ..HeroWorn::default()
+                },
+                (1, 0, Some(SUIT)),
+                None,
+            ),
+            (
+                HeroWorn {
+                    helmet,
+                    gloves: Some(GLOVES),
+                    cloak: Some(CLOAK),
+                    body_armor: Some(SUIT),
+                    shirt: Some(SHIRT),
+                    left_ring: Some(LEFT_RING),
+                    amulet,
+                    ..HeroWorn::default()
+                },
+                (3, 2, Some(CLOAK)),
+                amulet,
+            ),
+            (
+                HeroWorn {
+                    helmet,
+                    boots,
+                    shield,
+                    right_ring: Some(RIGHT_RING),
+                    blindfold,
+                    ..HeroWorn::default()
+                },
+                (3, 2, boots),
+                blindfold,
+            ),
+        ];
+        for (worn, (armor, accessories, last_armor), last_accessory) in cases {
+            let extras = wearing(worn);
+            assert_eq!(
+                extras.count_worn_stuff(false),
+                (armor, accessories, last_armor),
+                "{worn:?}"
+            );
+            assert_eq!(
+                extras.count_worn_stuff(true),
+                (armor, accessories, last_accessory),
+                "{worn:?}"
+            );
+        }
+    }
+
+    /// C's wearing_armor() in invent.c: any of the seven armor slots in
+    /// use; accessories do not count.
+    #[test]
+    fn wearing_armor_means_any_armor_slot() {
+        let some = Some(ObjectId(1));
+        for (worn, armored) in [
+            (HeroWorn::default(), false),
+            (
+                HeroWorn {
+                    amulet: some,
+                    left_ring: some,
+                    blindfold: some,
+                    weapon: some,
+                    ..HeroWorn::default()
+                },
+                false,
+            ),
+            (
+                HeroWorn {
+                    shirt: some,
+                    ..HeroWorn::default()
+                },
+                true,
+            ),
+            (
+                HeroWorn {
+                    shield: some,
+                    ..HeroWorn::default()
+                },
+                true,
+            ),
+            (
+                HeroWorn {
+                    boots: some,
+                    ..HeroWorn::default()
+                },
+                true,
+            ),
+        ] {
+            assert_eq!(wearing(worn).wears_armor(), armored, "{worn:?}");
+        }
+    }
+}
