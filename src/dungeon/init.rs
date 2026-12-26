@@ -887,4 +887,122 @@ mod tests {
                 .any(|level| level.definition.name == "Arc-strt")
         );
     }
+    /// C's pick_level() in dungeon.c: the `nth` level still free, counting
+    /// from 0 and skipping level 0.
+    #[test]
+    fn pick_level_counts_only_the_free_levels() {
+        let mut map = [false; (super::MAX_LEVEL + 1) as usize];
+        for level in [0, 3, 5, 9] {
+            map[level] = true;
+        }
+        let cases = [(0, Some(3)), (1, Some(5)), (2, Some(9)), (3, None)];
+        for (nth, level) in cases {
+            assert_eq!(super::pick_level(&map, nth).ok(), level, "nth {nth}");
+        }
+    }
+
+    /// C's branch_val() in insert_branch() in dungeon.c: a branch sorts by
+    /// its first end, then by its second, each as dungeon * 33 + level.
+    #[test]
+    fn branches_sort_by_their_first_end_then_their_second() {
+        use super::{Branch, BranchType};
+        use crate::dungeon::LevelAddress;
+        let branch = |d1, l1, d2, l2| Branch {
+            id: 0,
+            kind: BranchType::Stair,
+            end1: LevelAddress {
+                dungeon: d1,
+                level: l1,
+            },
+            end2: LevelAddress {
+                dungeon: d2,
+                level: l2,
+            },
+            end1_up: false,
+        };
+        let cases = [
+            (branch(0, 0, 0, 0), 0),
+            (branch(0, 2, 2, 1), 2 * 17 * 33 + 2 * 33 + 1),
+            (branch(1, 0, 0, 0), 33 * 17 * 33),
+            (branch(0, 32, 16, 32), 32 * 17 * 33 + 16 * 33 + 32),
+        ];
+        for (branch, key) in cases {
+            assert_eq!(super::branch_key(&branch), key, "{branch:?}");
+        }
+        // The largest second end stays below the next first end.
+        assert!(super::branch_key(&branch(0, 32, 16, 32)) < super::branch_key(&branch(1, 0, 0, 0)));
+    }
+
+    /// C's init_level() in dungeon.c: a special level with no alignment of
+    /// its own takes `(dungeon flags & D_ALIGN_MASK) >> 4`, but the
+    /// dungeon's flags hold only TOWN to UNCONNECTED, so only UNCONNECTED
+    /// (0x10) gives an alignment, AM_CHAOTIC, and the dungeon's own
+    /// alignment is never used.
+    #[test]
+    fn a_special_level_takes_its_alignment_from_the_dungeon_flag_bits() {
+        use crate::dungeon::{Alignment, DungeonDefinition, LevelFlags};
+        let definition = |flags: LevelFlags| DungeonDefinition {
+            name: "The Dungeons of Doom".to_owned(),
+            bone_id: None,
+            proto_file: None,
+            fill_level: None,
+            theme_rooms: None,
+            base: 0,
+            range: 0,
+            entry: 0,
+            chance: 100,
+            flags,
+        };
+        let cases = [
+            (LevelFlags::default(), None),
+            (
+                LevelFlags {
+                    unconnected: true,
+                    ..LevelFlags::default()
+                },
+                Some(Alignment::Chaotic),
+            ),
+            (
+                LevelFlags {
+                    town: true,
+                    hellish: true,
+                    maze_like: true,
+                    rogue_like: true,
+                    ..LevelFlags::default()
+                },
+                None,
+            ),
+            (
+                LevelFlags {
+                    alignment: Some(Alignment::Lawful),
+                    ..LevelFlags::default()
+                },
+                None,
+            ),
+        ];
+        for (flags, alignment) in cases {
+            assert_eq!(
+                super::dungeon_alignment_fallback(&definition(flags)),
+                alignment,
+                "{flags:?}"
+            );
+        }
+    }
+
+    /// The AM_* masks of align.h: unaligned is AM_NONE, then chaotic 1,
+    /// neutral 2 and lawful 4.
+    #[test]
+    fn alignments_are_stored_as_c_masks() {
+        use crate::dungeon::Alignment;
+        let cases = [
+            (None, 0),
+            (Some(Alignment::Unaligned), 0),
+            (Some(Alignment::Chaotic), 1),
+            (Some(Alignment::Neutral), 2),
+            (Some(Alignment::Lawful), 4),
+        ];
+        for (alignment, mask) in cases {
+            assert_eq!(super::alignment_mask(alignment), mask, "{alignment:?}");
+        }
+    }
 }
