@@ -391,3 +391,157 @@ impl Game {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BACKGROUND: Terrain = Terrain::Stone;
+    const FOREGROUND: Terrain = Terrain::Room;
+
+    /// A level with `pattern` ('#' for the foreground) drawn from (10, 4).
+    fn cave(pattern: &[&str]) -> Level {
+        let mut level = Level::default();
+        for (row, line) in pattern.iter().enumerate() {
+            for (column, c) in line.bytes().enumerate() {
+                if c == b'#' {
+                    level.set_terrain_at(10 + column as i16, 4 + row as i16, FOREGROUND);
+                }
+            }
+        }
+        level
+    }
+
+    fn drawn(level: &Level, rows: usize, columns: usize) -> Vec<String> {
+        (0..rows as i16)
+            .map(|row| {
+                (0..columns as i16)
+                    .map(|column| {
+                        if level.terrain_on_map(10 + column, 4 + row) == FOREGROUND {
+                            '#'
+                        } else {
+                            '.'
+                        }
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    const PATTERN: [&str; 6] = [
+        "........", ".##.#...", ".#.###..", "..####..", ".#..#.#.", "........",
+    ];
+
+    /// C's get_map() in mkmap.c, as the neighbour count of pass_one() and
+    /// the others uses it: column 0, the last column, the last row and
+    /// anything off the map read as background, whatever is there.
+    #[test]
+    fn neighbours_outside_the_cave_area_count_as_background() {
+        let mut level = Level::default();
+        for x in 0..COLNO as i16 {
+            for y in 0..ROWNO as i16 {
+                level.set_terrain_at(x, y, FOREGROUND);
+            }
+        }
+        let cases = [
+            ((10, 5), 8),
+            ((78, 19), 3),
+            ((1, 0), 3),
+            ((2, 1), 8),
+            ((78, 1), 5),
+        ];
+        for ((x, y), count) in cases {
+            assert_eq!(
+                level.count_neighbors(x, y, BACKGROUND, FOREGROUND),
+                count,
+                "({x}, {y})"
+            );
+        }
+        assert_eq!(level.get_map(WIDTH + 1, 5, BACKGROUND), BACKGROUND);
+        assert_eq!(level.get_map(5, HEIGHT, BACKGROUND), BACKGROUND);
+        assert_eq!(level.get_map(WIDTH, HEIGHT - 1, BACKGROUND), FOREGROUND);
+    }
+
+    /// C's pass_one() in mkmap.c: column by column, a square with two
+    /// foreground neighbours or fewer becomes background and one with five
+    /// or more foreground, in place, so that squares already changed count
+    /// for those after them. Expected maps come from running C's loop on
+    /// the pattern.
+    #[test]
+    fn the_first_cave_pass_changes_squares_in_place() {
+        let mut level = cave(&PATTERN);
+        level.pass_one(BACKGROUND, FOREGROUND);
+        assert_eq!(
+            drawn(&level, 6, 8),
+            [
+                "........", "....#...", "...###..", "...###..", "....#...", "........"
+            ]
+        );
+    }
+
+    /// C's pass_two() and pass_three() in mkmap.c: both count on the map
+    /// as it was before the pass; the second clears squares with exactly
+    /// five foreground neighbours, the third those with fewer than three.
+    #[test]
+    fn the_later_cave_passes_count_on_the_map_before_them() {
+        let mut level = cave(&PATTERN);
+        level.pass_two_three(BACKGROUND, FOREGROUND, false);
+        assert_eq!(
+            drawn(&level, 6, 8),
+            [
+                "........", ".##.#...", ".#.###..", "..#.#...", ".#..#.#.", "........"
+            ]
+        );
+        let mut level = cave(&PATTERN);
+        level.pass_two_three(BACKGROUND, FOREGROUND, true);
+        assert_eq!(
+            drawn(&level, 6, 8),
+            [
+                "........", "..#.#...", ".#.###..", "..####..", "....#...", "........"
+            ]
+        );
+    }
+    /// C's wallify_map() in sp_lev.c: in the area, stone beside a room
+    /// square or a cross wall becomes a wall, horizontal when that square is
+    /// in another row; walls made in the pass do not count, and the last row
+    /// of the area does not look below itself (it does look above the
+    /// first). Expected map from running C's loop on the pattern.
+    #[test]
+    fn wallify_walls_in_room_squares_within_the_area() {
+        let pattern = [
+            ".......", ".......", "..RR...", ".....X.", ".......", "R......",
+        ];
+        let mut level = Level::default();
+        for (row, line) in pattern.iter().enumerate() {
+            for (column, c) in line.bytes().enumerate() {
+                let terrain = match c {
+                    b'R' => Terrain::Room,
+                    b'X' => Terrain::CrossWall,
+                    _ => continue,
+                };
+                level.set_terrain_at(10 + column as i16, 3 + row as i16, terrain);
+            }
+        }
+        level.wallify_map(11, 4, 15, 7);
+        let drawn: Vec<String> = (3..9)
+            .map(|y| {
+                (10..17)
+                    .map(|x| match level.terrain_on_map(x, y) {
+                        Terrain::Stone => 'S',
+                        Terrain::Room => 'R',
+                        Terrain::CrossWall => 'X',
+                        Terrain::HorizontalWall => '-',
+                        Terrain::VerticalWall => '|',
+                        other => unreachable!("wallify_map() makes only walls, not {other:?}"),
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            drawn,
+            [
+                "SSSSSSS", "S----SS", "S|RR|-S", "S----XS", "SSSS--S", "RSSSSSS"
+            ]
+        );
+    }
+}
