@@ -102,6 +102,9 @@ pub struct DigInfo {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TinInfo {
     pub tin: Option<ObjectId>,
+    /// Stays when `tin` is cleared because the tin's level or the game is
+    /// saved: reading the tin back finds it by this id, so the two are
+    /// not one field.
     /// C: svc.context.tin.o_id
     pub tin_id: u32,
     /// C: svc.context.tin.usedtime
@@ -114,6 +117,9 @@ pub struct TinInfo {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BookInfo {
     pub book: Option<ObjectId>,
+    /// Stays when `book` is cleared because the book's level or the game
+    /// is saved: reading the book back finds it by this id. C also clears
+    /// it alone, for a book that has gone blank. The two are not one field.
     /// C: svc.context.spbook.o_id
     pub book_id: u32,
     pub delay: i8,
@@ -144,6 +150,9 @@ impl TakeoffInfo {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MealInfo {
     pub piece: Option<ObjectId>,
+    /// Stays when `piece` is cleared because the food's level or the game
+    /// is saved: reading the food back finds it by this id, so the two
+    /// are not one field.
     /// C: svc.context.victual.o_id
     pub piece_id: u32,
     /// C: svc.context.victual.usedtime
@@ -199,6 +208,9 @@ pub struct WarningTypeInfo {
 pub struct PolearmInfo {
     /// C: svc.context.polearm.hitmon
     pub hit_monster: Option<MonsterId>,
+    /// Not `hit_monster`'s id: C sets it only when the monster's level is
+    /// saved and never clears it, so a monster that is no longer the
+    /// target becomes it again when its level is read back.
     /// C: svc.context.polearm.m_id
     pub monster_id: u32,
 }
