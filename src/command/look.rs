@@ -1,10 +1,12 @@
 // Part of nethack-rs, a modified version of NetHack 5.0.1, rewritten in Rust
-// from 2026. This file is derived from pager.c, do_name.c and mkobj.c. The Git
-// history records each change and its date.
+// from 2026. This file is derived from pager.c, do_name.c, hacklib.c and
+// mkobj.c. The Git history records each change and its date.
 //
 // Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985.
 // Copyright (c) Robert Patrick Rankin, 2018.
 // Copyright (c) Pasi Kallinen, 2018.
+// Copyright (c) Michael Allison, 2007.
+// Copyright (c) Robert Patrick Rankin, 1991
 // Copyright (c) Derek S. Ray, 2015.
 // NetHack may be freely redistributed.  See license for details.
 
@@ -25,7 +27,6 @@ use crate::monster::creation::{
     APPEARANCE_SEEN_CLOSE,
 };
 use crate::object::names::grammar::an;
-use crate::program::Program;
 use nethack_data::support::coord::Coord;
 use nethack_data::support::util::{chebyshev_distance, find_substring_ignore_case};
 use nethack_data::tables::ObjectTypeId;
@@ -1914,68 +1915,193 @@ impl Game {
         without_asking: bool,
         called: &mut Option<String>,
     ) {
+        self.consult_encyclopedia(name, typed, without_asking, false, called);
+    }
+
+    /// Whether the game's encyclopedia has an entry for `name`.
+    /// C: pager.c:ia_checkfile()
+    pub(super) fn check_file_has(&mut self, name: &str) -> bool {
+        self.consult_encyclopedia(name, false, true, true, &mut None)
+    }
+
+    /// Looks up `name` in the encyclopedia, as [`Game::look_up`]; whether an
+    /// entry was found that the player wanted to see. With `ia_checking`,
+    /// only whether there is one.
+    /// C: pager.c:checkfile()
+    fn consult_encyclopedia(
+        &mut self,
+        name: &str,
+        typed: bool,
+        without_asking: bool,
+        ia_checking: bool,
+        called: &mut Option<String>,
+    ) -> bool {
+        let Some(file) = self.program.data_file("data") else {
+            self.print_message("Cannot open 'data' file!");
+            return false;
+        };
         let Some((names, other)) = self.catalog.look_up_names(name) else {
-            return;
+            return false;
         };
         if let (Some(called), Some(name)) = (called.as_mut(), &names.called) {
             called.clone_from(name);
         }
-        let mut shown = None;
+        let mut found = false;
+        let mut first_place = None;
         let passes = if other == names.name { 0..1 } else { 0..2 };
         for pass in passes.rev() {
             let wanted = if pass == 1 { &other } else { &names.name };
-            let Some(entry) = self.program.encyclopedia_entry(wanted) else {
-                if typed && pass == 0 && shown.is_none() {
+            let entry = match encyclopedia_entry(&file, wanted) {
+                Ok(entry) => entry,
+                Err(problem) => {
+                    self.impossible(problem.text());
+                    return found;
+                }
+            };
+            let Some((place, count)) = entry else {
+                if typed && pass == 0 && first_place.is_none() {
                     self.print_message("You don't have any information on those things.");
                 }
                 continue;
             };
-            let place = entry.start;
-            if shown == Some(place) {
-                return; // The same entry again.
+            if pass == 1 {
+                first_place = Some(place);
+            } else if first_place == Some(place) {
+                return found; // The same entry again.
             }
-            shown = Some(place);
             if !typed && !without_asking && !self.ask_for_more_info(wanted) {
                 continue;
             }
-            let file = self.program.data_file("data.base").expect(
-                "the encyclopedia is installed, until checkfile()'s report of it is ported",
-            );
+            found = true;
+            if ia_checking {
+                return found;
+            }
+            // The library's seek keeps within the file.
+            let mut position = place.clamp(0, file.len() as i64) as usize;
             let window = self
                 .window
                 .create_window(crate::interface::window::WindowKind::Menu);
-            for line in file[entry].split(|&c| c == b'\n') {
-                if line.first() == Some(&b'#') {
-                    continue;
-                }
-                // Text in 'data' file is indented with a tab or 8 spaces.
-                let line = match line {
-                    [b'\t', rest @ ..] => rest,
-                    _ => {
-                        let spaces = line.iter().take(8).take_while(|&&c| c == b' ').count();
-                        &line[spaces..]
-                    }
+            for _ in 0..count {
+                let Some(text) = encyclopedia_text_line(&file, &mut position) else {
+                    self.impossible(EncyclopediaError::Damaged.text());
+                    self.destroy_window(window);
+                    return found;
                 };
-                let text = nethack_data::support::util::expand_tabs(line);
                 let text = String::from_utf8_lossy(&text).into_owned();
                 self.window.put_string(window, TextAttribute::NONE, &text);
             }
             self.window.display_window(window, false);
             self.destroy_window(window);
         }
+        found
     }
 }
 
-impl Program {
-    /// Whether the game's encyclopedia has an entry for `name`.
-    /// C: pager.c:checkfile(), with chkfilIaCheck
-    pub(super) fn check_file_has(&mut self, catalog: &Catalog, name: &str) -> bool {
-        let Some((names, other)) = catalog.look_up_names(name) else {
-            return false;
-        };
-        self.encyclopedia_entry(&other).is_some()
-            || (other != names.name && self.encyclopedia_entry(&names.name).is_some())
+/// What is wrong with the encyclopedia, as C finds it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EncyclopediaError {
+    /// It has no second line.
+    Unreadable,
+    /// It is not as `makedefs` writes it.
+    Damaged,
+}
+
+impl EncyclopediaError {
+    /// What C's impossible() says of it.
+    fn text(self) -> &'static str {
+        match self {
+            Self::Unreadable => "can't read 'data' file",
+            Self::Damaged => "'data' file in wrong format or corrupted",
+        }
     }
+}
+
+/// `line` without its newline and a carriage return before it, if it has a
+/// newline.
+/// C: hacklib.c:strip_newline()
+fn without_newline(line: &[u8]) -> Option<&[u8]> {
+    let newline = line.iter().position(|&c| c == b'\n')?;
+    let line = &line[..newline];
+    Some(line.strip_suffix(b"\r").unwrap_or(line))
+}
+
+/// Where in the encyclopedia file `file` (C's `data`) the text of the first
+/// entry with a key that matches `name` is, and how many lines it has;
+/// `None` if no key matches. A key that starts with `~` keeps the entry
+/// from matching.
+/// C: pager.c:checkfile()
+fn encyclopedia_entry(file: &[u8], name: &str) -> Result<Option<(i64, i32)>, EncyclopediaError> {
+    use crate::rumors::{BUFSZ, read_line, scan_integer};
+    let mut position = 0;
+    // Skip the first record; read the second, the start of the texts.
+    read_line(file, &mut position, BUFSZ).ok_or(EncyclopediaError::Unreadable)?;
+    let header = read_line(file, &mut position, BUFSZ).ok_or(EncyclopediaError::Unreadable)?;
+    let text_start = scan_integer(&header, &mut 0, 16, 8)
+        .filter(|&start| start != 0)
+        .ok_or(EncyclopediaError::Damaged)?;
+    let mut skipping = false;
+    let mut found = false;
+    while let Some(line) = read_line(file, &mut position, BUFSZ) {
+        match line[0] {
+            b'.' => break, // Past the last entry.
+            // A number ends the keys of an entry.
+            b'0'..=b'9' => skipping = false,
+            _ if skipping => {}
+            _ => {
+                let key = without_newline(&line).ok_or(EncyclopediaError::Damaged)?;
+                let (skip, key) = match key.strip_prefix(b"~") {
+                    Some(key) => (true, key),
+                    None => (false, key),
+                };
+                if nethack_data::support::string_util::pattern_match(key, name.as_bytes()) {
+                    if skip {
+                        skipping = true;
+                        continue;
+                    }
+                    found = true;
+                    break;
+                }
+            }
+        }
+    }
+    if !found {
+        return Ok(None);
+    }
+    // Skip over other possible matches for the info.
+    let place = loop {
+        let line = read_line(file, &mut position, BUFSZ).ok_or(EncyclopediaError::Damaged)?;
+        if line[0].is_ascii_digit() {
+            break line;
+        }
+    };
+    // sscanf(buf, "%ld,%d\n", &entry_offset, &entry_count) == 2
+    let mut at = 0;
+    let offset = scan_integer(&place, &mut at, 10, usize::MAX).ok_or(EncyclopediaError::Damaged)?;
+    if place.get(at) != Some(&b',') {
+        return Err(EncyclopediaError::Damaged);
+    }
+    at += 1;
+    let count = scan_integer(&place, &mut at, 10, usize::MAX).ok_or(EncyclopediaError::Damaged)?;
+    Ok(Some((
+        (text_start as u64 as i64).wrapping_add(offset),
+        count as i32,
+    )))
+}
+
+/// The next line of an entry's text in the encyclopedia file, without the
+/// tab or up to 8 spaces it is indented with, and its tabs expanded; `None`
+/// if it is not as `makedefs` writes it.
+/// C: pager.c:checkfile()
+fn encyclopedia_text_line(file: &[u8], position: &mut usize) -> Option<Vec<u8>> {
+    let line = crate::rumors::read_line(file, position, crate::rumors::BUFSZ)?;
+    let line = without_newline(&line)?;
+    let text = match line {
+        [b'\t', rest @ ..] => rest,
+        [b' ', ..] => &line[line.iter().take(8).take_while(|&&c| c == b' ').count()..],
+        [] => line, // Empty lines are ok.
+        _ => return None,
+    };
+    Some(nethack_data::support::util::expand_tabs(text))
 }
 
 impl Catalog {
@@ -2003,44 +2129,6 @@ impl Catalog {
             }
         };
         Some((names, other))
-    }
-}
-
-impl Program {
-    /// Where in the encyclopedia the text is of the first entry with a key
-    /// that matches `name`.
-    /// C: pager.c:checkfile()
-    fn encyclopedia_entry(&mut self, name: &str) -> Option<std::ops::Range<usize>> {
-        let file = self
-            .data_file("data.base")
-            .expect("the encyclopedia is installed, until checkfile()'s report of it is ported");
-        let matches =
-            |key: &[u8]| nethack_data::support::string_util::pattern_match(key, name.as_bytes());
-        let mut found = false;
-        let mut skipping = false;
-        let mut text: Option<std::ops::Range<usize>> = None;
-        let mut start = 0;
-        for line in file.split_inclusive(|&c| c == b'\n') {
-            let end = start + line.len();
-            let line = line.strip_suffix(b"\n").unwrap_or(line);
-            match line.first() {
-                Some(b'#') => {}
-                // An entry's text ends its keys.
-                None | Some(b'\t' | b' ') => {
-                    skipping = false;
-                    if found {
-                        let line_end = start + line.len();
-                        text = Some(text.map_or(start, |t| t.start)..line_end);
-                    }
-                }
-                Some(_) if text.is_some() => break,
-                Some(_) if found || skipping => {}
-                Some(b'~') => skipping = matches(&line[1..]),
-                Some(_) => found = matches(line),
-            }
-            start = end;
-        }
-        text
     }
 }
 
@@ -2184,5 +2272,133 @@ mod tests {
                 "{name:?}"
             );
         }
+    }
+
+    /// An encyclopedia as makedefs builds it: "ant" (and "bee", which a "~"
+    /// key keeps from matching "bee*"), then "cat" with two lines.
+    fn small_encyclopedia() -> Vec<u8> {
+        let index = "ant\n~bee\nbee*\n0,2\ncat\n8,2\n.\n17,0\n";
+        let head = "#\tThis data file is generated by 'makedefs'.  Do not edit. \n";
+        let start = head.len() + "00000000\n".len() + index.len();
+        format!("{head}{start:08x}\n{index}\tA.\n\tB.\n\tC.\n  \tD\n").into_bytes()
+    }
+
+    /// C's checkfile() in pager.c: the keys before a line number name an
+    /// entry; a key that starts with "~" keeps a name from matching.
+    #[test]
+    fn encyclopedia_entries_are_found_by_their_keys() {
+        let file = small_encyclopedia();
+        let start = file.len() as i64 - 17;
+        assert_eq!(encyclopedia_entry(&file, "ant"), Ok(Some((start, 2))));
+        assert_eq!(encyclopedia_entry(&file, "cat"), Ok(Some((start + 8, 2))));
+        assert_eq!(encyclopedia_entry(&file, "bee"), Ok(None));
+        assert_eq!(encyclopedia_entry(&file, "beetle"), Ok(Some((start, 2))));
+        assert_eq!(encyclopedia_entry(&file, "dog"), Ok(None));
+        let mut position = (start + 8) as usize;
+        assert_eq!(
+            encyclopedia_text_line(&file, &mut position),
+            Some(b"C.".to_vec())
+        );
+        // Up to 8 spaces are taken for a tab, and later tabs are expanded.
+        assert_eq!(
+            encyclopedia_text_line(&file, &mut position),
+            Some(b"        D".to_vec())
+        );
+    }
+
+    /// C's checkfile() in pager.c: a file without a second line cannot be
+    /// read; one whose start of the texts, line numbers or texts are not
+    /// makedefs' is in the wrong format.
+    #[test]
+    fn a_damaged_encyclopedia_is_found_out_as_c_finds_it() {
+        use EncyclopediaError::{Damaged, Unreadable};
+        let file = small_encyclopedia();
+        let text = String::from_utf8(file.clone()).expect("ASCII");
+        assert_eq!(encyclopedia_entry(b"# one line\n", "ant"), Err(Unreadable));
+        assert_eq!(
+            encyclopedia_entry(b"#\n00000000\nant\n", "ant"),
+            Err(Damaged)
+        );
+        assert_eq!(encyclopedia_entry(b"#\nnone\nant\n", "ant"), Err(Damaged));
+        let damaged = |from: &str, to: &str| text.replacen(from, to, 1).into_bytes();
+        // Only the line numbers of a matching entry are read.
+        assert_eq!(
+            encyclopedia_entry(&damaged("8,2", "x"), "ant"),
+            Ok(Some((file.len() as i64 - 17, 2)))
+        );
+        assert_eq!(
+            encyclopedia_entry(&damaged("8,2", "8;2"), "cat"),
+            Err(Damaged)
+        );
+        assert_eq!(
+            encyclopedia_entry(&damaged("8,2\n.\n17,0\n", ""), "cat"),
+            Err(Damaged)
+        );
+        // A key line is read only up to its end.
+        assert_eq!(encyclopedia_entry(b"#\n0000000a\nant", "ant"), Err(Damaged));
+        let mut position = 0;
+        assert_eq!(encyclopedia_text_line(b"no indent\n", &mut position), None);
+        position = 0;
+        assert_eq!(encyclopedia_text_line(b"\tno newline", &mut position), None);
+    }
+
+    /// C's do_data() in makedefs.c, compared with the `data` file built by
+    /// C from the same `data.base`.
+    #[cfg(not(miri))]
+    #[test]
+    fn the_encyclopedia_is_built_as_makedefs_builds_it() {
+        let source =
+            std::fs::read(std::path::Path::new(crate::REFERENCE_DAT_DIR).join("data.base"))
+                .expect("the reference data.base");
+        let built = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/data/archive/data"))
+            .expect("the installed data");
+        assert!(crate::rumors::encyclopedia_file(&source) == built);
+    }
+
+    /// C's checkfile() in pager.c: without the 'data' file it says so,
+    /// before anything else; with one in the wrong format, impossible()
+    /// says so and the window is taken away. A whole game is needed for
+    /// the messages and the data directory.
+    #[cfg(not(miri))]
+    #[test]
+    fn a_missing_or_damaged_encyclopedia_is_reported() {
+        use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+        let directory = std::env::temp_dir().join(format!("nethack-data-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let mut game = Game::new(1, 1);
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_windows();
+        game.program.data_dir = directory.clone();
+        let texts = || {
+            let events = std::mem::take(&mut *log.borrow_mut());
+            let texts = events.iter().filter_map(|event| match event {
+                WindowEvent::PutString { text, .. } => Some(text.clone()),
+                _ => None,
+            });
+            texts.collect::<Vec<_>>()
+        };
+        texts();
+        game.look_up("dog", true, true, &mut None);
+        assert_eq!(texts(), ["Cannot open 'data' file!"]);
+        assert!(!game.check_file_has("dog"));
+        assert_eq!(texts(), ["Cannot open 'data' file!"]);
+
+        let damaged = String::from_utf8(small_encyclopedia())
+            .expect("ASCII")
+            .replace("\tB.", "B.");
+        std::fs::write(directory.join("data"), damaged).expect("a data file");
+        game.look_up("ant", true, true, &mut None);
+        assert_eq!(
+            texts(),
+            [
+                "A.",
+                "'data' file in wrong format or corrupted",
+                "Program in disorder!",
+                "Please report these messages to devteam@nethack.org.",
+            ]
+        );
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
     }
 }

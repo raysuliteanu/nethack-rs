@@ -22,7 +22,7 @@ pub const MD_PAD_RUMORS: usize = 60;
 /// padded to.
 const MD_PAD_BOGONS: usize = 20;
 /// C `BUFSZ`, the line buffer `random_text_line()` reads with.
-const BUFSZ: usize = 256;
+pub(crate) const BUFSZ: usize = 256;
 
 /// The default line `makedefs` writes first into each random-access file,
 /// so that none is empty.
@@ -153,7 +153,7 @@ fn grep0(source: &[u8]) -> Vec<Vec<u8>> {
 
 /// C `fgets()` on `file` at `*position` with a buffer of `buffer_size`: up to and
 /// including a newline, or `buffer_size - 1` bytes; `None` at end of file.
-fn read_line(file: &[u8], position: &mut usize, buffer_size: usize) -> Option<Vec<u8>> {
+pub(crate) fn read_line(file: &[u8], position: &mut usize, buffer_size: usize) -> Option<Vec<u8>> {
     if *position >= file.len() {
         return None;
     }
@@ -171,7 +171,7 @@ fn read_line(file: &[u8], position: &mut usize, buffer_size: usize) -> Option<Ve
 /// long from `text` at `*at`: white space is skipped, then a sign and digits
 /// (and for hexadecimal a "0x" before them) are taken. `None` if there are
 /// no digits. As C's `strtoul()`, a negative number wraps around.
-fn scan_integer(text: &[u8], at: &mut usize, radix: u32, width: usize) -> Option<i64> {
+pub(crate) fn scan_integer(text: &[u8], at: &mut usize, radix: u32, width: usize) -> Option<i64> {
     while text.get(*at).is_some_and(u8::is_ascii_whitespace) {
         *at += 1;
     }
@@ -210,6 +210,54 @@ fn scan_integer(text: &[u8], at: &mut usize, radix: u32, width: usize) -> Option
     } else {
         value
     })
+}
+
+/// The encyclopedia (`data`) as `makedefs` builds it from `data.base`: where
+/// the texts start, each entry's keys followed by where its text is in them
+/// and its number of lines, then all texts.
+/// Ports the build tool `util/makedefs.c`: do_data().
+/// Ports the build tool `util/makedefs.c`: d_filter().
+pub(crate) fn encyclopedia_file(source: &[u8]) -> Vec<u8> {
+    let mut index = Vec::new();
+    let mut texts: Vec<u8> = Vec::new();
+    let (mut entry_count, mut line_count) = (0, 0);
+    for raw in source.split_inclusive(|&c| c == b'\n') {
+        let mut line = raw.to_vec();
+        // fgetline() adds a missing final newline.
+        if line.last() != Some(&b'\n') {
+            line.push(b'\n');
+        }
+        if line[0] == b'#' {
+            continue; // Ignore comment lines.
+        }
+        // C compares a signed char.
+        if line[0] as i8 > b' ' as i8 {
+            // An entry's name: first finish the previous entry.
+            if line_count != 0 {
+                index.extend(format!("{line_count}\n").into_bytes());
+                line_count = 0;
+            }
+            index.extend(&line);
+            entry_count += 1;
+        } else if entry_count != 0 {
+            if line_count == 0 {
+                index.extend(format!("{},", texts.len()).into_bytes());
+            }
+            texts.extend(&line);
+            line_count += 1;
+        }
+    }
+    if line_count != 0 {
+        index.extend(format!("{line_count}\n").into_bytes());
+    }
+    index.extend(format!(".\n{},0\n", texts.len()).into_bytes());
+    let header = |start: usize| format!("{start:08x}\n");
+    let start = DONT_EDIT_DATA.len() + header(0).len() + index.len();
+    let mut out = DONT_EDIT_DATA.to_vec();
+    out.extend(header(start).into_bytes());
+    out.extend(index);
+    out.extend(texts);
+    out
 }
 
 /// Where one kind of rumor is in the `rumors` file: where it starts and its
@@ -800,18 +848,10 @@ impl Program {
         }
         let read = |file: &str| crate::program::data_library::read(&self.data_dir, file).ok();
         // An installed game has what C's `makedefs` made of the sources.
-        let made = if name == "data.base" { "data" } else { name };
-        let file = if let Some(made) = read(made) {
-            if name == "data.base" {
-                crate::program::data_library::encyclopedia_source(&made)
-                    // C's checkfile() reports impossible() and goes on.
-                    .expect("the installed encyclopedia (just check-data) is makedefs' own")
-            } else {
-                made
-            }
-        } else if name == "data.base" {
-            // The text C's "data" file is made from.
-            read(name)?
+        let file = if let Some(made) = read(name) {
+            made
+        } else if name == "data" {
+            encyclopedia_file(&read("data.base")?)
         } else if name == "rumors" {
             rumors_file(&read("rumors.tru")?, &read("rumors.fal")?)
         } else if name == "tribute" {

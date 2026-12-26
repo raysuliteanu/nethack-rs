@@ -116,37 +116,6 @@ fn read_range(mut reader: BufReader<File>, start: u64, end: u64) -> Result<Vec<u
     Ok(contents)
 }
 
-/// The source of the encyclopedia, from the `data` that C's `makedefs` made of
-/// it: names of entries, each followed by the place and the number of lines of
-/// the text, and then all texts.
-pub(crate) fn encyclopedia_source(compiled: &[u8]) -> Option<Vec<u8>> {
-    let text = String::from_utf8_lossy(compiled);
-    // The first line warns not to edit the file.
-    let (_, rest) = text.split_once('\n')?;
-    let (start, index) = rest.split_once('\n')?;
-    let start = usize::from_str_radix(start.trim(), 16).ok()?;
-    let texts = compiled.get(start..)?;
-    let mut source = Vec::new();
-    for line in index.lines() {
-        if line.starts_with('.') {
-            return Some(source);
-        }
-        if line.starts_with(|c: char| c.is_ascii_digit()) {
-            let (offset, count) = line.split_once(',')?;
-            let lines = texts
-                .get(offset.parse().ok()?..)?
-                .split_inclusive(|&b| b == b'\n');
-            for line in lines.take(count.trim().parse().ok()?) {
-                source.extend_from_slice(line);
-            }
-        } else {
-            source.extend_from_slice(line.as_bytes());
-            source.push(b'\n');
-        }
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,19 +164,5 @@ mod tests {
             assert_eq!(&read(&place, name).expect("a member"), contents);
         }
         std::fs::remove_dir_all(&place).expect("it can be removed");
-    }
-
-    #[test]
-    fn encyclopedia_is_restored() {
-        let compiled =
-            b"# don't edit\n00000029\nant\n~bee\n0,2\ncat\n8,1\n.\n12,0\n\tA.\n\tB.\n\tC.\n";
-        let start = compiled
-            .windows(4)
-            .position(|text| text == b"\tA.\n")
-            .expect("a text");
-        let compiled =
-            String::from_utf8_lossy(compiled).replace("00000029", &format!("{start:08x}"));
-        let source = encyclopedia_source(compiled.as_bytes()).expect("a source");
-        assert_eq!(source, b"ant\n~bee\n\tA.\n\tB.\ncat\n\tC.\n");
     }
 }

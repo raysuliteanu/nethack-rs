@@ -725,7 +725,7 @@ impl Game {
             add(self, &["zap"], &[letter], b'z', text);
         }
         let item_name = self.singular(object, Game::object_name);
-        if self.program.check_file_has(&self.catalog, &item_name) {
+        if self.check_file_has(&item_name) {
             let which = if one { "this" } else { "these" };
             let text = format!("Look up information about {which}");
             add(self, &["whatis"], &[b'i', letter], b'/', &text);
