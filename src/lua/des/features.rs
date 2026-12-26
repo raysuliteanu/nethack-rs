@@ -466,7 +466,7 @@ pub(super) unsafe extern "C" fn des_drawbridge(state: *mut ffi::lua_State) -> c_
             db_open = i32::from(game.rng.below(2) == 0);
         }
         // As C's `create_drawbridge()`; "random" (-1) is reported with
-        // impossible() and made west.
+        // impossible() and made west (UB-119: bug-compatible with C).
         if !(0..=3).contains(&direction) {
             game.impossible("bad direction in create_drawbridge");
         }

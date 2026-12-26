@@ -652,6 +652,26 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-24, [NetHack#1914](https://github.com/NetHack/NetHack/issues/1914).
 - **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
 
+### UB-119: `des.drawbridge()` with `dir="random"`, or no `dir`, is never random
+
+- **Where:** `src/sp_lev.c`, `lspo_drawbridge()`, and `src/dbridge.c`,
+  `create_drawbridge()` (5.0.1, `08eef34d8`); `doc/lua.adoc`, "drawbridge".
+- **Bug:** `lua.adoc` lists "random" as a direction, and it is the default
+  when `dir` is left out. `lspo_drawbridge()` turns it into -1 and passes
+  that on (the state, also -1 for "random", is drawn with `rn2(2)`), and
+  `create_drawbridge()` takes any direction it does not know as its
+  `default:` case: `impossible("bad direction in create_drawbridge")`,
+  then west.
+- **Reproduction:** by the code: `des.drawbridge({ x=5, y=5, state="open" })`
+  in a level script. No script in `dat/` leaves `dir` out or uses "random",
+  so players do not see it.
+- **Symptom:** the impossible() report, and a bridge that always faces west.
+- **Fix:** draw the direction in `lspo_drawbridge()` when it is -1, or take
+  "random" out of the list and the document.
+- **Reported:** not yet.
+- **Port:** bug-compatible: `des_drawbridge()` in `src/lua/des/features.rs`
+  gives the report and makes the bridge face west.
+
 ### UB-118: `nh.text()` drops the last word of text that ends without a space or newline
 
 - **Where:** `src/nhlua.c` (5.0.1, `08eef34d8`), `nhl_text()`.
