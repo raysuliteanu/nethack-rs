@@ -608,11 +608,30 @@ impl Game {
 
         self.settle_new_monster(monster, &chosen_species, species_index, at_hero);
         if chosen_species.is_demon_prince() && chosen_species.sound == MS_BRIBE {
+            let hated_weapon = self
+                .hero_extras
+                .wields_artifact(&self.objects, ART_EXCALIBUR)
+                || self
+                    .hero_extras
+                    .wields_artifact(&self.objects, ART_DEMONBANE);
             let m = self.monster_mut(monster);
             m.peaceful = true;
             m.invisible = true;
             m.permanently_invisible = true;
             m.deserves_retaliation = false;
+            if hated_weapon {
+                m.peaceful = false;
+                m.tameness = 0;
+            }
+        }
+        if species_index == PM_RAVEN
+            && self
+                .hero_extras
+                .worn
+                .weapon
+                .is_some_and(|weapon| self.objects.get(weapon).kind == BEC_DE_CORBIN)
+        {
+            self.monster_mut(monster).peaceful = true;
         }
         if species_index == PM_LONG_WORM {
             self.grow_new_long_worm(monster, creation_flags, x, y);
@@ -1380,5 +1399,80 @@ impl MonsterStore {
             .get_or_insert_with(Default::default);
         x.corpse_species = i32::from(NON_PM.0);
         x
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use crate::game::Game;
+    use crate::interface::window::HeadlessWindowPort;
+    use crate::program::startup::StartupOptions;
+    use nethack_data::tables::ids::*;
+    use nethack_data::tables::{ArtifactNumber, ObjectTypeId, Species};
+
+    /// A started game whose hero wields a new `weapon`, made an artifact
+    /// when `artifact` is not `ART_NONARTIFACT`, and wields it only if
+    /// `wield`. The rules are about the hero's weapon, so they need a hero,
+    /// a level to put the monster on and objects: a whole started game.
+    fn game_wielding(weapon: ObjectTypeId, artifact: ArtifactNumber, wield: bool) -> Game {
+        let options = StartupOptions {
+            seed: 1,
+            role: "Val".to_owned(),
+            player_name: "tester".to_owned(),
+            ..StartupOptions::default()
+        };
+        let mut window = HeadlessWindowPort::new();
+        window.scripted_prompts = true;
+        let mut game = options.game_with_window(Box::new(window), None);
+        game.init_windows();
+        game.init_sound_display_windows();
+        game.new_game(Path::new(crate::REFERENCE_DAT_DIR), false, Some(1))
+            .expect("seed 1 makes a game");
+        let object = game.make_object(weapon, false, false);
+        game.objects.get_mut(object).artifact = artifact.0 as _;
+        if wield {
+            game.hero_extras.worn.weapon = Some(object);
+        }
+        game
+    }
+
+    /// Makes `species` next to the hero; whether it is peaceful, its
+    /// tameness and the next draw of the core RNG.
+    fn make_next_to_hero(game: &mut Game, species: Species) -> (bool, i8, i32) {
+        let hero = game.hero.position;
+        let made = game
+            .make_monster(Some(species), hero, NO_MM_FLAGS)
+            .expect("there is room next to the hero");
+        let monster = game.monsters.get(made);
+        (monster.peaceful, monster.tameness, game.rng.below(1000))
+    }
+
+    /// C's makemon() in makemon.c: a demon prince who takes bribes is made
+    /// peaceful, but not while the hero wields Excalibur or Demonbane; the
+    /// rule draws nothing.
+    #[test]
+    fn bribable_demon_princes_are_hostile_to_excalibur_and_demonbane() {
+        let mut bare = game_wielding(LONG_SWORD, ART_EXCALIBUR, false);
+        let (peaceful, _, draw) = make_next_to_hero(&mut bare, PM_ASMODEUS);
+        assert!(peaceful, "Asmodeus offers a bribe");
+        // The same object type each time, so that making it draws the same.
+        for artifact in [ART_EXCALIBUR, ART_DEMONBANE] {
+            let mut game = game_wielding(LONG_SWORD, artifact, true);
+            let made = make_next_to_hero(&mut game, PM_ASMODEUS);
+            assert_eq!(made, (false, 0, draw), "{artifact:?}");
+        }
+    }
+
+    /// C's makemon() in makemon.c: a raven is made peaceful when the hero
+    /// wields a bec de corbin; the rule draws nothing.
+    #[test]
+    fn ravens_are_peaceful_to_a_bec_de_corbin() {
+        let mut bare = game_wielding(BEC_DE_CORBIN, ART_NONARTIFACT, false);
+        let (peaceful, _, draw) = make_next_to_hero(&mut bare, PM_RAVEN);
+        assert!(!peaceful, "ravens are always hostile");
+        let mut game = game_wielding(BEC_DE_CORBIN, ART_NONARTIFACT, true);
+        assert_eq!(make_next_to_hero(&mut game, PM_RAVEN), (true, 0, draw));
     }
 }
