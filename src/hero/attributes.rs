@@ -1824,4 +1824,258 @@ mod tests {
         assert_eq!(experience_for_level(19), 5_120_000);
         assert_eq!(experience_for_level(20), 10_000_000);
     }
+
+    use crate::hero::new_hero::Skill;
+    use nethack_data::tables::{RACES, ROLES};
+
+    const BARBARIAN: usize = 1;
+    const HEALER: usize = 3;
+    const KNIGHT: usize = 4;
+    const MONK: usize = 5;
+    const PRIEST: usize = 6;
+    const TOURIST: usize = 10;
+    const VALKYRIE: usize = 11;
+    const WIZARD: usize = 12;
+
+    fn extras(role: usize, race: usize) -> HeroExtras {
+        HeroExtras {
+            role: ROLES[role],
+            race: RACES[race],
+            ..HeroExtras::default()
+        }
+    }
+
+    fn hero_at_level(experience_level: i32) -> Hero {
+        Hero {
+            experience_level,
+            ..Hero::default()
+        }
+    }
+
+    fn hero_with_skill(skill: SkillKind, level: i8) -> Hero {
+        let mut hero = Hero::default();
+        hero.weapon_skills.0[skill.index()] = Skill {
+            skill: i16::from(level),
+            max_skill: i16::from(P_EXPERT),
+            advance: 0,
+        };
+        hero
+    }
+
+    /// C's enermod() in exper.c: clerics and wizards double, healers and
+    /// knights take half again, barbarians and valkyries three quarters,
+    /// with C's division toward zero.
+    #[test]
+    fn energy_gain_is_scaled_by_role() {
+        for (role, energy, expected) in [
+            (PRIEST, 5, 10),
+            (WIZARD, 5, 10),
+            (HEALER, 5, 7),
+            (KNIGHT, 5, 7),
+            (HEALER, -5, -7),
+            (BARBARIAN, 5, 3),
+            (VALKYRIE, 5, 3),
+            (VALKYRIE, -5, -3),
+            (TOURIST, 5, 5),
+            (MONK, 0, 0),
+        ] {
+            assert_eq!(
+                extras(role, 0).energy_modifier(energy),
+                expected,
+                "{role} {energy}"
+            );
+        }
+    }
+
+    /// C's minuhpmax() in attrib.c: the hero's level, or the given least
+    /// (at least 1) if more.
+    #[test]
+    fn the_least_maximum_is_level_or_given_floor() {
+        for (level, least, expected) in [(5, 3, 5), (1, 10, 10), (0, -4, 1), (3, 0, 3), (0, 0, 1)] {
+            assert_eq!(hero_at_level(level).least_max_hit_points(least), expected);
+        }
+    }
+
+    /// C's change_luck() in attrib.c: luck is a schar, so the sum wraps
+    /// before it is held within -10 to 10.
+    #[test]
+    fn luck_stays_within_its_bounds() {
+        for (luck, change, expected) in [
+            (0, 3, 3),
+            (9, 5, 10),
+            (-8, -5, -10),
+            (10, -20, -10),
+            (4, -4, 0),
+            // 10 + 127 wraps to -119 as an schar.
+            (10, 127, -10),
+        ] {
+            let mut hero = Hero {
+                luck,
+                ..Hero::default()
+            };
+            hero.change_luck(change);
+            assert_eq!(hero.luck, expected, "{luck} {change}");
+        }
+    }
+
+    /// C's set_itimeout(), incr_itimeout() and itimeout() in potion.c: the
+    /// timeout bits are held within 0 and TIMEOUT, and the other bits of
+    /// the intrinsic are kept.
+    #[test]
+    fn intrinsic_timeouts_keep_their_other_bits() {
+        let mut hero = Hero::default();
+        hero.properties[STUNNED].intrinsic = FROMOUTSIDE | 5;
+        hero.increment_intrinsic_timeout(STUNNED, 10);
+        assert_eq!(hero.properties[STUNNED].intrinsic, FROMOUTSIDE | 15);
+        hero.increment_intrinsic_timeout(STUNNED, -20);
+        assert_eq!(hero.properties[STUNNED].intrinsic, FROMOUTSIDE);
+        hero.set_intrinsic_timeout(STUNNED, 0x00ff_ffff + 5);
+        assert_eq!(
+            hero.properties[STUNNED].intrinsic,
+            FROMOUTSIDE | 0x00ff_ffff
+        );
+        hero.increment_intrinsic_timeout(STUNNED, 1);
+        assert_eq!(
+            hero.properties[STUNNED].intrinsic,
+            FROMOUTSIDE | 0x00ff_ffff
+        );
+        hero.set_intrinsic_timeout(STUNNED, 7);
+        assert_eq!(hero.intrinsic_timeout_of(STUNNED), 7);
+    }
+
+    /// C's slots_required() in weapon.c: a weapon skill (to the unicorn
+    /// horn) or two-weapon combat takes its level in slots; the others half
+    /// of one more.
+    #[test]
+    fn advancing_takes_slots_by_skill_kind() {
+        for (skill, level, expected) in [
+            (P_DAGGER, P_BASIC, 2),
+            (P_DAGGER, P_UNSKILLED, 1),
+            (P_UNICORN_HORN, P_SKILLED, 3),
+            (P_TWO_WEAPON_COMBAT, P_BASIC, 2),
+            (P_ATTACK_SPELL, P_BASIC, 1),
+            (P_ATTACK_SPELL, P_SKILLED, 2),
+            (P_BARE_HANDED_COMBAT, P_UNSKILLED, 1),
+            (P_BARE_HANDED_COMBAT, P_EXPERT, 2),
+            (P_RIDING, P_SKILLED, 2),
+        ] {
+            assert_eq!(
+                hero_with_skill(skill, level).slots_required(skill),
+                expected,
+                "{skill:?} {level}"
+            );
+        }
+    }
+
+    /// C's can_advance() in weapon.c: not restricted, below its maximum,
+    /// under 60 advancements, and with 20 * level squared practice and the
+    /// slots, unless a wizard asks for speed.
+    #[test]
+    fn skills_advance_with_practice_and_slots() {
+        let options = Options::default();
+        let wizard = Options {
+            wizard_mode: true,
+            ..Options::default()
+        };
+        let advance = |level: i8, practice: u16, slots: i32, advanced: i32| {
+            let mut hero = hero_with_skill(P_DAGGER, level);
+            hero.weapon_skills.0[P_DAGGER.index()].advance = practice;
+            hero.skill_slots = slots;
+            hero.skills_advanced = advanced;
+            hero
+        };
+        // Basic to skilled takes 80 practice and two slots.
+        assert!(advance(P_BASIC, 80, 2, 0).can_advance(&options, P_DAGGER));
+        assert!(!advance(P_BASIC, 79, 2, 0).can_advance(&options, P_DAGGER));
+        assert!(!advance(P_BASIC, 80, 1, 0).can_advance(&options, P_DAGGER));
+        assert!(advance(P_UNSKILLED, 20, 1, 59).can_advance(&options, P_DAGGER));
+        assert!(!advance(P_UNSKILLED, 20, 1, 60).can_advance(&options, P_DAGGER));
+        assert!(!advance(P_EXPERT, 1000, 9, 0).can_advance(&options, P_DAGGER));
+        assert!(!advance(P_ISRESTRICTED, 1000, 9, 0).can_advance(&options, P_DAGGER));
+        // Speed needs wizard mode, and still a skill below its maximum.
+        assert!(!advance(P_BASIC, 0, 0, 0).can_advance_skill(&options, P_DAGGER, true));
+        assert!(advance(P_BASIC, 0, 0, 0).can_advance_skill(&wizard, P_DAGGER, true));
+        assert!(!advance(P_BASIC, 0, 0, 0).can_advance_skill(&wizard, P_DAGGER, false));
+        assert!(!advance(P_EXPERT, 0, 0, 0).can_advance_skill(&wizard, P_DAGGER, true));
+    }
+
+    /// C's lose_weapon_skill() in weapon.c: unused slots go first, then the
+    /// last advancement is undone and what it took beyond one slot is
+    /// refunded.
+    #[test]
+    fn lost_slots_come_from_spare_slots_then_skills() {
+        let mut hero = hero_with_skill(P_DAGGER, P_SKILLED);
+        hero.skill_slots = 2;
+        hero.lose_weapon_skill(1);
+        assert_eq!(hero.skill_slots, 1);
+
+        hero.skill_slots = 0;
+        hero.skills_advanced = 1;
+        hero.skill_record.0[0] = i16::from(P_DAGGER.0);
+        hero.lose_weapon_skill(1);
+        assert_eq!(hero.skills_advanced, 0);
+        assert_eq!(
+            hero.weapon_skills.0[P_DAGGER.index()].skill,
+            i16::from(P_BASIC)
+        );
+        // Skilled took two slots: one comes back.
+        assert_eq!(hero.skill_slots, 1);
+
+        let mut hero = hero_with_skill(P_ATTACK_SPELL, P_SKILLED);
+        hero.skill_slots = 1;
+        hero.skills_advanced = 1;
+        hero.skill_record.0[0] = i16::from(P_ATTACK_SPELL.0);
+        hero.lose_weapon_skill(2);
+        assert_eq!(
+            hero.weapon_skills.0[P_ATTACK_SPELL.index()].skill,
+            i16::from(P_BASIC)
+        );
+        assert_eq!(hero.skill_slots, 0);
+
+        // Nothing left to lose.
+        hero.lose_weapon_skill(3);
+        assert_eq!((hero.skill_slots, hero.skills_advanced), (0, 0));
+    }
+
+    /// C's check_innate_abil() in attrib.c, through role_abil(): an ability
+    /// counts from the level C's tables give it.
+    #[test]
+    fn innate_abilities_come_at_their_levels() {
+        const HUMAN: usize = 0;
+        const ELF: usize = 1;
+        const DWARF: usize = 2;
+        const ORC: usize = 4;
+        for (role, level, property, expected) in [
+            (VALKYRIE, 1, COLD_RES, Some(1)),
+            (VALKYRIE, 2, STEALTH, None),
+            (VALKYRIE, 3, STEALTH, Some(3)),
+            (VALKYRIE, 6, FAST, None),
+            (VALKYRIE, 7, FAST, Some(7)),
+            (MONK, 17, TELEPORT_CONTROL, Some(17)),
+            (MONK, 16, TELEPORT_CONTROL, None),
+            (PRIEST, 30, FIRE_RES, Some(20)),
+            (WIZARD, 30, FAST, None),
+        ] {
+            assert_eq!(
+                hero_at_level(level).role_gives(&extras(role, HUMAN), property),
+                expected,
+                "{role} {level} {property}"
+            );
+        }
+        for (race, level, property, expected) in [
+            (ELF, 1, INFRAVISION, true),
+            (ELF, 3, SLEEP_RES, false),
+            (ELF, 4, SLEEP_RES, true),
+            (ORC, 1, POISON_RES, true),
+            (DWARF, 1, INFRAVISION, true),
+            (DWARF, 30, POISON_RES, false),
+            (HUMAN, 30, INFRAVISION, false),
+        ] {
+            assert_eq!(
+                hero_at_level(level).race_gives(&extras(VALKYRIE, race), property),
+                expected,
+                "{race} {level} {property}"
+            );
+        }
+    }
 }
