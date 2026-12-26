@@ -439,7 +439,7 @@ impl Game {
         if self.hero.is_at(x, y) {
             if self.hero.underwater {
                 // Leave the no longer existent water.
-                self.hero.underwater = false;
+                self.set_underwater(false);
                 self.hero.undetected = false;
                 self.redraw_screen();
                 self.display.vision.full_recalc = true;

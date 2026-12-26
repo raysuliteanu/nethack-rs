@@ -403,7 +403,6 @@ impl Game {
     /// level, makes or reloads the new one, and places the hero there, by
     /// the stairs (`at_stairs`), falling, or through a portal.
     /// C: do.c:goto_level()
-    /// C: hack.c:set_uinwater()
     /// C macro: flag.h:notice_mon_off()
     pub(crate) fn go_to_level(
         &mut self,
@@ -483,7 +482,7 @@ impl Game {
 
         let (new, familiar) = self.make_or_reload_level(new_ledger);
         self.reglyph_dark_room();
-        self.hero.underwater = false;
+        self.set_underwater(false);
         // Before the level change messages.
         self.vision_reset();
         self.display.vision.full_recalc = false;
@@ -551,7 +550,6 @@ impl Game {
     /// good.
     /// C: do.c:goto_level()
     /// C: mon.c:set_ustuck()
-    /// C: hack.c:set_uinwater()
     fn leave_level(
         &mut self,
         new_level: LevelAddress,
@@ -588,7 +586,7 @@ impl Game {
         let hero = self.hero.position;
         self.fill_pit(hero.x, hero.y);
         self.hero.set_stuck_to(&mut self.display, None);
-        self.hero.underwater = false;
+        self.set_underwater(false);
         self.hero.undetected = false;
         if !self.options.instance_flags.no_followers {
             self.gather_followers(false);

@@ -422,7 +422,7 @@ impl Game {
         let (x, y) = (at.x, at.y);
         self.feel_or_update_location(x, y); // Map the spot.
         if self.hero.underwater && !self.is_pool(hero.x, hero.y) {
-            self.hero.underwater = false; // Leave the water.
+            self.set_underwater(false); // Leave the water.
             self.redraw_screen();
         } else {
             if self.hero.trap_turns != 0

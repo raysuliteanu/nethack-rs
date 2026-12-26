@@ -1235,7 +1235,7 @@ impl Game {
         self.level_extras.up_destination = Default::default();
         self.level_extras.down_destination = Default::default();
         self.hero.set_stuck_to(&mut self.display, None);
-        self.hero.underwater = false;
+        self.set_underwater(false);
         self.hero.undetected = false;
         self.free_dead_monsters();
         self.save_level_and_free();

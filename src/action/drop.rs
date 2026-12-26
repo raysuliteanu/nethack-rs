@@ -935,7 +935,7 @@ impl Game {
             }
             let hero = self.hero.position;
             if fills && self.hero.underwater && hero == (Coord { x, y }) {
-                self.hero.underwater = false;
+                self.set_underwater(false);
                 self.redraw_screen();
                 self.display.vision.full_recalc = true;
                 self.you("find yourself on dry land again!");

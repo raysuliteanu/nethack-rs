@@ -132,7 +132,7 @@ impl Game {
         } else {
             return;
         }
-        self.hero.underwater = false; // Leave the water.
+        self.set_underwater(false); // Leave the water.
         if !water_plane {
             // Restore vision.
             self.redraw_screen();
@@ -324,7 +324,7 @@ impl Game {
         if self.hero_crawls_out_of_water() {
             return true;
         }
-        self.hero.underwater = true;
+        self.set_underwater(true);
         self.urgent_message("You drown.");
         for _ in 0..2 {
             let hero = self.hero.position;
@@ -346,7 +346,7 @@ impl Game {
             // Nowhere safe to land; repeat drowning loop...
             self.print_message("You're still drowning.");
         }
-        self.hero.underwater = false;
+        self.set_underwater(false);
         self.rescued_from_terrain(Death::Drowned);
         true
     }
@@ -371,7 +371,7 @@ impl Game {
             self.place_ball_and_chain();
         }
         self.recalculate_vision(2); // Unsee old position.
-        self.hero.underwater = true;
+        self.set_underwater(true);
         self.under_water(1);
         self.display.vision.full_recalc = true;
     }

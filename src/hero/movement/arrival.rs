@@ -296,6 +296,16 @@ impl Game {
         self.float_vs_flight();
     }
 
+    /// The hero goes under water or leaves it, which may stop or resume
+    /// levitation and flight.
+    /// C: hack.c:set_uinwater()
+    pub(crate) fn set_underwater(&mut self, underwater: bool) {
+        if self.hero.underwater != underwater {
+            self.hero.underwater = underwater;
+            self.switch_terrain();
+        }
+    }
+
     /// Levitation and flight stop or resume as the terrain allows.
     /// C: hack.c:switch_terrain()
     pub(crate) fn switch_terrain(&mut self) {
@@ -473,4 +483,42 @@ pub(crate) struct ArrivalGuard {
     terrain: Option<Terrain>,
     /// The kind of the trap that is going off.
     trap: Option<u8>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nethack_data::support::coord::Coord;
+    use nethack_data::tables::ids::{FLYING, LEVITATION};
+
+    /// C's set_uinwater() in hack.c calls switch_terrain() when the flag
+    /// changes, so leaving water for terrain that does not block levitation
+    /// and flight lifts the block the water put on both. Needs a whole
+    /// `Game`: switch_terrain() reads the level under the hero.
+    #[test]
+    fn leaving_water_lifts_the_block_on_levitation_and_flight() {
+        let mut game = Game::new(1, 1);
+        game.hero.position = Coord { x: 10, y: 10 };
+        game.level
+            .cell_mut(game.hero.position)
+            .expect("the place is on the map")
+            .terrain = Terrain::Room;
+        game.hero.underwater = true;
+        game.hero.properties[LEVITATION].blocked = WornSlots::FROM_OUTSIDE;
+        game.hero.properties[FLYING].blocked = WornSlots::FROM_OUTSIDE;
+
+        game.set_underwater(false);
+
+        assert!(!game.hero.underwater);
+        assert!(game.hero.properties[LEVITATION].blocked.is_empty());
+        assert!(game.hero.properties[FLYING].blocked.is_empty());
+
+        // An unchanged flag does nothing, as in C.
+        game.hero.properties[LEVITATION].blocked = WornSlots::FROM_OUTSIDE;
+        game.set_underwater(false);
+        assert_eq!(
+            game.hero.properties[LEVITATION].blocked,
+            WornSlots::FROM_OUTSIDE
+        );
+    }
 }
