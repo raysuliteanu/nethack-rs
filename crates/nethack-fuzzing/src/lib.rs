@@ -34,7 +34,7 @@ const EXPECTED_FAILURES: [&str; 5] = [
     "Lua error",
     "Lua time exceeded",
     "newsym: attempting screen update for <",
-    "the headless window port ran out of input",
+    "a headless session's script gives every key the game reads",
 ];
 
 /// Whether a panic that said `text` is one of [`EXPECTED_FAILURES`].
@@ -304,6 +304,16 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A game that asks for more keys than its input has stops with the
+    /// panic that the targets expect.
+    #[test]
+    fn running_out_of_keys_is_expected() {
+        use nethack_rs::interface::window::WindowPort;
+        let failure = std::panic::catch_unwind(|| HeadlessWindowPort::new().poll_key())
+            .expect_err("the port has no keys");
+        assert!(is_expected(&text_of(&*failure)), "{}", text_of(&*failure));
     }
 
     /// Cut short, a saved game fails as in C; bones are discarded.
