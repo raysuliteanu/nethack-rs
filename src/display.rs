@@ -1322,6 +1322,7 @@ fn map_symbol_terrain(symbol: u32) -> Terrain {
         S_air => Terrain::Air,
         S_cloud => Terrain::Cloud,
         S_water => Terrain::Water,
+        S_lavawall => Terrain::LavaWall,
         _ => Terrain::Stone,
     }
 }
@@ -1619,6 +1620,7 @@ mod tests {
             (S_hodbridge, Terrain::DrawbridgeDown),
             (S_vcdbridge, Terrain::DrawbridgeWall),
             (S_water, Terrain::Water),
+            (S_lavawall, Terrain::LavaWall),
             (S_arrow_trap, Terrain::Stone),
             (MAXPCHARS, Terrain::Stone),
         ];
