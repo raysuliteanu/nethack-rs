@@ -1944,4 +1944,31 @@ mod tests {
                 .expect("load quest.lua")
         );
     }
+
+    /// C's nhl_text() in nhlua.c: each line ends at a newline within 76
+    /// characters, else at the last space at or before the 77th. C walks back
+    /// from the last character for the last line too, so a text that does
+    /// not end in a space or newline loses its last word, one empty line for
+    /// each of its letters (an upstream bug that the port keeps).
+    #[test]
+    fn text_is_cut_into_lines_as_c_cuts_it() {
+        let lines = |text: &str| -> Vec<String> {
+            text_lines(text.as_bytes())
+                .into_iter()
+                .map(|line| String::from_utf8(line).expect("ASCII in, ASCII out"))
+                .collect()
+        };
+        assert_eq!(lines(""), [""]);
+        assert_eq!(lines("Line one\nLine two\n"), ["Line one", "Line two"]);
+        assert_eq!(lines("Hello world "), ["Hello world"]);
+        assert_eq!(lines("Hello world"), ["Hello", "", "", "", "", ""]);
+        assert_eq!(lines("abc"), ["", "", ""]);
+        let words = "aaaa ".repeat(20);
+        assert_eq!(
+            lines(&words),
+            ["aaaa ".repeat(15).trim_end(), "aaaa ".repeat(5).trim_end()]
+        );
+        let long_line = format!("{}\ny ", "x".repeat(76));
+        assert_eq!(lines(&long_line), ["x".repeat(76), "y".to_owned()]);
+    }
 }
