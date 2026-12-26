@@ -810,6 +810,13 @@ impl Game {
                         return Err(SaveError::Invalid("drawbridge"));
                     }
                 }
+                // C names the god of an altar from its mask, which a game
+                // sets from an alignment (C's Align2amask()) or to none.
+                let cell = &self.level.cells[cell_index(x, y)];
+                if cell.terrain == Terrain::Altar && ![0, 1, 2, 4].contains(&(cell.door_flags & 7))
+                {
+                    return Err(SaveError::Invalid("altar"));
+                }
             }
         }
         self.clock.level_left_at = reader.i64()?;
@@ -3719,6 +3726,28 @@ mod tests {
                 g.catalog.object_types.types[SPE_FORCE_BOLT.index()].extra2 = level;
             });
             assert_refused(&save, |_| {});
+        }
+    }
+
+    /// A game gives an altar the mask of an alignment, or none.
+    #[test]
+    fn altars_of_no_alignment_are_refused() {
+        let altar = |mask: u8| {
+            damaged_save(move |g| {
+                let cell = g
+                    .level
+                    .cell_mut(g.hero.position)
+                    .expect("the hero is on the map");
+                cell.terrain = crate::dungeon::level::Terrain::Altar;
+                cell.door_flags = mask;
+            })
+        };
+        let wrath = |g: &mut Game| g.altar_wrath(g.hero.position.x, g.hero.position.y);
+        for mask in [3, 5, 6, 7, 8 | 7] {
+            assert_refused(&altar(mask), wrath);
+        }
+        for mask in [0, 1, 2, 4, 8 | 4, 16 | 8] {
+            assert_eq!(panic_from(&altar(mask), wrath), None);
         }
     }
 }
