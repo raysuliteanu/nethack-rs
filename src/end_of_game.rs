@@ -395,12 +395,14 @@ impl Game {
         // What the hero may rise as.
         self.hero.rises_as = if t.symbol == S_WRAITH {
             PM_WRAITH.0
-        } else if t.symbol == S_MUMMY && self.hero_extras.race.mummy_species != NON_PM {
-            self.hero_extras.race.mummy_species.0
-        } else if self.makes_zombies(Creature::Monster(monster))
-            && self.hero_extras.race.zombie_species != NON_PM
+        } else if t.symbol == S_MUMMY
+            && let Some(mummy) = self.hero_extras.race.mummy_species
         {
-            self.hero_extras.race.zombie_species.0
+            mummy.0
+        } else if self.makes_zombies(Creature::Monster(monster))
+            && let Some(zombie) = self.hero_extras.race.zombie_species
+        {
+            zombie.0
         } else if t.symbol == S_VAMPIRE && self.hero_extras.race.species == PM_HUMAN {
             PM_VAMPIRE.0
         } else if m.species == PM_GHOUL {

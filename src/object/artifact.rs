@@ -107,17 +107,17 @@ impl Game {
             .iter_mut()
             .take_while(|art| art.object_type != ObjectTypeId(0))
         {
-            if art.role == role && art.alignment != A_NONE {
+            if art.role == role.known() && art.alignment != A_NONE {
                 art.alignment = alignment;
             }
         }
         if role != PM_KNIGHT {
-            list[ART_EXCALIBUR].role = nethack_data::tables::ids::NON_PM;
+            list[ART_EXCALIBUR].role = None;
         }
         let quest_artifact = self.hero_extras.role.quest_artifact.0 as usize;
         if quest_artifact != 0 {
             list[quest_artifact].alignment = alignment;
-            list[quest_artifact].role = role;
+            list[quest_artifact].role = role.known();
         }
     }
 
@@ -198,7 +198,7 @@ impl Game {
         alignment: i8,
         max_gift_value: u8,
     ) -> Option<ObjectId> {
-        use nethack_data::tables::ids::{NON_PM, P_BASIC, P_SKILLED, WEAPON_CLASS};
+        use nethack_data::tables::ids::{P_BASIC, P_SKILLED, WEAPON_CLASS};
         let role = self.hero_extras.role.species;
         let mut eligible = Vec::new();
         // Resorted to if there is nothing better.
@@ -210,16 +210,18 @@ impl Game {
             }
             if self.catalog.artifacts.states[m].exists
                 || a.special_effects.contains(SPFX_NOGEN)
-                || (a.gift_value > max_gift_value && a.role != role)
+                || (a.gift_value > max_gift_value && a.role != role.known())
                 || (a.alignment != alignment && a.alignment != A_NONE)
                 // Avoid enemies' equipment.
-                || (a.race != NON_PM
-                    && self.catalog.monster_types[a.race.index()].race_hostile(self.hero_extras.race.hate_mask))
+                || a.race.is_some_and(|race| {
+                    self.catalog.monster_types[race.index()]
+                        .race_hostile(self.hero_extras.race.hate_mask)
+                })
             {
                 continue;
             }
             // When a role-specific first choice is available, use it.
-            if a.role == role {
+            if a.role == role.known() {
                 eligible = vec![m];
                 break;
             }
@@ -280,7 +282,7 @@ impl Game {
                 !self.catalog.artifacts.states[m].exists
                     && !a.special_effects.contains(SPFX_NOGEN)
                     && !unique
-                    && !(a.gift_value > max_gift_value && a.role != role)
+                    && !(a.gift_value > max_gift_value && a.role != role.known())
                     && a.object_type == object_type
             })
             .map(|(m, _)| m)
@@ -622,8 +624,12 @@ impl Game {
         // All quest artifacts are self-willed.
         let self_willed = effects.contains(SPFX_INTEL);
         let bad_class = self_willed
-            && ((artifact.role != NON_PM && artifact.role != self.hero_extras.role.species)
-                || (artifact.race != NON_PM && artifact.race != self.hero_extras.race.species));
+            && (artifact
+                .role
+                .is_some_and(|role| role != self.hero_extras.role.species)
+                || artifact
+                    .race
+                    .is_some_and(|race| race != self.hero_extras.race.species));
         let alignment = self.hero.alignment;
         let mut bad_alignment = effects.contains(SPFX_RESTR)
             && artifact.alignment != A_NONE
@@ -733,9 +739,7 @@ impl Game {
         // quest item can touch anything except `spec_applies' artifacts.
         let (mut bad_class, mut bad_alignment) = (false, false);
         if !t.is_covetous() && !t.is_player_monster() {
-            bad_class = self_willed
-                && artifact.role != nethack_data::tables::ids::NON_PM
-                && number as usize != ART_EXCALIBUR;
+            bad_class = self_willed && artifact.role.is_some() && number as usize != ART_EXCALIBUR;
             bad_alignment = artifact.special_effects.contains(SPFX_RESTR)
                 && artifact.alignment != A_NONE
                 && artifact.alignment != self.catalog.alignment_type_of(self.monsters.get(monster));

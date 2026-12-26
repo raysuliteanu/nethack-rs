@@ -321,7 +321,7 @@ impl Game {
             return CommandResult::CANCEL;
         };
         let o = self.objects.get(object);
-        let blessed = o.blessed && (role == self.hero_extras.role.species || role == NON_PM);
+        let blessed = o.blessed && role.is_none_or(|role| role == self.hero_extras.role.species);
         let curse_bless = if blessed { 1 } else { -i32::from(o.cursed) };
         self.recharge(charged, curse_bless);
         self.update_inventory();

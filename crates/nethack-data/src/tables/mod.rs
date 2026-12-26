@@ -66,6 +66,11 @@ impl Species {
     pub const fn index(self) -> usize {
         self.0 as usize
     }
+
+    /// The species, or `None` for C's `NON_PM`.
+    pub fn known(self) -> Option<Species> {
+        (self != ids::NON_PM).then_some(self)
+    }
 }
 
 /// One object type's compiled-in properties: an entry of C `objects[]` as
@@ -596,11 +601,12 @@ pub struct Role {
     /// C: intermed
     pub intermediate_goal: Option<&'static str>,
     /// C `mnum`, `petnum`, `ldrnum`, `guardnum`, `neminum`, `enemy1num`,
-    /// `enemy2num`: monster indices (`PM_*`, or `NON_PM`).
+    /// `enemy2num`: monster indices (`PM_*`), with `None` for C's `NON_PM`
+    /// where C only asks whether there is one.
     /// C: mnum
     pub species: Species,
     /// C: petnum
-    pub pet_species: Species,
+    pub pet_species: Option<Species>,
     /// C: ldrnum
     pub leader_species: Species,
     /// C: guardnum
@@ -608,9 +614,9 @@ pub struct Role {
     /// C: neminum
     pub nemesis_species: Species,
     /// C: enemy1num
-    pub enemy1_species: Species,
+    pub enemy1_species: Option<Species>,
     /// C: enemy2num
-    pub enemy2_species: Species,
+    pub enemy2_species: Option<Species>,
     /// C `enemy1sym`, `enemy2sym`: quest enemy classes (`S_*`).
     /// C: enemy1sym
     pub enemy1_class: i8,
@@ -664,10 +670,12 @@ pub struct Race {
     pub individual: RoleName,
     /// C: mnum
     pub species: Species,
+    /// `None` for C's `NON_PM`.
     /// C: mummynum
-    pub mummy_species: Species,
+    pub mummy_species: Option<Species>,
+    /// `None` for C's `NON_PM`.
     /// C: zombienum
-    pub zombie_species: Species,
+    pub zombie_species: Option<Species>,
     pub allow: i16,
     /// C: selfmask
     pub self_mask: i16,
@@ -759,8 +767,10 @@ pub struct Artifact {
     /// C: inv_prop
     pub invoke_property: u8,
     pub alignment: i8,
-    pub role: Species,
-    pub race: Species,
+    /// The role it is for, `None` for C's `NON_PM`.
+    pub role: Option<Species>,
+    /// The race it is for, `None` for C's `NON_PM`.
+    pub race: Option<Species>,
     /// C: gen_spe
     pub generation_bonus: i8,
     pub gift_value: u8,

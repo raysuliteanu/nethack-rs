@@ -1612,7 +1612,7 @@ impl Game {
         if bare.max_skill > i16::from(P_EXPERT) {
             bare.skill = P_BASIC.into();
         }
-        if self.hero_extras.role.pet_species == PM_PONY {
+        if self.hero_extras.role.pet_species == Some(PM_PONY) {
             skills[P_RIDING.index()].skill = P_BASIC.into();
         }
         for s in skills.iter_mut() {

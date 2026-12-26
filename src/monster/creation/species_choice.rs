@@ -407,7 +407,7 @@ impl Game {
                 self.hero_extras.role.enemy2_class,
             )
         };
-        if count != NON_PM
+        if let Some(count) = count
             && self.rng.below(5) != 0
             && !self.catalog.monster_vitals[count.index()]
                 .flags

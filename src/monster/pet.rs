@@ -368,8 +368,8 @@ impl HeroExtras {
     /// kitten or little dog at random.
     /// C: dog.c:pet_type()
     fn pet_type(&self, rng: &mut GameRng) -> Species {
-        if self.role.pet_species != NON_PM {
-            self.role.pet_species
+        if let Some(species) = self.role.pet_species {
+            species
         } else if self.preferred_pet == b'c' {
             PM_KITTEN
         } else if self.preferred_pet == b'd' {
