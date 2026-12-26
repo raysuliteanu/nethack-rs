@@ -455,3 +455,109 @@ impl Catalog {
         t.difficulty = (10 + abuse / 3).min(25) as _;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's adj_erinys() in mon.c: from abuse above 5, 10, 15, 25, 30 and
+    /// 40 erinyes see invisible, swim, fly, regenerate, control and then
+    /// have teleportitis; above 20 the weapon attack has 3 dice, above 35
+    /// they gain a poisonous weapon attack (3d4) and above 50 a spell
+    /// (3d4); their level is 7 + abuse up to 49, their difficulty
+    /// 10 + abuse / 3 up to 25.
+    #[test]
+    fn abuse_makes_erinyes_fiercer() {
+        let base = Catalog::default().monster_types[PM_ERINYS.index()];
+        // C NO_ATTK.
+        let none = nethack_data::tables::Attack {
+            kind: AT_NONE,
+            damage_type: AD_PHYS,
+            dice_count: 0,
+            dice_sides: 0,
+        };
+        let poison = nethack_data::tables::Attack {
+            kind: AT_WEAP,
+            damage_type: AD_DRST,
+            dice_count: 3,
+            dice_sides: 4,
+        };
+        let spell = nethack_data::tables::Attack {
+            kind: AT_MAGC,
+            damage_type: AD_SPEL,
+            dice_count: 3,
+            dice_sides: 4,
+        };
+        // (abuse, flags gained, first attack's dice, second, third, level,
+        // difficulty)
+        let cases = [
+            (
+                0,
+                nethack_data::tables::MonsterFlags1::empty(),
+                2,
+                none,
+                none,
+                7,
+                10,
+            ),
+            (
+                5,
+                nethack_data::tables::MonsterFlags1::empty(),
+                2,
+                none,
+                none,
+                12,
+                11,
+            ),
+            (6, M1_SEE_INVIS, 2, none, none, 13, 12),
+            (
+                16,
+                M1_SEE_INVIS | M1_AMPHIBIOUS | M1_FLY,
+                2,
+                none,
+                none,
+                23,
+                15,
+            ),
+            (
+                21,
+                M1_SEE_INVIS | M1_AMPHIBIOUS | M1_FLY,
+                3,
+                none,
+                none,
+                28,
+                17,
+            ),
+            (
+                36,
+                M1_SEE_INVIS | M1_AMPHIBIOUS | M1_FLY | M1_REGEN | M1_TPORT_CNTRL,
+                3,
+                poison,
+                none,
+                43,
+                22,
+            ),
+            (
+                51,
+                M1_SEE_INVIS | M1_AMPHIBIOUS | M1_FLY | M1_REGEN | M1_TPORT_CNTRL | M1_TPORT,
+                3,
+                poison,
+                spell,
+                49,
+                25,
+            ),
+        ];
+        for (abuse, gained, dice, second, third, level, difficulty) in cases {
+            let mut catalog = Catalog::default();
+            catalog.enrage_erinyes(abuse);
+            let t = catalog.monster_types[PM_ERINYS.index()];
+            assert_eq!(t.flags1, base.flags1 | gained, "abuse {abuse}");
+            assert_eq!(t.attacks[0].dice_count, dice, "abuse {abuse}");
+            assert_eq!(t.attacks[0].dice_sides, 4, "abuse {abuse}");
+            assert_eq!(t.attacks[1], second, "abuse {abuse}");
+            assert_eq!(t.attacks[2], third, "abuse {abuse}");
+            assert_eq!(t.level, level, "abuse {abuse}");
+            assert_eq!(i32::from(t.difficulty), difficulty, "abuse {abuse}");
+        }
+    }
+}

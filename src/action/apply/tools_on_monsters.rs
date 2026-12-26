@@ -752,3 +752,25 @@ impl ObjectStore {
         self.get(leash).corpse_species != 0
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's HowMany() in apply.c, from two up: "two", "three", "four",
+    /// "several" to seven, then "many".
+    #[test]
+    fn counts_of_creatures_are_words() {
+        for (count, word) in [
+            (2, "two"),
+            (3, "three"),
+            (4, "four"),
+            (5, "several"),
+            (7, "several"),
+            (8, "many"),
+            (100, "many"),
+        ] {
+            assert_eq!(how_many(count), word, "{count}");
+        }
+    }
+}

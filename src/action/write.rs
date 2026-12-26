@@ -360,3 +360,38 @@ impl Catalog {
         deferred.map(|i| (ObjectTypeId(i as i16), by_description))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's cost() in write.c: ten charges a level for a spellbook, and a
+    /// fixed number for each scroll; blank paper, for which C complains
+    /// and charges 1000, has none.
+    #[test]
+    fn writing_costs_ink_by_type() {
+        let catalog = Catalog::default();
+        for (kind, cost) in [
+            (SPE_FORCE_BOLT, Some(10)),
+            (SPE_FINGER_OF_DEATH, Some(70)),
+            (SPE_BLANK_PAPER, Some(0)),
+            (SPE_BOOK_OF_THE_DEAD, Some(70)),
+            (SCR_MAIL, Some(2)),
+            (SCR_LIGHT, Some(8)),
+            (SCR_EARTH, Some(8)),
+            (SCR_AMNESIA, Some(8)),
+            (SCR_DESTROY_ARMOR, Some(10)),
+            (SCR_PUNISHMENT, Some(10)),
+            (SCR_CONFUSE_MONSTER, Some(12)),
+            (SCR_IDENTIFY, Some(14)),
+            (SCR_ENCHANT_WEAPON, Some(16)),
+            (SCR_CHARGING, Some(16)),
+            (SCR_TELEPORTATION, Some(20)),
+            (SCR_TAMING, Some(20)),
+            (SCR_GENOCIDE, Some(30)),
+            (SCR_BLANK_PAPER, None),
+        ] {
+            assert_eq!(catalog.writing_cost(kind), cost, "{kind:?}");
+        }
+    }
+}

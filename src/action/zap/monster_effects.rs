@@ -1260,3 +1260,69 @@ impl MonsterStore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's size_str() in insight.c: the six sizes by name.
+    #[test]
+    fn monster_sizes_have_names() {
+        for (size, name) in [
+            (MZ_TINY, "tiny"),
+            (MZ_SMALL, "small"),
+            (MZ_MEDIUM, "medium"),
+            (MZ_LARGE, "large"),
+            (MZ_HUGE, "huge"),
+            (MZ_GIGANTIC, "gigantic"),
+        ] {
+            assert_eq!(size_name(size), name, "{size}");
+        }
+    }
+
+    /// C's stone_furniture_type() in mkobj.c: stairs, branch stairs, altars,
+    /// thrones, sinks and walls are stone; doors, ladders, fountains, trees
+    /// and the rest are not.
+    #[test]
+    fn stairs_altars_thrones_sinks_and_walls_are_stone() {
+        for (symbol, stone) in [
+            (S_upstair, true),
+            (S_dnstair, true),
+            (S_brupstair, true),
+            (S_brdnstair, true),
+            (S_altar, true),
+            (S_throne, true),
+            (S_sink, true),
+            (S_vwall, true),
+            (S_hwall, true),
+            (S_crwall, true),
+            (S_trwall, true),
+            (S_stone, false),
+            (S_ndoor, false),
+            (S_vcdoor, false),
+            (S_upladder, false),
+            (S_fountain, false),
+            (S_grave, false),
+            (S_tree, false),
+            (S_room, false),
+        ] {
+            assert_eq!(is_stone_furniture(symbol), stone, "{symbol}");
+        }
+    }
+
+    /// C's stone_object_type() in mkobj.c: only boulders, statues and
+    /// figurines count, not rocks or gray stones.
+    #[test]
+    fn boulders_statues_and_figurines_are_stone_objects() {
+        for (kind, stone) in [
+            (BOULDER, true),
+            (STATUE, true),
+            (FIGURINE, true),
+            (ROCK, false),
+            (LUCKSTONE, false),
+            (DAGGER, false),
+        ] {
+            assert_eq!(is_stone_object(kind.0 as u32), stone, "{kind:?}");
+        }
+    }
+}
