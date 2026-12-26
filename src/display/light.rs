@@ -285,3 +285,53 @@ impl ObjectStore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+    use nethack_data::tables::ids::OIL_LAMP;
+
+    /// C's candle_light_range() in light.c: the Candelabrum gives 2, 3 or 4
+    /// by its candles; candles add a square of range each time their number
+    /// reaches the next square number, up to MAX_RADIUS; anything else lights
+    /// like a lamp, 3.
+    #[test]
+    fn candle_light_grows_with_the_square_root_of_the_candles() {
+        let range = |kind, quantity: i64, special: i8| {
+            let mut objects = ObjectStore::default();
+            let object = objects.insert(Object {
+                kind,
+                quantity,
+                special,
+                ..Object::default()
+            });
+            objects.candle_light_range(object)
+        };
+        let cases = [
+            (CANDELABRUM_OF_INVOCATION, 1, 0, 2),
+            (CANDELABRUM_OF_INVOCATION, 1, 3, 2),
+            (CANDELABRUM_OF_INVOCATION, 1, 4, 3),
+            (CANDELABRUM_OF_INVOCATION, 1, 6, 3),
+            (CANDELABRUM_OF_INVOCATION, 1, 7, 4),
+            (WAX_CANDLE, 0, 0, 1),
+            (WAX_CANDLE, 1, 0, 2),
+            (TALLOW_CANDLE, 3, 0, 2),
+            (TALLOW_CANDLE, 4, 0, 3),
+            (WAX_CANDLE, 8, 0, 3),
+            (WAX_CANDLE, 9, 0, 4),
+            (WAX_CANDLE, 15, 0, 4),
+            (WAX_CANDLE, 16, 0, 5),
+            (WAX_CANDLE, 225, 0, 16),
+            (WAX_CANDLE, 100_000, 0, 16),
+            (OIL_LAMP, 1, 0, 3),
+        ];
+        for (kind, quantity, special, expected) in cases {
+            assert_eq!(
+                range(kind, quantity, special),
+                expected,
+                "{kind:?} x{quantity} spe {special}"
+            );
+        }
+    }
+}
