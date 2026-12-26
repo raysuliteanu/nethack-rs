@@ -1655,3 +1655,121 @@ impl Hero {
         self.dx != 0 || self.dy != 0
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's visctrl() in hacklib.c: "M-" for the meta bit, then "^" and a
+    /// letter for a control character, "^?" for DEL.
+    #[test]
+    fn keys_are_shown_with_their_control_and_meta_marks() {
+        for (key, text) in [
+            (b'a', "a"),
+            (b' ', " "),
+            (0x00, "^@"),
+            (0x01, "^A"),
+            (0x1b, "^["),
+            (0x1f, "^_"),
+            (0x7f, "^?"),
+            (0x81, "M-^A"),
+            (0xe1, "M-a"),
+            (0xff, "M-^?"),
+        ] {
+            assert_eq!(visible_control(key), text, "{key:#x}");
+        }
+    }
+
+    /// C's xytodir() in cmd.c over xdir[] and ydir[]: the eight one-step
+    /// moves, from west clockwise; anything else is no direction.
+    #[test]
+    fn one_step_moves_have_a_direction() {
+        for ((x, y), direction) in [
+            ((-1, 0), Some(0)),
+            ((-1, -1), Some(1)),
+            ((0, -1), Some(2)),
+            ((1, -1), Some(3)),
+            ((1, 0), Some(4)),
+            ((1, 1), Some(5)),
+            ((0, 1), Some(6)),
+            ((-1, 1), Some(7)),
+            ((0, 0), None),
+            ((2, 0), None),
+            ((-1, 2), None),
+        ] {
+            assert_eq!(direction_from_delta(x, y), direction, "({x},{y})");
+        }
+    }
+
+    /// C's directionname() in cmd.c: the ten names, "invalid" past them.
+    #[test]
+    fn directions_have_names_and_others_are_invalid() {
+        for (direction, name) in [
+            (Some(0), "west"),
+            (Some(3), "northeast"),
+            (Some(7), "southwest"),
+            (Some(8), "down"),
+            (Some(9), "up"),
+            (Some(10), "invalid"),
+            (None, "invalid"),
+        ] {
+            assert_eq!(direction_name(direction), name, "{direction:?}");
+        }
+    }
+
+    /// C's dxdy_moveok() in cmd.c: a grid bug's diagonal move is no move.
+    #[test]
+    fn a_grid_bug_cannot_move_diagonally() {
+        use nethack_data::tables::ids::{PM_GRID_BUG, PM_NEWT};
+        for (species, (dx, dy), allowed, after) in [
+            (PM_GRID_BUG, (1, 1), false, (0, 0)),
+            (PM_GRID_BUG, (-1, 1), false, (0, 0)),
+            (PM_GRID_BUG, (1, 0), true, (1, 0)),
+            (PM_NEWT, (1, 1), true, (1, 1)),
+            (PM_NEWT, (0, 0), false, (0, 0)),
+        ] {
+            let mut hero = Hero {
+                current_species: species,
+                dx,
+                dy,
+                ..Hero::default()
+            };
+            assert_eq!(hero.direction_allows_move(), allowed, "({dx},{dy})");
+            assert_eq!((hero.dx, hero.dy), after);
+        }
+    }
+
+    /// C's movecmd() in cmd.c, with the default keys of reset_commands(): a
+    /// letter walks, its capital runs and its control key rushes; down and up
+    /// set only dz and are not moves on the level.
+    #[test]
+    fn movement_keys_set_the_direction_by_mode() {
+        let mut options = Options::default();
+        options.reset_commands(&crate::option_defaults::flags(), true);
+        for (key, mode, moves, (dx, dy, dz)) in [
+            (b'h', MV_WALK, true, (-1, 0, 0)),
+            (b'n', MV_WALK, true, (1, 1, 0)),
+            (b'H', MV_RUN, true, (-1, 0, 0)),
+            (0x08, MV_RUSH, true, (-1, 0, 0)),
+            (b'J', MV_ANY, true, (0, 1, 0)),
+            (b'>', MV_ANY, false, (0, 0, 1)),
+            (b'<', MV_WALK, false, (0, 0, -1)),
+            // Not a move in this mode, or at all: dx and dy stay.
+            (b'H', MV_WALK, false, (5, 5, 0)),
+            (b'x', MV_ANY, false, (5, 5, 0)),
+        ] {
+            let mut hero = Hero {
+                dx: 5,
+                dy: 5,
+                dz: 5,
+                ..Hero::default()
+            };
+            assert_eq!(
+                hero.movement_command(&options, key, mode),
+                moves,
+                "{key:#x}"
+            );
+            assert_eq!((hero.dx, hero.dy, hero.dz), (dx, dy, dz), "{key:#x}");
+        }
+    }
+}
