@@ -1851,9 +1851,13 @@ impl Game {
             &mut self.context.loop_state.thrown_object,
             &mut self.context.loop_state.kicked_object,
             &mut self.context.loop_state.current_wand,
-            &mut self.context.action.tin.tin,
         ] {
             held.take_if(|o| *o == object);
+        }
+        let tin = &mut self.context.action.tin;
+        if tin.tin == Some(object) {
+            tin.tin = None;
+            tin.tin_id = 0;
         }
         let o = self.object_mut(object);
         if o.kind == BOULDER {
@@ -3369,5 +3373,19 @@ mod tests {
                 o.kind
             );
         }
+    }
+
+    /// C's dealloc_obj() in mkobj.c: freeing the tin being opened forgets
+    /// both the tin and its id. It reads the game's context, timers and
+    /// light sources, so it needs a whole `Game`.
+    #[test]
+    fn freeing_the_tin_being_opened_forgets_its_id() {
+        let mut game = Game::new(1, 1);
+        let tin = put(&mut game.objects, TIN, |o| o.id = 7);
+        game.context.action.tin.tin = Some(tin);
+        game.context.action.tin.tin_id = 7;
+        game.free_object(tin);
+        assert_eq!(game.context.action.tin.tin, None);
+        assert_eq!(game.context.action.tin.tin_id, 0);
     }
 }
