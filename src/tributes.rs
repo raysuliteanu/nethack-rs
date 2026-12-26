@@ -113,7 +113,9 @@ impl Program {
         title: &str,
         book_id: u32,
     ) -> Option<(Vec<String>, i32)> {
-        let file = self.data_file("tribute");
+        let file = self
+            .data_file("tribute")
+            .expect("the tribute file is installed, until read_tribute()'s report of it is ported");
         let text = String::from_utf8_lossy(&file);
         let (mut in_section, mut in_title) = (false, false);
         let mut part = FilePart::File;

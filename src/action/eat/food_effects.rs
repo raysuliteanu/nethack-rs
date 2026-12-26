@@ -280,15 +280,17 @@ impl Game {
         if self.hero.hunger_state == FAINTED {
             return;
         }
-        self.print_message(FORTUNE);
         if self.hero.blind() {
+            self.print_message(FORTUNE);
             self.print_message("What a pity that you cannot read it!");
             return;
         }
-        let line = {
-            // C works out the rumor before it says anything.
-            self.get_rumor(truth, false)
-        };
+        // C works out the rumor before it says anything.
+        let mut line = self.get_rumor(truth, false);
+        if line.is_empty() {
+            line = "NetHack rumors file closed for renovation.".to_owned();
+        }
+        self.print_message(FORTUNE);
         self.print_message("It reads:");
         self.print_message(&line);
     }

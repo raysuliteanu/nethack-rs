@@ -907,17 +907,20 @@ impl Game {
     /// C: wizcmds.c:wiz_rumor_check()
     /// C: rumors.c:rumor_check()
     pub(super) fn check_rumors_command(&mut self) -> crate::command::CommandResult {
-        let mut lines = self.program.rumor_file_report();
+        // C makes its window when it has something to show in it.
+        let mut lines = self.rumor_file_report();
         for (what, file) in [
             ("Engravings:", "engrave"),
             ("Epitaphs:", "epitaph"),
             ("Bogus monsters:", "bogusmon"),
         ] {
-            lines.push(String::new());
-            lines.push(what.to_owned());
-            lines.extend(self.program.text_file_report(file));
+            if let Some(report) = self.text_file_report(what, file) {
+                lines.get_or_insert_default().extend(report);
+            }
         }
-        self.show_report(WindowKind::Text, &lines, true);
+        if let Some(lines) = lines {
+            self.show_report(WindowKind::Text, &lines, true);
+        }
         crate::command::CommandResult::OK
     }
 

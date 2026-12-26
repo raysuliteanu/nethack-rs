@@ -1855,7 +1855,8 @@ impl Catalog {
                 }
             }
         }
-        let file = program.data_file("bogusmon");
+        // C silently leaves out the made-up names if it cannot open the file.
+        let file = program.data_file("bogusmon").unwrap_or_default();
         let mut lines = file.split(|&c| c == b'\n');
         lines.next(); // "don't edit" comment
         for line in lines {

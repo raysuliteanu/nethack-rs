@@ -586,9 +586,7 @@ impl Game {
     /// C: do_name.c:bogusmon()
     fn bogus_monster_name_and_code(&mut self) -> (String, Option<u8>) {
         const MD_PAD_BOGONS: usize = 20;
-        let name = self
-            .program
-            .random_text_line(&mut self.rng, "bogusmon", MD_PAD_BOGONS, true);
+        let name = self.random_text("bogusmon", MD_PAD_BOGONS, true);
         if name.is_empty() {
             return ("bogon".to_owned(), None);
         }

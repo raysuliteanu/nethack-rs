@@ -1593,4 +1593,45 @@ mod tests {
             );
         }
     }
+
+    /// C's outrumor() in rumors.c, for a fortune cookie: the rumor is
+    /// fetched first, so a missing rumors file is reported before the
+    /// cookie's messages, and the paper then shows a stock line. A whole
+    /// game is needed for the messages and the data directory.
+    #[cfg(not(miri))]
+    #[test]
+    fn a_fortune_without_a_rumors_file_is_closed_for_renovation() {
+        use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+        let directory =
+            std::env::temp_dir().join(format!("nethack-no-rumors-{}", std::process::id()));
+        std::fs::create_dir_all(&directory).expect("a directory");
+        let mut game = Game::new(1, 1);
+        let port = HeadlessWindowPort::new();
+        let log = port.event_log();
+        game.window = Box::new(port);
+        game.init_windows();
+        log.borrow_mut().clear();
+        game.program.data_dir = directory.clone();
+        game.read_fortune_cookie(1);
+        let texts: Vec<String> = log
+            .borrow()
+            .iter()
+            .filter_map(|event| match event {
+                WindowEvent::PutString { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                "Can't open 'rumors' file.",
+                "Program in disorder!",
+                "Please report these messages to devteam@nethack.org.",
+                "This cookie has a scrap of paper inside.",
+                "It reads:",
+                "NetHack rumors file closed for renovation.",
+            ]
+        );
+        std::fs::remove_dir_all(&directory).expect("it can be removed");
+    }
 }

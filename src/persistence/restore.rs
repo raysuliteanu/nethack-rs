@@ -1426,7 +1426,10 @@ impl Game {
         let oracles = reader.count()?;
         let offsets = (0..oracles).map(|_| reader.u64().map(|offset| offset as usize));
         let offsets: Vec<usize> = offsets.collect::<Result<_, _>>()?;
-        self.dungeon_state.oracle_offsets.0 = (oracles > 0).then_some(offsets);
+        let oracle_offsets = &mut self.dungeon_state.oracle_offsets;
+        oracle_offsets.offsets = (oracles > 0).then_some(offsets);
+        // C then has no need to read the file.
+        oracle_offsets.unopenable &= oracles == 0;
         self.hero_extras.role_name = reader.text(32)?;
         // A game that C 5.0.0 restored was saved again without it (UB-081).
         if self.hero_extras.role_name.is_empty() {

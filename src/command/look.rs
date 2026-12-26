@@ -1938,7 +1938,9 @@ impl Game {
             if !typed && !without_asking && !self.ask_for_more_info(wanted) {
                 continue;
             }
-            let file = self.program.data_file("data.base");
+            let file = self.program.data_file("data.base").expect(
+                "the encyclopedia is installed, until checkfile()'s report of it is ported",
+            );
             let window = self
                 .window
                 .create_window(crate::interface::window::WindowKind::Menu);
@@ -2009,7 +2011,9 @@ impl Program {
     /// that matches `name`.
     /// C: pager.c:checkfile()
     fn encyclopedia_entry(&mut self, name: &str) -> Option<std::ops::Range<usize>> {
-        let file = self.data_file("data.base");
+        let file = self
+            .data_file("data.base")
+            .expect("the encyclopedia is installed, until checkfile()'s report of it is ported");
         let matches =
             |key: &[u8]| nethack_data::support::string_util::pattern_match(key, name.as_bytes());
         let mut found = false;

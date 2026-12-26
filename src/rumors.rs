@@ -167,26 +167,130 @@ fn read_line(file: &[u8], position: &mut usize, buffer_size: usize) -> Option<Ve
     Some(rest[..len].to_vec())
 }
 
-/// Where the true and the false rumors start and end in the `rumors` file.
+/// C `sscanf()` reading one integer of `radix` at most `width` characters
+/// long from `text` at `*at`: white space is skipped, then a sign and digits
+/// (and for hexadecimal a "0x" before them) are taken. `None` if there are
+/// no digits. As C's `strtoul()`, a negative number wraps around.
+fn scan_integer(text: &[u8], at: &mut usize, radix: u32, width: usize) -> Option<i64> {
+    while text.get(*at).is_some_and(u8::is_ascii_whitespace) {
+        *at += 1;
+    }
+    let start = *at;
+    let mut end = start;
+    let limit = start.saturating_add(width).min(text.len());
+    let negative = text.get(end) == Some(&b'-');
+    if end < limit && matches!(text[end], b'+' | b'-') {
+        end += 1;
+    }
+    let is_digit = |c: Option<&u8>| c.is_some_and(|c| (*c as char).is_digit(radix));
+    if radix == 16
+        && end + 2 < limit
+        && text[end] == b'0'
+        && matches!(text[end + 1], b'x' | b'X')
+        && is_digit(text.get(end + 2))
+    {
+        end += 2;
+    }
+    let digits = end;
+    let mut value: u64 = 0;
+    while end < limit && is_digit(text.get(end)) {
+        let digit = (text[end] as char).to_digit(radix).unwrap_or_default();
+        value = value
+            .wrapping_mul(u64::from(radix))
+            .wrapping_add(u64::from(digit));
+        end += 1;
+    }
+    if end == digits {
+        return None;
+    }
+    *at = end;
+    let value = value as i64;
+    Some(if negative {
+        value.wrapping_neg()
+    } else {
+        value
+    })
+}
+
+/// Where one kind of rumor is in the `rumors` file: where it starts and its
+/// size in bytes, as the file's header gives them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RumorSection {
+    /// C: gt.true_rumor_start, gf.false_rumor_start
+    pub(crate) start: u64,
+    /// C: gt.true_rumor_size, gf.false_rumor_size
+    pub(crate) size: i64,
+}
+
+impl RumorSection {
+    /// Where the section ends.
+    /// C: gt.true_rumor_end, gf.false_rumor_end
+    fn end(self) -> i64 {
+        (self.start as i64).wrapping_add(self.size)
+    }
+
+    /// The section as positions in the file, for [`pick_line`].
+    fn positions(self) -> (usize, usize) {
+        (self.start as usize, self.end() as usize)
+    }
+}
+
+/// What the game knows of the `rumors` file, which it reads the first time a
+/// rumor is wanted.
+/// C: gt.true_rumor_size, with the starts and ends of both sections
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum RumorFile {
+    /// Not read yet. C: gt.true_rumor_size == 0
+    #[default]
+    Unread,
+    /// The file could not be opened, or its header not be read: there are
+    /// no rumors. C: gt.true_rumor_size < 0
+    Unavailable,
+    /// Where the true and the false rumors are.
+    Read {
+        true_rumors: RumorSection,
+        false_rumors: RumorSection,
+    },
+}
+
+/// Where the true and the false rumors are, from the header of the `rumors`
+/// file; `None` if the header is not as `makedefs` writes it or gives a
+/// section no size.
 /// C: rumors.c:init_rumors()
-fn rumor_sections(file: &[u8]) -> [(usize, usize); 2] {
-    // C trusts the file less: with a header it cannot read, it has no rumors.
+fn read_rumor_header(file: &[u8]) -> Option<(RumorSection, RumorSection)> {
     let mut position = 0;
-    read_line(file, &mut position, BUFSZ);
-    let header = read_line(file, &mut position, BUFSZ)
-        .expect("the installed rumors file (just check-data) has its header");
-    let fields: Vec<usize> = String::from_utf8_lossy(&header)
-        .trim_end()
-        .split([',', ';'])
-        .enumerate()
-        .map(|(i, field)| {
-            let radix = if matches!(i, 2 | 5 | 8) { 16 } else { 10 };
-            usize::from_str_radix(field, radix)
-                .expect("the installed rumors file's header (just check-data) holds numbers")
-        })
-        .collect();
-    let section = |i: usize| (fields[i + 1], fields[i + 1] + fields[i]);
-    [section(1), section(4)]
+    read_line(file, &mut position, BUFSZ); // Skip "don't edit" comment.
+    // A file of one line leaves that line in C's buffer; an empty one leaves
+    // it unset, which is no header either.
+    let header = read_line(file, &mut position, BUFSZ)?;
+    // sscanf(line, "%d,%ld,%lx;%d,%ld,%lx;0,0,%lx\n", ...) == 7
+    let mut at = 0;
+    let mut numbers = [0i64; 7];
+    let mut next = 0;
+    for part in [
+        "d", ",", "d", ",", "x", ";", "d", ",", "d", ",", "x", ";0,0,", "x",
+    ] {
+        match part {
+            "d" | "x" => {
+                let radix = if part == "x" { 16 } else { 10 };
+                numbers[next] = scan_integer(&header, &mut at, radix, usize::MAX)?;
+                next += 1;
+            }
+            literal => {
+                if !header[at..].starts_with(literal.as_bytes()) {
+                    return None;
+                }
+                at += literal.len();
+            }
+        }
+    }
+    let section = |size: i64, start: i64| RumorSection {
+        start: start as u64,
+        size,
+    };
+    let true_rumors = section(numbers[1], numbers[2]);
+    let false_rumors = section(numbers[4], numbers[5]);
+    (true_rumors.size > 0 && false_rumors.size > 0).then_some((true_rumors, false_rumors))
 }
 
 /// The "do not edit" line `makedefs` starts each data file with.
@@ -299,27 +403,43 @@ fn oracles_file(source: &[u8]) -> Vec<u8> {
 /// has been read; the special one comes first.
 /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg
 #[derive(Default)]
-pub(crate) struct OracleOffsets(pub(crate) Option<Vec<usize>>);
+pub(crate) struct OracleOffsets {
+    /// C: svo.oracle_loc, svo.oracle_cnt, go.oracle_flg > 0
+    pub(crate) offsets: Option<Vec<usize>>,
+    /// The file could not be opened, so it is not tried again.
+    /// C: go.oracle_flg < 0
+    pub(crate) unopenable: bool,
+}
 
 impl OracleOffsets {
-    /// Reads where each oracle is in their file.
+    /// Reads where each oracle is in their file; with a count it cannot
+    /// read, there are none.
     /// C: rumors.c:init_oracles()
     fn load(&mut self, file: &[u8]) {
-        // C trusts the file less: with a count it cannot read, it has no
-        // oracles.
         let mut position = 0;
-        read_line(file, &mut position, BUFSZ); // Skip "don't edit" comment.
-        let number = |line: Option<Vec<u8>>, radix| {
-            let line =
-                line.expect("the installed oracles file (just check-data) has each line it counts");
-            let line = String::from_utf8_lossy(&line);
-            usize::from_str_radix(line.trim(), radix)
-                .expect("the installed oracles file (just check-data) holds numbers")
+        // C's buffer keeps the last line read when a read fails at the end
+        // of the file. An empty file leaves it unset, which counts nothing.
+        let mut line = Vec::new();
+        let mut next_line = |line: &mut Vec<u8>| {
+            if let Some(read) = read_line(file, &mut position, BUFSZ) {
+                *line = read;
+            }
         };
-        let count = number(read_line(file, &mut position, BUFSZ), 10);
-        self.0 = Some(
+        next_line(&mut line); // Skip "don't edit" comment.
+        next_line(&mut line);
+        let count = scan_integer(&line, &mut 0, 10, 5).filter(|&count| count > 0);
+        let Some(count) = count else {
+            self.offsets = Some(Vec::new());
+            return;
+        };
+        self.offsets = Some(
             (0..count)
-                .map(|_| number(read_line(file, &mut position, BUFSZ), 16))
+                .map(|_| {
+                    next_line(&mut line);
+                    // An offset C cannot read is left as malloc() gave it,
+                    // which is undefined; the port takes 0.
+                    scan_integer(&line, &mut 0, 16, 5).unwrap_or_default() as usize
+                })
                 .collect(),
         );
     }
@@ -331,14 +451,23 @@ impl Game {
     /// C: rumors.c:outoracle()
     fn speak_oracle(&mut self, special: bool) {
         use crate::interface::window::{TextAttribute, WindowKind};
-        let file = self.program.data_file("oracles");
-        if self.dungeon_state.oracle_offsets.0.is_none() {
+        // Not if the file could not be opened before, or all were heard.
+        let oracles = &self.dungeon_state.oracle_offsets;
+        if oracles.unopenable || oracles.offsets.as_ref().is_some_and(Vec::is_empty) {
+            return;
+        }
+        let Some(file) = self.program.data_file("oracles") else {
+            self.report_unopenable_file("oracles");
+            self.dungeon_state.oracle_offsets.unopenable = true;
+            return;
+        };
+        if self.dungeon_state.oracle_offsets.offsets.is_none() {
             self.dungeon_state.oracle_offsets.load(&file);
         }
         let count = self
             .dungeon_state
             .oracle_offsets
-            .0
+            .offsets
             .as_ref()
             .map_or(0, Vec::len);
         if count == 0 || (count == 1 && !special) {
@@ -352,7 +481,7 @@ impl Game {
         let offsets = self
             .dungeon_state
             .oracle_offsets
-            .0
+            .offsets
             .as_mut()
             .expect("count is non-zero only once the offsets are loaded");
         let mut position = offsets[index];
@@ -414,8 +543,9 @@ impl Game {
             b'y' => MINOR_COST,
             b'n' => {
                 // Don't even ask if it can't be paid, or none is left.
-                let left = self.dungeon_state.oracle_offsets.0.as_ref().map(Vec::len);
-                if money <= MINOR_COST || left == Some(1) {
+                let oracles = &self.dungeon_state.oracle_offsets;
+                let left = oracles.offsets.as_ref().map(Vec::len);
+                if money <= MINOR_COST || left == Some(1) || oracles.unopenable {
                     return CommandResult::OK;
                 }
                 let zorkmids = self.hero.currency(&mut self.rng, major_cost);
@@ -481,22 +611,47 @@ impl Game {
     }
 
     /// A random rumor: true for `truth` 1, false for -1, either for 0;
-    /// fortune cookie rumors are skipped with `exclude_cookie`.
+    /// fortune cookie rumors are skipped with `exclude_cookie`. Empty if
+    /// there are no rumors.
     /// C: rumors.c:getrumor()
     /// C: rumors.c:init_rumors()
     pub(crate) fn get_rumor(&mut self, truth: i32, exclude_cookie: bool) -> String {
         const COOKIE_MARKER: &str = "[cookie] ";
-        let file = self.program.data_file("rumors");
-        let [(true_start, true_end), (false_start, false_end)] = rumor_sections(&file);
+        if self.program.rumor_file == RumorFile::Unavailable {
+            return String::new();
+        }
+        let Some(file) = self.program.data_file("rumors") else {
+            self.report_unopenable_file("rumors");
+            self.program.rumor_file = RumorFile::Unavailable; // Don't try to open it again.
+            return String::new();
+        };
+        let (true_rumors, false_rumors) = match self.program.rumor_file {
+            RumorFile::Read {
+                true_rumors,
+                false_rumors,
+            } => (true_rumors, false_rumors),
+            // This is the first rumor.
+            _ => {
+                let Some(sections) = read_rumor_header(&file) else {
+                    self.program.rumor_file = RumorFile::Unavailable;
+                    return "Error reading \"rumors\".".to_owned();
+                };
+                self.program.rumor_file = RumorFile::Read {
+                    true_rumors: sections.0,
+                    false_rumors: sections.1,
+                };
+                sections
+            }
+        };
         let mut count = 0;
         let mut adjusted_truth;
         let mut rumor;
         loop {
             adjusted_truth = truth + self.rng.below(2);
             let (beginning, ending) = if adjusted_truth >= 1 {
-                (true_start, true_end)
+                true_rumors.positions()
             } else {
-                (false_start, false_end)
+                false_rumors.positions()
             };
             rumor = pick_line(
                 &mut self.rng,
@@ -524,6 +679,33 @@ impl Game {
         rumor
     }
 
+    /// Reports that data file `name` could not be opened. The file is most
+    /// likely missing, so the report does not suggest saving and reloading,
+    /// unless the fuzzer is running.
+    /// C: rumors.c:couldnt_open_file()
+    fn report_unopenable_file(&mut self, name: &str) {
+        let something_worth_saving = self.program.state.something_worth_saving;
+        if self.options.instance_flags.debug_fuzzer == 0 {
+            self.program.state.something_worth_saving = false;
+        }
+        self.impossible(&format!("Can't open '{name}' file."));
+        self.program.state.something_worth_saving = something_worth_saving;
+    }
+
+    /// A random line of data file `name`, decrypted and unpadded, picked
+    /// with the core RNG, or with the display RNG if `display`; empty, after
+    /// a report, if the file cannot be opened.
+    /// C: rumors.c:get_rnd_text()
+    pub(crate) fn random_text(&mut self, name: &str, pad_length: usize, display: bool) -> String {
+        let text = self
+            .program
+            .random_text_line(&mut self.rng, name, pad_length, display);
+        text.unwrap_or_else(|| {
+            self.report_unopenable_file(name);
+            String::new()
+        })
+    }
+
     /// A random engraving, from the rumors or the engravings file, and the
     /// copy wiped to look worn; returns (worn, pristine).
     /// C: engrave.c:random_engraving()
@@ -533,9 +715,7 @@ impl Game {
             pristine = self.get_rumor(0, true);
         }
         if pristine.is_empty() {
-            pristine =
-                self.program
-                    .random_text_line(&mut self.rng, "engrave", MD_PAD_RUMORS, false);
+            pristine = self.random_text("engrave", MD_PAD_RUMORS, false);
         }
         let mut decrypted = pristine.clone().into_bytes();
         let count = (decrypted.len() / 4) as i32;
@@ -575,7 +755,7 @@ fn pick_line(
         } else {
             rng.below(chunk_size as i32)
         } as usize;
-        position = start_position + chunk_offset;
+        position = start_position.saturating_add(chunk_offset);
         let partial = read_line(file, &mut position, BUFSZ).unwrap_or_default();
         if pad_length == 0 || partial.len() <= pad_length + 1 {
             break;
@@ -612,20 +792,16 @@ impl Program {
     }
 
     /// A data file built from `dat/` as `makedefs` builds it, read once and
-    /// kept.
-    pub(crate) fn data_file(&mut self, name: &str) -> std::rc::Rc<Vec<u8>> {
+    /// kept; `None` if the installation has neither it nor what it is made
+    /// from, where C's `dlb_fopen()` fails.
+    pub(crate) fn data_file(&mut self, name: &str) -> Option<std::rc::Rc<Vec<u8>>> {
         if let Some(file) = self.data_files.get(name) {
-            return file.clone();
+            return Some(file.clone());
         }
-        let read = |file: &str| {
-            // C's couldnt_open_file() reports impossible() and goes on.
-            crate::program::data_library::read(&self.data_dir, file)
-                .map_err(|error| format!("{file}: {error}"))
-                .expect("an installed game has every data file it reads")
-        };
+        let read = |file: &str| crate::program::data_library::read(&self.data_dir, file).ok();
         // An installed game has what C's `makedefs` made of the sources.
         let made = if name == "data.base" { "data" } else { name };
-        let file = if let Ok(made) = crate::program::data_library::read(&self.data_dir, made) {
+        let file = if let Some(made) = read(made) {
             if name == "data.base" {
                 crate::program::data_library::encyclopedia_source(&made)
                     // C's checkfile() reports impossible() and goes on.
@@ -635,44 +811,103 @@ impl Program {
             }
         } else if name == "data.base" {
             // The text C's "data" file is made from.
-            read(name)
+            read(name)?
         } else if name == "rumors" {
-            rumors_file(&read("rumors.tru"), &read("rumors.fal"))
+            rumors_file(&read("rumors.tru")?, &read("rumors.fal")?)
         } else if name == "tribute" {
-            read(name)
+            read(name)?
         } else if name == "oracles" {
-            oracles_file(&read("oracles.txt"))
+            oracles_file(&read("oracles.txt")?)
         } else {
             let pad = if name == "bogusmon" {
                 MD_PAD_BOGONS
             } else {
                 MD_PAD_RUMORS
             };
-            random_access_file(name, &read(&format!("{name}.txt")), pad)
+            random_access_file(name, &read(&format!("{name}.txt"))?, pad)
         };
         let file = std::rc::Rc::new(file);
         self.data_files.insert(name.to_owned(), file.clone());
-        file
+        Some(file)
     }
 
-    /// Where the true and false rumors are, and the first and last of each.
+    /// A random line of data file `name`, decrypted and unpadded, picked
+    /// with the core RNG, or with the display RNG if `display`; `None` if
+    /// the file cannot be opened.
+    /// C: rumors.c:get_rnd_text()
+    pub fn random_text_line(
+        &mut self,
+        rng: &mut GameRng,
+        name: &str,
+        pad_length: usize,
+        display: bool,
+    ) -> Option<String> {
+        let file = self.data_file(name)?;
+        let mut position = 0;
+        // Skip the "don't edit" comment.
+        read_line(&file, &mut position, BUFSZ);
+        Some(pick_line(rng, &file, position, 0, pad_length, display))
+    }
+}
+
+impl Game {
+    /// Where the true and false rumors are, and the first and last of each;
+    /// `None` if there are no rumors, after saying so.
     /// C: rumors.c:rumor_check()
-    pub(crate) fn rumor_file_report(&mut self) -> Vec<String> {
-        let file = self.data_file("rumors");
-        let [(true_start, true_end), (false_start, false_end)] = rumor_sections(&file);
+    pub(crate) fn rumor_file_report(&mut self) -> Option<Vec<String>> {
+        let file = match self.program.rumor_file {
+            RumorFile::Unavailable => None,
+            _ => match self.program.data_file("rumors") {
+                Some(file) => Some(file),
+                None => {
+                    // The first attempt to open the file has just failed.
+                    self.report_unopenable_file("rumors");
+                    self.program.rumor_file = RumorFile::Unavailable;
+                    return None;
+                }
+            },
+        };
+        if let Some(file) = &file
+            && self.program.rumor_file == RumorFile::Unread
+        {
+            self.program.rumor_file = match read_rumor_header(file) {
+                Some((true_rumors, false_rumors)) => RumorFile::Read {
+                    true_rumors,
+                    false_rumors,
+                },
+                None => RumorFile::Unavailable,
+            };
+        }
+        let (
+            Some(file),
+            RumorFile::Read {
+                true_rumors,
+                false_rumors,
+            },
+        ) = (file, self.program.rumor_file)
+        else {
+            // The file could not be opened before, or its header not be read.
+            self.print_message("rumors not accessible.");
+            let messages = self.interface.windows.message;
+            self.window.display_window(messages, true);
+            return None;
+        };
+        let sections = [('T', true_rumors), ('F', false_rumors)];
         let mut lines = Vec::new();
-        for (mark, start, end) in [('T', true_start, true_end), ('F', false_start, false_end)] {
-            let size = end - start;
+        for (mark, section) in sections {
+            let (start, end, size) = (section.start, section.end(), section.size);
             lines.push(format!(
-                "{mark} start={start:06} ({start:06x}), end={end:06} ({end:06x}), \
-                 size={size:06} ({size:06x})"
+                "{mark} start={:06} ({start:06x}), end={end:06} ({:06x}), \
+                 size={size:06} ({:06x})",
+                start as i64, end as u64, size as u64
             ));
         }
         let text = |line: &[u8]| {
             let line = line.strip_suffix(b"\n").unwrap_or(line);
             String::from_utf8_lossy(&xor_crypt(line)).into_owned()
         };
-        for (mark, start, end) in [('T', true_start, true_end), ('F', false_start, false_end)] {
+        for (mark, section) in sections {
+            let (start, end) = section.positions();
             let mut position = start;
             let mut line = read_line(&file, &mut position, BUFSZ).unwrap_or_default();
             lines.push(format!("{mark} {start:06} {}", text(&line)));
@@ -685,54 +920,76 @@ impl Program {
             }
             lines.push(format!("  {:6} {}", "", text(&line)));
         }
-        lines
+        Some(lines)
     }
 
-    /// The first two lines and the last of data file `name`.
+    /// The first two lines and the last of data file `name`, under the
+    /// heading `heading`, or what is wrong with the file; `None` if it
+    /// cannot be opened, after a report.
     /// C: rumors.c:others_check()
-    pub(crate) fn text_file_report(&mut self, name: &str) -> Vec<String> {
-        let file = self.data_file(name);
+    pub(crate) fn text_file_report(&mut self, heading: &str, name: &str) -> Option<Vec<String>> {
+        let Some(file) = self.program.data_file(name) else {
+            self.report_unopenable_file(name);
+            return None;
+        };
+        let error = |problem: &str| format!("others_check(\"{name}\"): {problem}");
+        let text = |line: &[u8]| String::from_utf8_lossy(line).into_owned();
+        let strip = |line: Vec<u8>| match line.iter().position(|&c| c == b'\n') {
+            Some(newline) => line[..newline].to_vec(),
+            None => line,
+        };
+        let mut lines = vec![String::new(), heading.to_owned()];
         let mut position = 0;
-        read_line(&file, &mut position, BUFSZ); // The "don't edit" comment.
-        let mut entries = Vec::new();
-        while let Some(line) = read_line(&file, &mut position, BUFSZ) {
-            let line = line.strip_suffix(b"\n").unwrap_or(&line).to_vec();
-            entries.push(String::from_utf8_lossy(&xor_crypt(&line)).into_owned());
+        // The "don't edit" comment.
+        let Some(comment) = read_line(&file, &mut position, BUFSZ) else {
+            lines.push(error("error; can't read comment line"));
+            return Some(lines);
+        };
+        if comment.first() != Some(&b'#') {
+            // It may or may not be encrypted, so it is shown both ways.
+            let comment = strip(comment);
+            lines.push(error("malformed; first line is not a comment line:"));
+            lines.push("- first line, as is".to_owned());
+            lines.push(text(&comment));
+            lines.push("- xcrypt of first line".to_owned());
+            lines.push(text(&xor_crypt(&comment)));
+            return Some(lines);
         }
-        let last = entries.len().checked_sub(1).map(|i| entries[i].clone());
-        let count = entries.len();
-        entries.truncate(2);
-        match count {
-            0 => entries.push(format!(
-                "others_check(\"{name}\"): can't read first non-comment line"
-            )),
-            1 => entries.push("(no second entry)".to_owned()),
-            2 => entries.push("(only two entries)".to_owned()),
-            _ => {
+        // The default entry that makedefs puts first.
+        let first = match read_line(&file, &mut position, BUFSZ) {
+            None => Err("can't read first non-comment line"),
+            Some(line) if line == b"\n" => Err("first non-comment line is empty"),
+            Some(line) => Ok(line),
+        };
+        let first = match first {
+            Ok(first) => first,
+            Err(problem) => {
+                lines.push(error(problem));
+                return Some(lines);
+            }
+        };
+        lines.push(text(&xor_crypt(&strip(first))));
+        let Some(second) = read_line(&file, &mut position, BUFSZ) else {
+            lines.push("(no second entry)".to_owned());
+            return Some(lines);
+        };
+        lines.push(text(&xor_crypt(&strip(second))));
+        let mut count = 2;
+        let mut last = None;
+        while let Some(line) = read_line(&file, &mut position, BUFSZ) {
+            count += 1;
+            last = Some(xor_crypt(&strip(line)));
+        }
+        match last {
+            None => lines.push("(only two entries)".to_owned()),
+            Some(last) => {
                 if count > 3 {
-                    entries.push(" ...".to_owned());
+                    lines.push(" ...".to_owned());
                 }
-                entries.extend(last);
+                lines.push(text(&last));
             }
         }
-        entries
-    }
-
-    /// A random line of data file `name`, decrypted and unpadded, picked
-    /// with the core RNG, or with the display RNG if `display`.
-    /// C: rumors.c:get_rnd_text()
-    pub fn random_text_line(
-        &mut self,
-        rng: &mut GameRng,
-        name: &str,
-        pad_length: usize,
-        display: bool,
-    ) -> String {
-        let file = self.data_file(name);
-        let mut position = 0;
-        // Skip the "don't edit" comment.
-        read_line(&file, &mut position, BUFSZ);
-        pick_line(rng, &file, position, 0, pad_length, display)
+        Some(lines)
     }
 }
 
@@ -751,7 +1008,7 @@ mod tests {
         let file = oracles_file(b"# comment\n-----\nfirst\n-----\nsecond\nline\n-----\n");
         let mut offsets = OracleOffsets::default();
         offsets.load(&file);
-        let offsets = offsets.0.expect("the file was read");
+        let offsets = offsets.offsets.expect("the file was read");
         assert_eq!(offsets.len(), 3);
         let mut position = offsets[2];
         let line = read_line(&file, &mut position, BUFSZ).expect("the second oracle");
@@ -763,5 +1020,231 @@ mod tests {
         let mut line = b"abc\n".to_vec();
         pad_line(&mut line, 6);
         assert_eq!(line, b"abc__\n");
+    }
+
+    /// C's sscanf() conversions as rumors.c uses them: white space is
+    /// skipped, a width limits sign and digits, "0x" may start a hexadecimal
+    /// number and a negative one wraps around as strtoul() does.
+    #[test]
+    fn integers_are_read_as_c_reads_them() {
+        let scan = |text: &[u8], radix, width| scan_integer(text, &mut 0, radix, width);
+        assert_eq!(scan(b"  12,", 10, usize::MAX), Some(12));
+        assert_eq!(scan(b"123456\n", 10, 5), Some(12345));
+        assert_eq!(scan(b"0x1f", 16, 5), Some(31));
+        assert_eq!(scan(b"-1", 16, 5), Some(-1));
+        assert_eq!(scan(b"-", 10, 5), None);
+        assert_eq!(scan(b"#\tThis", 10, 5), None);
+    }
+
+    /// C's init_rumors() in rumors.c: the header gives each section's size
+    /// and start; one it cannot read, or a section without size, is none.
+    #[test]
+    fn the_rumor_header_gives_both_sections() {
+        // makedefs pads each line to 60 bytes, the newline included.
+        let file = rumors_file(b"true one\ntrue two\n", b"false\n");
+        let header = "0002,000120,00006d;0001,000060,0000e5;0,0,000121\n";
+        let start = (DONT_EDIT_DATA.len() + header.len()) as u64;
+        assert_eq!(start, 0x6d);
+        assert_eq!(
+            read_rumor_header(&file),
+            Some((
+                RumorSection { start, size: 120 },
+                RumorSection {
+                    start: start + 120,
+                    size: 60
+                }
+            ))
+        );
+        assert_eq!(read_rumor_header(b"#\n2,0,77;1,61,f1;0,0,12e\n"), None);
+        assert_eq!(read_rumor_header(b"#\n2,122,77;1,61,f1;1,0,12e\n"), None);
+        assert_eq!(read_rumor_header(b"#\n"), None);
+        assert_eq!(read_rumor_header(b""), None);
+    }
+
+    /// C's init_oracles() in rumors.c: a count it cannot read gives no
+    /// oracles; an offset line it cannot read leaves the last line read.
+    #[test]
+    fn a_damaged_oracle_count_gives_no_oracles() {
+        let mut offsets = OracleOffsets::default();
+        offsets.load(b"#\nnone\n");
+        assert_eq!(offsets.offsets, Some(Vec::new()));
+        offsets.offsets = None;
+        offsets.load(b"#\n    3\n0004a\n");
+        // The third read fails, which leaves "0004a" in C's buffer.
+        assert_eq!(offsets.offsets, Some(vec![0x4a, 0x4a, 0x4a]));
+    }
+
+    // These tests read data files, which Miri's isolation forbids.
+    #[cfg(not(miri))]
+    mod installed_files {
+        use super::*;
+        use crate::interface::window::{HeadlessWindowPort, WindowEvent};
+
+        /// An installation of the game's data files holding only `files`.
+        struct Installation(std::path::PathBuf);
+
+        impl Installation {
+            fn new(tag: &str, files: &[(&str, &[u8])]) -> Self {
+                let directory = std::env::temp_dir()
+                    .join(format!("nethack-rumors-{tag}-{}", std::process::id()));
+                std::fs::create_dir_all(&directory).expect("a directory");
+                for (name, contents) in files {
+                    std::fs::write(directory.join(name), contents).expect("a data file");
+                }
+                Self(directory)
+            }
+        }
+
+        impl Drop for Installation {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        type Log = std::rc::Rc<std::cell::RefCell<Vec<WindowEvent>>>;
+
+        /// A game played from `installation`, with a window port that
+        /// records what it shows, and an RNG that records its draws.
+        fn game_from(installation: &Installation) -> (Game, Log) {
+            let mut game = Game::new(1, 1);
+            let port = HeadlessWindowPort::new();
+            let log = port.event_log();
+            game.window = Box::new(port);
+            game.init_windows();
+            log.borrow_mut().clear();
+            game.program.data_dir = installation.0.clone();
+            game.program.state.something_worth_saving = true;
+            game.rng
+                .set_observer(Box::<nethack_data::rng::tests::EventLog>::default());
+            (game, log)
+        }
+
+        fn texts(log: &Log) -> Vec<String> {
+            let texts = std::mem::take(&mut *log.borrow_mut());
+            texts
+                .into_iter()
+                .filter_map(|event| match event {
+                    WindowEvent::PutString { text, .. } => Some(text),
+                    _ => None,
+                })
+                .collect()
+        }
+
+        fn draws(game: &mut Game) -> usize {
+            let draws = nethack_data::rng::tests::take_logged_draws(&mut game.rng).len();
+            game.rng
+                .set_observer(Box::<nethack_data::rng::tests::EventLog>::default());
+            draws
+        }
+
+        /// What C's couldnt_open_file() in rumors.c says: impossible()
+        /// without the advice to save and reload.
+        fn cannot_open(name: &str) -> Vec<String> {
+            vec![
+                format!("Can't open '{name}' file."),
+                "Program in disorder!".to_owned(),
+                "Please report these messages to devteam@nethack.org.".to_owned(),
+            ]
+        }
+
+        /// C's getrumor() in rumors.c: without the rumors file it reports
+        /// that once, draws nothing and has no rumor, then or later.
+        #[test]
+        fn without_a_rumors_file_there_are_no_rumors() {
+            let installation = Installation::new("no-rumors", &[]);
+            let (mut game, log) = game_from(&installation);
+            assert_eq!(game.get_rumor(1, false), "");
+            assert_eq!(texts(&log), cannot_open("rumors"));
+            assert!(game.program.state.something_worth_saving);
+            assert_eq!(game.get_rumor(0, true), "");
+            assert_eq!(texts(&log), Vec::<String>::new());
+            assert_eq!(draws(&mut game), 0);
+        }
+
+        /// C's getrumor() in rumors.c: with a header it cannot read, the
+        /// first rumor is an error message and there are none after it.
+        #[test]
+        fn a_damaged_rumors_header_gives_an_error_then_no_rumors() {
+            let installation = Installation::new("bad-rumors", &[("rumors", b"#\nbad\n")]);
+            let (mut game, log) = game_from(&installation);
+            assert_eq!(game.get_rumor(-1, true), "Error reading \"rumors\".");
+            assert_eq!(game.get_rumor(-1, true), "");
+            assert_eq!(texts(&log), Vec::<String>::new());
+            assert_eq!(draws(&mut game), 0);
+            // rumor_check() then says the rumors are not accessible.
+            assert_eq!(game.rumor_file_report(), None);
+            assert_eq!(texts(&log), ["rumors not accessible."]);
+        }
+
+        /// C's outoracle() in rumors.c: without the oracles file it reports
+        /// that once and does not try again; doconsult() then offers no
+        /// major consultation.
+        #[test]
+        fn without_an_oracles_file_the_oracle_says_nothing() {
+            let installation = Installation::new("no-oracles", &[]);
+            let (mut game, log) = game_from(&installation);
+            game.speak_oracle(false);
+            assert_eq!(texts(&log), cannot_open("oracles"));
+            assert!(game.dungeon_state.oracle_offsets.unopenable);
+            game.speak_oracle(true);
+            assert_eq!(texts(&log), Vec::<String>::new());
+            assert_eq!(draws(&mut game), 0);
+        }
+
+        /// C's outoracle() in rumors.c: with a count it cannot read, there
+        /// are no oracles, and the file is not read again.
+        #[test]
+        fn a_damaged_oracles_file_has_no_oracles() {
+            let installation = Installation::new("bad-oracles", &[("oracles", b"#\nbad\n")]);
+            let (mut game, log) = game_from(&installation);
+            game.speak_oracle(true);
+            assert_eq!(game.dungeon_state.oracle_offsets.offsets, Some(Vec::new()));
+            assert_eq!(texts(&log), Vec::<String>::new());
+            assert_eq!(draws(&mut game), 0);
+        }
+
+        /// C's get_rnd_text() in rumors.c: without the file it reports that
+        /// each time and gives no text, so a headstone has no epitaph and a
+        /// hallucinatory monster is a "bogon".
+        #[test]
+        fn without_a_text_file_there_is_no_text() {
+            let installation = Installation::new("no-texts", &[]);
+            let (mut game, log) = game_from(&installation);
+            assert_eq!(game.random_text("epitaph", MD_PAD_RUMORS, false), "");
+            assert_eq!(texts(&log), cannot_open("epitaph"));
+            assert_eq!(game.bogus_monster_name(), "bogon");
+            assert_eq!(texts(&log), cannot_open("bogusmon"));
+            assert_eq!(draws(&mut game), 0);
+        }
+
+        /// C's rumor_check() and others_check() in rumors.c: a file that
+        /// cannot be opened is reported, and one that is not makedefs'
+        /// is shown as it is and decrypted.
+        #[test]
+        fn rumor_check_reports_missing_and_damaged_files() {
+            let installation = Installation::new("check", &[("epitaph", b"plain\n")]);
+            let (mut game, log) = game_from(&installation);
+            assert_eq!(game.rumor_file_report(), None);
+            assert_eq!(texts(&log), cannot_open("rumors"));
+            assert_eq!(game.text_file_report("Engravings:", "engrave"), None);
+            assert_eq!(texts(&log), cannot_open("engrave"));
+            let plain = String::from_utf8(xor_crypt(b"plain")).expect("ASCII");
+            assert_eq!(
+                game.text_file_report("Epitaphs:", "epitaph"),
+                Some(
+                    [
+                        "",
+                        "Epitaphs:",
+                        "others_check(\"epitaph\"): malformed; first line is not a comment line:",
+                        "- first line, as is",
+                        "plain",
+                        "- xcrypt of first line",
+                        &plain,
+                    ]
+                    .map(str::to_owned)
+                    .to_vec()
+                )
+            );
+        }
     }
 }

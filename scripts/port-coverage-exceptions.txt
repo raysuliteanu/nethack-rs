@@ -93,9 +93,6 @@ termcap.c: kill_hilite term_shutdown
 windows.c: genl_status_finish
 wintty.c: reverse
 
-# The port's data files are always there
-rumors.c: couldnt_open_file
-
 # `Playground`, `SaveWriter` and `SaveReader` do this for files, without C's
 # descriptors and buffers, and with paths in the playground
 files.c: close_nhfile free_nhfile get_freeing_nhfile init_nhfile make_compressed_name make_lockname new_nhfile nhclose viable_nhfile

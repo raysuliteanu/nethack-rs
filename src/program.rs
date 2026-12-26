@@ -34,6 +34,8 @@ pub struct Program {
     /// Data files built from `data_dir` as C's `makedefs` builds them, by
     /// name, read when first needed.
     pub(crate) data_files: std::collections::HashMap<String, std::rc::Rc<Vec<u8>>>,
+    /// What the game knows of the `rumors` file.
+    pub(crate) rumor_file: crate::rumors::RumorFile,
     /// The files of the game and those it shares with others.
     pub playground: playground::Playground,
     /// In level files, so that a game uses only its own.
@@ -72,6 +74,7 @@ impl Default for Program {
             numbered_lock: None,
             data_dir: std::path::PathBuf::from("."),
             data_files: std::collections::HashMap::new(),
+            rumor_file: Default::default(),
             playground: Default::default(),
             process_id: std::process::id() as i32,
             mail: Default::default(),
