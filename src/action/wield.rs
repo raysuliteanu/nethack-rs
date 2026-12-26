@@ -925,3 +925,125 @@ impl Context {
         self.action.object_split.child_id = 0;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+    use nethack_data::tables::ObjectTypeId;
+
+    /// A store with one object of each type in `kinds`, cursed if
+    /// `cursed`, with ids from 1.
+    fn store_of(catalog: &Catalog, kinds: &[ObjectTypeId], cursed: bool) -> ObjectStore {
+        let mut store = ObjectStore::default();
+        for (i, &kind) in kinds.iter().enumerate() {
+            store.insert(Object {
+                id: i as u32 + 1,
+                kind,
+                class: catalog.object_types.types[kind.index()].class,
+                cursed,
+                quantity: 1,
+                ..Object::default()
+            });
+        }
+        store
+    }
+
+    /// Checks `rule` for each type of `cases` against its expectation.
+    fn check(
+        cases: &[(ObjectTypeId, bool)],
+        cursed: bool,
+        rule: fn(&ObjectStore, &Catalog, ObjectId) -> bool,
+    ) {
+        let catalog = Catalog::default();
+        let kinds: Vec<_> = cases.iter().map(|c| c.0).collect();
+        let store = store_of(&catalog, &kinds, cursed);
+        for (i, &(kind, expected)) in cases.iter().enumerate() {
+            assert_eq!(
+                rule(&store, &catalog, ObjectId(i as u32 + 1)),
+                expected,
+                "{kind:?}"
+            );
+        }
+    }
+
+    /// C's will_weld() and erodeable_wep() in wield.c: a cursed weapon,
+    /// weapon-tool, iron ball, chain or tin opener welds to the hand.
+    #[test]
+    fn cursed_weapons_weld_to_the_hand() {
+        let cases = [
+            (DAGGER, true),
+            (ARROW, true),
+            (PICK_AXE, true),
+            (TIN_OPENER, true),
+            (HEAVY_IRON_BALL, true),
+            (IRON_CHAIN, true),
+            (TOWEL, false),
+            (LOCK_PICK, false),
+            (APPLE, false),
+            (BOULDER, false),
+        ];
+        check(&cases, true, ObjectStore::will_weld);
+        let uncursed: Vec<_> = cases.iter().map(|&(kind, _)| (kind, false)).collect();
+        check(&uncursed, false, ObjectStore::will_weld);
+    }
+
+    /// C's TWOWEAPOK() in wield.c: a weapon that is no launcher, ammunition
+    /// or missile, or a weapon-tool, can be one of two weapons; two-handed
+    /// ones are refused elsewhere.
+    #[test]
+    fn some_weapons_can_be_used_two_at_a_time() {
+        let cases = [
+            (DAGGER, true),
+            (LONG_SWORD, true),
+            (TWO_HANDED_SWORD, true),
+            (BOW, false),
+            (SLING, false),
+            (ARROW, false),
+            (DART, false),
+            (BOOMERANG, false),
+            (PICK_AXE, true),
+            (UNICORN_HORN, true),
+            (TOWEL, false),
+            (ROCK, false),
+            (APPLE, false),
+        ];
+        check(&cases, false, ObjectStore::two_weapon_ok);
+    }
+
+    /// C's is_sword() in obj.h: weapons of the skills from short sword to
+    /// saber.
+    #[test]
+    fn swords_are_short_sword_to_saber() {
+        let cases = [
+            (SHORT_SWORD, true),
+            (BROADSWORD, true),
+            (LONG_SWORD, true),
+            (KATANA, true),
+            (TWO_HANDED_SWORD, true),
+            (SCIMITAR, true),
+            (SILVER_SABER, true),
+            (DAGGER, false),
+            (KNIFE, false),
+            (AXE, false),
+            (CLUB, false),
+        ];
+        check(&cases, false, ObjectStore::is_sword);
+    }
+
+    /// C's pair_of() in obj.h: lenses, gloves and boots come in pairs.
+    #[test]
+    fn lenses_gloves_and_boots_are_pairs() {
+        let cases = [
+            (LENSES, true),
+            (LEATHER_GLOVES, true),
+            (GAUNTLETS_OF_POWER, true),
+            (LOW_BOOTS, true),
+            (SPEED_BOOTS, true),
+            (HELMET, false),
+            (BLINDFOLD, false),
+            (DAGGER, false),
+        ];
+        check(&cases, false, ObjectStore::pair_of);
+    }
+}

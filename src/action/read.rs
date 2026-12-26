@@ -2889,3 +2889,36 @@ impl Level {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    /// C's cap_spe() in read.c: enchantment and charges stay within
+    /// -99..=99 (SPE_LIM).
+    #[test]
+    fn enchantment_is_capped_at_ninety_nine() {
+        let mut store = ObjectStore::default();
+        let object = store.insert(Object {
+            id: 1,
+            quantity: 1,
+            ..Object::default()
+        });
+        for (special, capped) in [
+            (0, 0),
+            (7, 7),
+            (-7, -7),
+            (99, 99),
+            (-99, -99),
+            (100, 99),
+            (-100, -99),
+            (i8::MAX, 99),
+            (i8::MIN, -99),
+        ] {
+            store.get_mut(object).special = special;
+            store.cap_enchantment(object);
+            assert_eq!(store.get(object).special, capped, "{special}");
+        }
+    }
+}

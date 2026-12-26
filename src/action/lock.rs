@@ -1683,3 +1683,47 @@ impl Context {
         self.loop_state.lock_work = LockWork::default();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::Object;
+
+    /// C's is_magic_key() in artifact.c, for the hero: the Master Key of
+    /// Thievery works for a Rogue unless cursed, for anyone else only if
+    /// blessed; no other key does.
+    #[test]
+    fn the_master_key_works_for_rogues_unless_cursed() {
+        let key = ART_MASTER_KEY_OF_THIEVERY.0 as i8;
+        // (role, artifact, cursed, blessed, magic)
+        let cases = [
+            (PM_ROGUE, key, false, false, true),
+            (PM_ROGUE, key, false, true, true),
+            (PM_ROGUE, key, true, false, false),
+            (PM_VALKYRIE, key, false, false, false),
+            (PM_VALKYRIE, key, false, true, true),
+            (PM_VALKYRIE, key, true, false, false),
+            (PM_ROGUE, 0, false, true, false),
+        ];
+        for (i, (role, artifact, cursed, blessed, magic)) in cases.into_iter().enumerate() {
+            let mut store = ObjectStore::default();
+            let object = store.insert(Object {
+                id: i as u32 + 1,
+                kind: SKELETON_KEY,
+                class: TOOL_CLASS,
+                artifact,
+                cursed,
+                blessed,
+                quantity: 1,
+                ..Object::default()
+            });
+            let mut extras = HeroExtras::default();
+            extras.role.species = role;
+            assert_eq!(
+                store.is_magic_key(&extras, object),
+                magic,
+                "{role:?} artifact {artifact} cursed {cursed} blessed {blessed}"
+            );
+        }
+    }
+}
