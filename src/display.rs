@@ -1397,4 +1397,233 @@ mod tests {
         assert_eq!(glyph_kind(GLYPH_OBJ_OFF + 1), ("generic object", 1));
         assert_eq!(glyph_kind(MAX_GLYPH), ("invalid", -1));
     }
+
+    /// C's glyph_is_monster() and glyph_to_mon() in display.h: ordinary,
+    /// pet, detected and ridden glyphs, male and female, show a monster;
+    /// the invisible marker and the bodies between them do not.
+    #[test]
+    fn monster_glyphs_name_their_species_in_every_range() {
+        let last = NUMMONS - 1;
+        let cases = [
+            (GLYPH_MON_MALE_OFF, Some(0)),
+            (GLYPH_MON_FEM_OFF - 1, Some(last)),
+            (GLYPH_MON_FEM_OFF + 5, Some(5)),
+            (GLYPH_PET_MALE_OFF + 7, Some(7)),
+            (GLYPH_PET_FEM_OFF + i32::from(last), Some(last)),
+            (GLYPH_INVIS_OFF, None),
+            (GLYPH_DETECT_MALE_OFF, Some(0)),
+            (GLYPH_DETECT_FEM_OFF + 9, Some(9)),
+            (GLYPH_BODY_OFF, None),
+            (GLYPH_RIDDEN_OFF - 1, None),
+            (GLYPH_RIDDEN_MALE_OFF + 3, Some(3)),
+            (GLYPH_RIDDEN_FEM_OFF + i32::from(last), Some(last)),
+            (GLYPH_OBJ_OFF, None),
+            (GLYPH_STATUE_MALE_OFF, None),
+            (-1, None),
+        ];
+        for (glyph, species) in cases {
+            assert_eq!(glyph_is_monster(glyph), species.is_some(), "glyph {glyph}");
+            assert_eq!(glyph_species(glyph), species.map(Species), "glyph {glyph}");
+        }
+    }
+
+    /// C's glyph_is_generic_object() in display.h: the glyphs after the
+    /// strange object and before the first real object, in the plain and the
+    /// pile-top ranges, are the generic ones.
+    #[test]
+    fn generic_object_glyphs_lie_between_strange_object_and_first_object() {
+        let first = i32::from(FIRST_OBJECT.0);
+        let cases = [
+            (GLYPH_OBJ_OFF, false),
+            (GLYPH_OBJ_OFF + 1, true),
+            (GLYPH_OBJ_OFF + first - 2, true),
+            (GLYPH_OBJ_OFF + first - 1, false),
+            (GLYPH_OBJ_OFF + first, false),
+            (GLYPH_OBJ_PILETOP_OFF, false),
+            (GLYPH_OBJ_PILETOP_OFF + 1, true),
+            (GLYPH_OBJ_PILETOP_OFF + first - 2, true),
+            (GLYPH_OBJ_PILETOP_OFF + first - 1, false),
+            (GLYPH_MON_OFF + 1, false),
+        ];
+        for (glyph, generic) in cases {
+            assert_eq!(glyph_is_generic_object(glyph), generic, "glyph {glyph}");
+        }
+    }
+
+    /// The glyph kinds of C's show_glyph() in display.c, which names the
+    /// kind and the place within it of a glyph shown off the map.
+    #[test]
+    fn show_glyph_names_each_kind_of_glyph() {
+        let first = i32::from(FIRST_OBJECT.0);
+        let cases = [
+            (-1, ("invalid", -1)),
+            (GLYPH_MON_MALE_OFF + 4, ("male monster", 4)),
+            (GLYPH_MON_FEM_OFF, ("female monster", 0)),
+            (GLYPH_PET_MALE_OFF + 2, ("male pet", 2)),
+            (GLYPH_INVIS_OFF, ("invisible monster", 0)),
+            (GLYPH_BODY_OFF + 3, ("body", 3)),
+            (GLYPH_OBJ_OFF, ("object", 0)),
+            (GLYPH_OBJ_OFF + first - 1, ("object", first - 1)),
+            (GLYPH_CMAP_STONE_OFF, ("stone", 0)),
+            (GLYPH_CMAP_SOKO_OFF + 10, ("sokoban dungeon walls", 10)),
+            (GLYPH_ALTAR_OFF + 4, ("altar", 4)),
+            (GLYPH_SWALLOW_OFF + 9, ("swallow", 9)),
+            (GLYPH_WARNING_OFF + 5, ("warning explosion", 5)),
+            (
+                GLYPH_OBJ_PILETOP_OFF + 1,
+                ("generic object at top of a pile", 1),
+            ),
+            (GLYPH_OBJ_PILETOP_OFF, ("object at top of a pile", 0)),
+            (GLYPH_UNEXPLORED_OFF, ("unexplored", 0)),
+            (GLYPH_NOTHING_OFF, ("nothing", 0)),
+        ];
+        for (glyph, kind) in cases {
+            assert_eq!(glyph_kind(glyph), kind, "glyph {glyph}");
+        }
+    }
+
+    /// C's altar_to_glyph() in display.h: a sanctum altar is "other" whatever
+    /// its alignment, a shrine flag does not matter, and anything outside the
+    /// three alignment bits counts as unaligned.
+    #[test]
+    fn altar_glyphs_follow_the_alignment_bits() {
+        let cases = [
+            (0x00, 0),        // AM_NONE: unaligned
+            (0x01, 1),        // AM_CHAOTIC
+            (0x02, 2),        // AM_NEUTRAL
+            (0x04, 3),        // AM_LAWFUL
+            (0x04 | 0x08, 3), // lawful shrine
+            (0x03, 0),        // two alignments at once: unaligned
+            (0x07, 0),
+            (0x10, 4),        // AM_SANCTUM
+            (0x10 | 0x04, 4), // a lawful sanctum is still "other"
+        ];
+        for (mask, offset) in cases {
+            assert_eq!(
+                altar_to_glyph(mask),
+                GLYPH_ALTAR_OFF + offset,
+                "mask {mask:#x}"
+            );
+        }
+    }
+
+    /// C's glyph_is_trap() and glyph_is_cmap() in display.h: the trap glyphs
+    /// are the TRAPNUM - 1 glyphs from the arrow trap's; map glyphs run from
+    /// stone to the valid-position marker.
+    #[test]
+    fn trap_and_map_glyph_ranges_match_c() {
+        // cmap B starts at S_grave (34); the arrow trap (49) is 15 further.
+        let arrow = GLYPH_CMAP_B_OFF + 15;
+        let trap_cases = [
+            (arrow - 1, false),
+            (arrow, true),
+            (arrow + 24, true), // the trapped chest, 25th of TRAPNUM - 1
+            (arrow + 25, false),
+            (GLYPH_ZAP_OFF, false),
+        ];
+        for (glyph, trap) in trap_cases {
+            assert_eq!(glyph_is_trap(glyph), trap, "glyph {glyph}");
+        }
+        let map_cases = [
+            (GLYPH_CMAP_STONE_OFF - 1, false),
+            (GLYPH_CMAP_STONE_OFF, true),
+            (GLYPH_ZAP_OFF + 31, true),
+            (GLYPH_CMAP_C_OFF + 9, true), // S_goodpos
+            (GLYPH_CMAP_C_OFF + 10, false),
+            (GLYPH_SWALLOW_OFF, false),
+        ];
+        for (glyph, map) in map_cases {
+            assert_eq!(glyph_is_map_symbol(glyph), map, "glyph {glyph}");
+        }
+    }
+
+    /// C's glyph_to_cmap() in glyphs.c: every wall set gives the same wall
+    /// symbols, any altar glyph is S_altar, a zap glyph gives one of the four
+    /// beams, swallow and explosion glyphs repeat their sets, and anything
+    /// else is MAXPCHARS.
+    #[test]
+    fn map_symbol_of_each_kind_of_map_glyph() {
+        let cases = [
+            (GLYPH_CMAP_STONE_OFF, 0),
+            (GLYPH_CMAP_MAIN_OFF, 1),      // S_vwall
+            (GLYPH_CMAP_MINES_OFF + 3, 4), // S_trcorn
+            (GLYPH_CMAP_GEH_OFF + 10, 11), // S_trwall
+            (GLYPH_CMAP_KNOX_OFF + 6, 7),  // S_crwall
+            (GLYPH_CMAP_SOKO_OFF + 1, 2),  // S_hwall
+            (GLYPH_CMAP_A_OFF, 12),        // S_ndoor
+            (GLYPH_CMAP_A_OFF + 18, 30),   // S_brdnstair
+            (GLYPH_ALTAR_OFF, 33),         // S_altar
+            (GLYPH_ALTAR_OFF + 4, 33),
+            (GLYPH_CMAP_B_OFF, 34),                 // S_grave
+            (GLYPH_CMAP_B_OFF + 38, 72),            // S_trapped_door
+            (GLYPH_ZAP_OFF, 74),                    // S_vbeam
+            (GLYPH_ZAP_OFF + 4 * 5 + 2, 76),        // S_lslant of beam type 5
+            (GLYPH_ZAP_OFF + 31, 77),               // S_rslant of the last type
+            (GLYPH_CMAP_C_OFF, 78),                 // S_digbeam
+            (GLYPH_CMAP_C_OFF + 9, 87),             // S_goodpos
+            (GLYPH_SWALLOW_OFF, 88),                // S_sw_tl
+            (GLYPH_SWALLOW_OFF + (5 << 3) + 6, 94), // S_sw_bc
+            (GLYPH_EXPLODE_OFF + 4, 100),           // S_expl_mc
+            (GLYPH_EXPLODE_FROSTY_OFF + 8, 104),    // S_expl_br
+            (GLYPH_WARNING_OFF, MAXPCHARS),
+            (GLYPH_MON_OFF, MAXPCHARS),
+            (GLYPH_OBJ_OFF, MAXPCHARS),
+        ];
+        for (glyph, symbol) in cases {
+            assert_eq!(glyph_map_symbol(glyph), symbol, "glyph {glyph}");
+        }
+    }
+
+    /// C's zapdir_to_glyph() in display.c: a vertical beam is 0, horizontal
+    /// 1, the diagonal with dx == dy 2 (which also catches dx = dy = 0) and
+    /// the other diagonal 3, in sets of four per beam type.
+    #[test]
+    fn zap_glyphs_pick_the_beam_by_direction() {
+        let cases = [
+            (0, 1, 0, 0),
+            (0, -1, 0, 0),
+            (1, 0, 0, 1),
+            (-1, 0, 3, 13),
+            (1, 1, 0, 2),
+            (-1, -1, 7, 30),
+            (0, 0, 0, 2),
+            (1, -1, 0, 3),
+            (-1, 1, 2, 11),
+        ];
+        for (dx, dy, beam, offset) in cases {
+            assert_eq!(
+                zap_direction_glyph(dx, dy, beam),
+                GLYPH_ZAP_OFF + offset,
+                "({dx}, {dy}) beam {beam}"
+            );
+        }
+    }
+
+    /// C's cmap_to_type() in mkroom.c: the terrain a mimic's furniture symbol
+    /// stands for; doors of every kind are DOOR, lit and dark forms share a
+    /// terrain, and symbols that are not terrain are stone.
+    #[test]
+    fn mimicked_furniture_symbols_stand_for_terrain() {
+        let cases = [
+            (S_stone, Terrain::Stone),
+            (S_vwall, Terrain::VerticalWall),
+            (S_trwall, Terrain::TRightWall),
+            (S_ndoor, Terrain::Door),
+            (S_hcdoor, Terrain::Door),
+            (S_darkroom, Terrain::Room),
+            (S_litcorr, Terrain::Corridor),
+            (S_dnstair, Terrain::Stairs),
+            (S_upladder, Terrain::Ladder),
+            (S_brupstair, Terrain::Stone), // branch stairs are not listed
+            (S_engroom, Terrain::Stone),
+            (S_hodbridge, Terrain::DrawbridgeDown),
+            (S_vcdbridge, Terrain::DrawbridgeWall),
+            (S_water, Terrain::Water),
+            (S_arrow_trap, Terrain::Stone),
+            (MAXPCHARS, Terrain::Stone),
+        ];
+        for (symbol, terrain) in cases {
+            assert_eq!(map_symbol_terrain(symbol), terrain, "symbol {symbol}");
+        }
+    }
 }
