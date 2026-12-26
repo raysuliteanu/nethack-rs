@@ -2946,8 +2946,7 @@ impl Clock {
         match parts.split_last() {
             None => " none".to_owned(),
             Some((last, [])) => format!(" {last}"),
-            Some((last, [first])) => format!(" {first} and {last}"),
-            Some((last, rest)) => format!(" {}, and {last}", rest.join(", ")),
+            Some((last, rest)) => format!(" {} and {last}", rest.join(", ")),
         }
     }
 }
@@ -3133,6 +3132,9 @@ mod tests {
             (3660, " 1 hour and 1 minute"),
             (7201, " 2 hours and 1 second"),
             (86_400, " 1 day"),
+            (4510, " 1 hour, 15 minutes and 10 seconds"),
+            (260_740, " 3 days, 25 minutes and 40 seconds"),
+            (93_784, " 1 day, 2 hours, 3 minutes and 4 seconds"),
         ] {
             let clock = Clock {
                 play_time: crate::persistence::save::PlayTime {
