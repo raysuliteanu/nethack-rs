@@ -1063,4 +1063,173 @@ mod tests {
         assert_eq!((score.role.as_str(), score.gender.as_str()), ("Val", "Fem"));
         assert_eq!(score.death_date, 19_990_101);
     }
+
+    const NUMBERS: &str = "3.6.0 100 0 5 6 0 20 1 20200101 20191231 1000";
+
+    /// C's readentry() in topten.c: thirteen numbers, then the four codes
+    /// cut to ROLESZ, the name up to the first comma cut to NAMSZ and the
+    /// death to DTHSZ.
+    #[test]
+    fn a_score_line_is_cut_to_the_field_sizes() {
+        let line = format!(
+            "{NUMBERS} Valk Huma Fema Neut John Smith Jr.,{}",
+            "d".repeat(120)
+        );
+        let score = Score::from_line(&line).expect("a valid line");
+        assert_eq!(
+            (
+                score.version,
+                score.points,
+                score.death_depth,
+                score.deepest
+            ),
+            ([3, 6, 0], 100, 5, 6)
+        );
+        assert_eq!(
+            (score.max_hit_points, score.deaths, score.user),
+            (20, 1, 1000)
+        );
+        assert_eq!(
+            (score.death_date, score.birth_date),
+            (20_200_101, 20_191_231)
+        );
+        assert_eq!(
+            [&score.role, &score.race, &score.gender, &score.alignment],
+            ["Val", "Hum", "Fem", "Neu"]
+        );
+        assert_eq!(score.name, "John Smith");
+        assert_eq!(score.death, "d".repeat(100));
+    }
+
+    /// C's readentry() in topten.c: a line that does not scan sets the
+    /// points to 0, which ends the list.
+    #[test]
+    fn a_score_line_that_does_not_scan_is_refused() {
+        for line in [
+            format!("{NUMBERS} Val Hum Fem Neu Someone died"),
+            format!("{NUMBERS} Val Hum Fem Neu ,died"),
+            format!("{NUMBERS} Val Hum Fem Neu Someone,"),
+            format!("{NUMBERS} Val Hum Fem"),
+            "3.6.0 100 0 5 6 0 20 1 20200101 20191231".to_owned(),
+            "3.6 100 0 5 6 0 20 1 20200101 20191231 1000 Val Hum Fem Neu A,b".to_owned(),
+            "3.6.0 many 0 5 6 0 20 1 20200101 20191231 1000 Val Hum Fem Neu A,b".to_owned(),
+            String::new(),
+        ] {
+            assert_eq!(Score::from_line(&line), None, "{line:?}");
+        }
+    }
+
+    /// C's readentry() in topten.c: dates of two-digit years are mended only
+    /// in entries with points.
+    #[test]
+    fn only_scored_entries_get_four_digit_years() {
+        let line = "3.4.3 0 0 1 1 0 12 1 990101 981231 7 Val Hum Fem Neu A,b";
+        let score = Score::from_line(line).expect("a valid line");
+        assert_eq!((score.death_date, score.birth_date), (990_101, 981_231));
+    }
+
+    /// C's readentry() in topten.c, for entries before 3.3: the role letter
+    /// is matched by str2role() and replaced by the role's code when it
+    /// names one; the race and alignment are unknown.
+    #[test]
+    fn old_role_letters_become_role_codes() {
+        for (codes, role, gender) in [
+            ("RM", "Rog", "Mal"),
+            ("PF", "Pri", "Fem"),
+            ("CM", "Cav", "Mal"),
+            ("SX", "Sam", "Fem"),
+            ("ZM", "Z", "Mal"),
+            ("*F", "*", "Fem"),
+        ] {
+            let line = format!("3.2.3 50 0 1 1 0 12 1 19990101 19981231 7 {codes} Someone,died");
+            let score = Score::from_line(&line).expect("a valid line");
+            assert_eq!(
+                [&score.role, &score.gender, &score.race, &score.alignment],
+                [role, gender, "?", "?"],
+                "{codes}"
+            );
+        }
+    }
+
+    /// C's writeentry() in topten.c: an entry before 3.3 has the first
+    /// letters of role and gender; a name of only spaces is written "_".
+    #[test]
+    fn score_lines_are_written_as_c_writes_them() {
+        let score = Score {
+            version: [3, 2, 3],
+            points: 50,
+            role: "Rog".to_owned(),
+            gender: "Mal".to_owned(),
+            name: " \t ".to_owned(),
+            death: "died".to_owned(),
+            ..Score::default()
+        };
+        assert_eq!(score.to_line(), "3.2.3 50 0 0 0 0 0 0 0 0 0 RM _,died\n");
+        let score = Score {
+            version: [3, 6, 0],
+            role: "Val".to_owned(),
+            race: "Hum".to_owned(),
+            gender: "Fem".to_owned(),
+            alignment: "Neu".to_owned(),
+            name: String::new(),
+            death: "quit".to_owned(),
+            ..Score::default()
+        };
+        assert_eq!(
+            score.to_line(),
+            "3.6.0 0 0 0 0 0 0 0 0 0 0 Val Hum Fem Neu _,quit\n"
+        );
+    }
+
+    /// C's score_wanted() in topten.c: any one argument that fits picks the
+    /// entry: a name (the first NAMSZ characters, case counting) or "all",
+    /// "-u name", "-p role", "-r race", "-" and the role's first letter, or
+    /// a number at least the rank.
+    #[test]
+    fn listed_scores_are_picked_by_any_argument() {
+        let mut options = Options::default();
+        options.system.player_is_user = false;
+        let score = Score {
+            role: "Cav".to_owned(),
+            race: "Hum".to_owned(),
+            name: "Igor".to_owned(),
+            ..Score::default()
+        };
+        for (arguments, rank, wanted) in [
+            (&["Igor"][..], 1, true),
+            (&["igor"], 1, false),
+            (&["all"], 1, true),
+            (&["-u", "Igor"], 1, true),
+            (&["-uIgor"], 1, true),
+            (&["-u", "all"], 1, true),
+            (&["-u", "Bob"], 1, false),
+            (&["-u", "Bob", "Igor"], 1, true),
+            (&["-p", "Caveman"], 1, true),
+            (&["-p", "cav"], 1, true),
+            (&["-p", "Wizard"], 1, false),
+            (&["-p"], 1, false),
+            (&["-r", "human"], 1, true),
+            (&["-r", "elf"], 1, false),
+            (&["-C"], 1, true),
+            (&["-c"], 1, false),
+            (&["5"], 3, true),
+            (&["5"], 6, false),
+            (&["10x"], 10, true),
+            (&["Bob", "Igor"], 1, true),
+            (&[], 1, false),
+        ] {
+            let arguments: Vec<String> = arguments.iter().map(|&a| a.to_owned()).collect();
+            assert_eq!(
+                options.score_is_wanted(rank, &score, &arguments),
+                wanted,
+                "{arguments:?} at rank {rank}"
+            );
+        }
+        let long_name = Score {
+            name: "Abcdefghij".to_owned(),
+            ..Score::default()
+        };
+        let argument = ["Abcdefghijk".to_owned()];
+        assert!(options.score_is_wanted(1, &long_name, &argument));
+    }
 }
