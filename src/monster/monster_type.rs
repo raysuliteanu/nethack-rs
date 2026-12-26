@@ -602,3 +602,289 @@ pub fn name_to_monster_plus(
 pub fn name_to_monster(in_str: &str, gender_name_var: Option<&mut i32>) -> Species {
     name_to_monster_plus(in_str, gender_name_var).0
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+
+    fn index(species: Species) -> i32 {
+        i32::from(species.0)
+    }
+
+    fn monster(species: Species, shapeshifter_species: Species) -> Monster {
+        Monster {
+            species,
+            shapeshifter_species,
+            ..Monster::default()
+        }
+    }
+
+    /// C's little_to_big() in mondata.c takes the first row of `grownups[]`
+    /// whose small form matches, one step at a time.
+    #[test]
+    fn growing_up_takes_one_step() {
+        for (little, big) in [
+            (PM_LITTLE_DOG, PM_DOG),
+            (PM_DOG, PM_LARGE_DOG),
+            (PM_LARGE_DOG, PM_LARGE_DOG),
+            (PM_NEWT, PM_NEWT),
+            (PM_HILL_ORC, PM_ORC_CAPTAIN),
+            (PM_KOP_LIEUTENANT, PM_KOP_KAPTAIN),
+            (PM_APPRENTICE, PM_WIZARD),
+        ] {
+            assert_eq!(little_to_big(index(little)), index(big), "{little:?}");
+        }
+    }
+
+    /// C's big_to_little() in mondata.c takes the first row whose grown
+    /// form matches, so of the four orcs that become captains, the plain
+    /// orc comes back.
+    #[test]
+    fn growing_down_takes_the_first_row() {
+        for (big, little) in [
+            (PM_DOG, PM_LITTLE_DOG),
+            (PM_LITTLE_DOG, PM_LITTLE_DOG),
+            (PM_ORC_CAPTAIN, PM_ORC),
+            (PM_ELF_NOBLE, PM_ELF),
+            (PM_ELVEN_MONARCH, PM_ELF_NOBLE),
+            (PM_NEWT, PM_NEWT),
+        ] {
+            assert_eq!(big_to_little(index(big)), index(little), "{big:?}");
+        }
+    }
+
+    /// C's big_little_match() in mondata.c: two types match when either
+    /// grows into the other in any number of steps, never across classes.
+    #[test]
+    fn types_match_along_a_growth_chain() {
+        for (first, second, expected) in [
+            (PM_NEWT, PM_NEWT, true),
+            (PM_LITTLE_DOG, PM_LARGE_DOG, true),
+            (PM_LARGE_DOG, PM_LITTLE_DOG, true),
+            (PM_HILL_ORC, PM_ORC_CAPTAIN, true),
+            // Both grow into captains, but neither into the other.
+            (PM_HILL_ORC, PM_ORC, false),
+            (PM_KITTEN, PM_LITTLE_DOG, false),
+            (PM_STUDENT, PM_ARCHEOLOGIST, true),
+            (PM_JACKAL, PM_LITTLE_DOG, false),
+        ] {
+            assert_eq!(
+                big_little_match(index(first), index(second)),
+                expected,
+                "{first:?} {second:?}"
+            );
+        }
+    }
+
+    /// C's genus() in mon.c: quest guardians are their role in mode 1 and
+    /// human otherwise; other types fall to the race their flags give.
+    #[test]
+    fn genus_finds_role_or_race() {
+        for (species, as_role, expected) in [
+            (PM_STUDENT, true, PM_ARCHEOLOGIST),
+            (PM_STUDENT, false, PM_HUMAN),
+            (PM_WARRIOR, true, PM_VALKYRIE),
+            (PM_APPRENTICE, false, PM_HUMAN),
+            // A role's own type is human even in mode 1.
+            (PM_ARCHEOLOGIST, true, PM_HUMAN),
+            (PM_HILL_ORC, true, PM_ORC),
+            (PM_WOODLAND_ELF, false, PM_ELF),
+            (PM_DWARF_RULER, true, PM_DWARF),
+            (PM_GNOME_LEADER, true, PM_GNOME),
+            (PM_NEWT, true, PM_NEWT),
+            (PM_WEREWOLF, true, PM_WEREWOLF),
+        ] {
+            assert_eq!(genus(species, as_role), expected, "{species:?}");
+        }
+    }
+
+    /// C's same_race() in mondata.c, through each kind of test it makes.
+    #[test]
+    fn same_race_follows_c_order_of_tests() {
+        let t = |species: Species| &MONSTERS[species.index()];
+        for (first, second, expected) in [
+            (PM_NEWT, PM_NEWT, true),
+            (PM_HILL_ORC, PM_ORC_CAPTAIN, true),
+            (PM_HILL_ORC, PM_HUMAN, false),
+            (PM_ARCHEOLOGIST, PM_HUMAN, true),
+            (PM_WOODLAND_ELF, PM_HUMAN, false),
+            // Kobold zombies and mummies count as kobolds.
+            (PM_KOBOLD_ZOMBIE, PM_LARGE_KOBOLD, true),
+            (PM_KOBOLD_ZOMBIE, PM_GNOME_ZOMBIE, false),
+            (PM_ETTIN_ZOMBIE, PM_GHOUL, true),
+            (PM_TENGU, PM_IMP, false),
+            (PM_IMP, PM_LEMURE, true),
+            (PM_JACKAL, PM_GHOUL, false),
+            (PM_LITTLE_DOG, PM_LARGE_DOG, true),
+            (PM_JACKAL, PM_LITTLE_DOG, false),
+            (PM_GARGOYLE, PM_WINGED_GARGOYLE, true),
+            (PM_GARGOYLE, PM_GREMLIN, false),
+            (PM_KILLER_BEE, PM_QUEEN_BEE, true),
+            (PM_BABY_LONG_WORM, PM_LONG_WORM_TAIL, true),
+        ] {
+            assert_eq!(
+                same_race(t(first), t(second)),
+                expected,
+                "{first:?} {second:?}"
+            );
+        }
+    }
+
+    /// C's cvt_adtyp_to_mseenres() in mondata.c: the eight breath damage
+    /// types map to a seen resistance; reflection has no damage type.
+    #[test]
+    fn damage_types_map_to_seen_resistances() {
+        for (damage_type, expected) in [
+            (AD_MAGM, M_SEEN_MAGR),
+            (AD_FIRE, M_SEEN_FIRE),
+            (AD_COLD, M_SEEN_COLD),
+            (AD_SLEE, M_SEEN_SLEEP),
+            (AD_DISN, M_SEEN_DISINT),
+            (AD_ELEC, M_SEEN_ELEC),
+            (AD_DRST, M_SEEN_POISON),
+            (AD_ACID, M_SEEN_ACID),
+            (AD_PHYS, M_SEEN_NOTHING),
+            (AD_RBRE, M_SEEN_NOTHING),
+        ] {
+            assert_eq!(damage_type_seen_resistance(damage_type), expected);
+        }
+    }
+
+    /// C's cvt_prop_to_mseenres() in mondata.c.
+    #[test]
+    fn properties_map_to_seen_resistances() {
+        for (prop, expected) in [
+            (ANTIMAGIC, 0x0001),
+            (FIRE_RES, 0x0002),
+            (COLD_RES, 0x0004),
+            (SLEEP_RES, 0x0008),
+            (DISINT_RES, 0x0010),
+            (SHOCK_RES, 0x0020),
+            (POISON_RES, 0x0040),
+            (ACID_RES, 0x0080),
+            (REFLECTING, 0x0100),
+            (STEALTH, 0),
+        ] {
+            assert_eq!(property_seen_resistance(prop), expected, "{prop}");
+        }
+    }
+
+    /// C's mon_knows_traps() and mon_learns_traps() in mondata.c: bit
+    /// `type - 1` per trap type, with `ALL_TRAPS` and `NO_TRAP` meaning any
+    /// and none.
+    #[test]
+    fn monsters_learn_and_know_trap_types() {
+        let mut m = Monster::default();
+        assert!(!m.monster_knows_traps(ALL_TRAPS));
+        assert!(m.monster_knows_traps(NO_TRAP));
+        assert!(!m.monster_knows_traps(ARROW_TRAP));
+
+        m.monster_learns_traps(ARROW_TRAP);
+        assert_eq!(m.traps_seen, 1);
+        m.monster_learns_traps(TRAPPED_CHEST);
+        assert_eq!(m.traps_seen, 1 | 1 << 24);
+        assert!(m.monster_knows_traps(ARROW_TRAP));
+        assert!(m.monster_knows_traps(TRAPPED_CHEST));
+        assert!(!m.monster_knows_traps(DART_TRAP));
+        assert!(m.monster_knows_traps(ALL_TRAPS));
+        assert!(!m.monster_knows_traps(NO_TRAP));
+
+        m.monster_learns_traps(NO_TRAP);
+        assert_eq!(m.traps_seen, 0);
+        m.monster_learns_traps(ALL_TRAPS);
+        assert_eq!(m.traps_seen, -1);
+        assert!(m.monster_knows_traps(DART_TRAP));
+    }
+
+    /// C's gender() in mondata.c: neuter types are 2 whatever the
+    /// monster's own flag says.
+    #[test]
+    fn neuter_types_have_no_gender() {
+        for (species, female, expected) in [
+            (PM_HUMAN, false, 0),
+            (PM_HUMAN, true, 1),
+            (PM_LEMURE, true, 2),
+            (PM_ENERGY_VORTEX, false, 2),
+        ] {
+            let m = Monster {
+                female,
+                ..monster(species, NON_PM)
+            };
+            assert_eq!(m.gender(&MONSTERS), expected, "{species:?}");
+        }
+    }
+
+    /// C's mon_hates_silver(), mon_hates_blessings() and mon_hates_light()
+    /// in mondata.c: a shapeshifted vampire keeps its hates.
+    #[test]
+    fn what_monsters_hate_follows_c() {
+        // (species, shapeshifter, silver, blessings, light)
+        for (species, shifter, silver, blessings, light) in [
+            (PM_WEREWOLF, NON_PM, true, false, false),
+            (PM_VAMPIRE, NON_PM, true, true, false),
+            (PM_VAMPIRE_BAT, NON_PM, false, false, false),
+            (PM_VAMPIRE_BAT, PM_VAMPIRE, true, true, false),
+            (PM_JACKAL, PM_VLAD_THE_IMPALER, true, true, false),
+            (PM_SHADE, NON_PM, true, true, false),
+            (PM_IMP, NON_PM, true, false, false),
+            (PM_TENGU, NON_PM, false, false, false),
+            (PM_GHOUL, NON_PM, false, true, false),
+            (PM_GREMLIN, NON_PM, false, false, true),
+            (PM_GARGOYLE, NON_PM, false, false, false),
+        ] {
+            let m = monster(species, shifter);
+            assert_eq!(m.hates_silver(), silver, "{species:?} silver");
+            assert_eq!(m.hates_blessings(), blessings, "{species:?} blessings");
+            assert_eq!(m.hates_light(), light, "{species:?} light");
+        }
+    }
+
+    /// C's name_to_monplus() in mondata.c: articles, plurals, alternate
+    /// spellings, the longest name that ends at a word, and rank titles.
+    #[test]
+    fn names_read_as_c_reads_them() {
+        for (input, species, remainder) in [
+            ("newt", PM_NEWT, Some(4)),
+            ("a newt", PM_NEWT, Some(6)),
+            ("the newt", PM_NEWT, Some(8)),
+            ("newts", PM_NEWT, Some(4)),
+            ("ettin zombie corpse", PM_ETTIN_ZOMBIE, Some(12)),
+            ("energy vortices", PM_ENERGY_VORTEX, Some(13)),
+            ("ponies", PM_PONY, Some(4)),
+            ("kobold zombies", PM_KOBOLD_ZOMBIE, Some(13)),
+            ("wolves", PM_WOLF, Some(4)),
+            ("grey dragon", PM_GRAY_DRAGON, Some(11)),
+            ("the master of thieves", PM_MASTER_OF_THIEVES, Some(19)),
+            // The aligned cleric comes first among the types named so.
+            ("priests", PM_ALIGNED_CLERIC, Some(6)),
+            ("Stripling", PM_VALKYRIE, Some(9)),
+            ("xyzzy", NON_PM, None),
+        ] {
+            assert_eq!(
+                name_to_monster_plus(input, None),
+                (species, remainder),
+                "{input}"
+            );
+        }
+    }
+
+    /// C's name_to_monplus() in mondata.c sets the gender of the name that
+    /// matched, but a neutral name leaves a gender the caller chose.
+    #[test]
+    fn names_give_their_gender() {
+        for (input, given, species, gender) in [
+            ("high priestess", -1, PM_HIGH_CLERIC, FEMALE),
+            ("elf lord's", -1, PM_ELF_NOBLE, MALE),
+            ("priestess", -1, PM_ALIGNED_CLERIC, FEMALE),
+            ("cavewoman", -1, PM_CAVE_DWELLER, FEMALE),
+            ("cave dweller", -1, PM_CAVE_DWELLER, NEUTRAL),
+            ("cave dweller", MALE, PM_CAVE_DWELLER, MALE),
+            ("Stripling", -1, PM_VALKYRIE, -1),
+        ] {
+            let mut g = given;
+            assert_eq!(name_to_monster(input, Some(&mut g)), species, "{input}");
+            assert_eq!(g, gender, "{input}");
+        }
+    }
+}
