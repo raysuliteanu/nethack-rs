@@ -874,3 +874,40 @@ impl ObjectStore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::persistence::save_structs::DeadHero;
+
+    /// C's bones_include_name() in bones.c: a dead hero's record starts with
+    /// the name and a hyphen, so a longer name with the same start is not
+    /// the same.
+    #[test]
+    fn bones_tell_whether_a_hero_of_this_name_died_there() {
+        let hero_extras = HeroExtras {
+            player_name: "Bob".to_owned(),
+            ..HeroExtras::default()
+        };
+        for (who, died) in [
+            (vec!["Bob-Val-Hum-Fem-Law"], true),
+            (vec!["Alice-Wiz-Elf-Mal-Cha", "Bob-Sam-Hum-Mal-Law"], true),
+            (vec!["Bobby-Val-Hum-Fem-Law"], false),
+            (vec!["bob-Val-Hum-Fem-Law"], false),
+            (vec!["Bob"], false),
+            (vec![], false),
+        ] {
+            let level = Level {
+                dead_heroes: who
+                    .iter()
+                    .map(|&who| DeadHero {
+                        who: who.to_owned(),
+                        ..DeadHero::default()
+                    })
+                    .collect(),
+                ..Level::default()
+            };
+            assert_eq!(level.died_here_before(&hero_extras), died, "{who:?}");
+        }
+    }
+}
