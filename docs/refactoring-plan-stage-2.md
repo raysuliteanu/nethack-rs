@@ -239,6 +239,51 @@ Unit tests of the subsystems that phase C made borrowable. They are the
 reason to do C at all, beyond readability: today a test of one rule needs
 a whole game.
 
+Exit criteria, agreed on 2026-12-25. Measured on the last commit of
+phase F: 1,321 functions (25,184 lines) with a `C:` marker take no whole
+`Game`; `src/` has 191 unit tests; `combat` and `timer` have none. The
+phase has two groups, run as one goal with at most five agents at a
+time. It is done when every row is met and `just verify` passes on all
+three lanes: macOS, Linux arm64 (`just linux verify`) and native x86-64
+Linux (`just linux-remote verify`). The push comes after, so the `linux`
+workflow is not part of the goal.
+
+Group 1, tests:
+
+| Item | At the start | Done when |
+|---|---|---|
+| Every subsystem has unit tests of its rules that need no `Game` | `combat` and `timer` have none; 191 tests in all | each of `action`, `combat`, `command`, `display`, `dungeon`, `hero`, `interface`, `level_generation`, `lua`, `monster`, `object`, `persistence`, `shop` and `timer` has tests of such rules, or is listed with the reason it has no rule worth one |
+| What a test expects comes from C | not required | each new test names the C function it checks, and its expected values are C's: read from the pinned source or taken from an oracle run, never copied from what the port returns |
+| A test builds only what it needs | most tests build a `Game` | a new test builds a whole `Game` only where the rule needs one, and says why |
+| Rules first | not chosen | the rules with many branches and no RNG draw come first: to-hit and damage arithmetic, weights and prices, resistances and monster flags, timers |
+
+The count is a guide, not a gate: about 300 to 400 new tests. One-line
+predicates and code the sweeps already compare end to end are left
+alone. A test that fails because the port differs from C is not made
+to pass by changing its expectation: the difference is a bug of the
+port (a task of its own, with a `fix:` commit if a player can see it)
+or of C (`docs/upstream-bugs.md`).
+
+Group 2, carried over from stage 1 (decided on 2026-12-25):
+
+| Item | At the start | Done when |
+|---|---|---|
+| Constant prefixes `TT_*`, `ACH_*`, `LR_*` | 7, 15 and 8 constants | each prefix is spelt out, with its `C:` line |
+| `PLNMSG_*` | 13 constants across 10 files | defined in one place |
+| `G_GONE` | 3 definitions | one |
+| `dungeon::level::ObjectKind` | an enum of one variant | gone; `ObjectTypeId` in its place |
+| Role, race and artifact rows of the generated tables | use `NON_PM` | use what the other rows use |
+| Twin fields: an id beside an `Option` of the same thing (`tin` and `tin_id`, `book`, `piece`, the polearm's target) | both kept | one field each; the saved layout is unchanged, converted at the codec |
+
+Outside the phase: the 413 `x, y` parameter pairs and the species and id
+fields that stayed integers (later); the function pairs that are
+probably the same (they stay); tests of the tty, oracle, fuzzing and
+verification crates. The rules of the earlier phases hold. Group 1
+changes nothing outside test modules, except a visibility that a test
+needs, and its commits are `test:`; group 2's are `refactor:`, renamed
+with the IDE, one kind of change each. `just port-coverage` stays at
+4,881 of 5,453 and `just panic-check` stays clean.
+
 ## Phase A as designed
 
 Seven tasks, serial (each changes `use` lines across the tree).
