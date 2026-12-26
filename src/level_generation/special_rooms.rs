@@ -1476,3 +1476,102 @@ impl Catalog {
         i
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dungeon::level::{Level, Room};
+
+    /// C's invalid_shop_shape() in mkroom.c: a room cannot be a shop when
+    /// the one square inside its door has only one other room square next to
+    /// it, or when no room square is inside the door at all; two squares
+    /// inside the door, or none beyond the one, are fine.
+    #[test]
+    fn a_shop_needs_room_for_its_shopkeeper_to_step_aside() {
+        let shape = |room: Room, door: Coord, fountain: Option<Coord>| {
+            let mut level = Level::default();
+            level.add_room(room);
+            level.doors.push(door);
+            level.cell_mut(door).expect("on the map").terrain = Terrain::Door;
+            if let Some(at) = fountain {
+                level.cell_mut(at).expect("on the map").terrain = Terrain::Fountain;
+            }
+            level.invalid_shop_shape(0)
+        };
+        let cases = [
+            (
+                Room::ordinary(10, 14, 5, 8),
+                Coord { x: 9, y: 6 },
+                None,
+                false,
+            ),
+            (
+                Room::ordinary(10, 10, 5, 8),
+                Coord { x: 10, y: 4 },
+                None,
+                true,
+            ),
+            (
+                Room::ordinary(10, 11, 5, 8),
+                Coord { x: 10, y: 4 },
+                None,
+                false,
+            ),
+            (
+                Room::ordinary(10, 10, 5, 5),
+                Coord { x: 10, y: 4 },
+                None,
+                false,
+            ),
+            (
+                Room::ordinary(10, 10, 5, 8),
+                Coord { x: 10, y: 4 },
+                Some(Coord { x: 10, y: 5 }),
+                true,
+            ),
+            (
+                Room::ordinary(10, 10, 5, 8),
+                Coord { x: 10, y: 4 },
+                Some(Coord { x: 10, y: 6 }),
+                false,
+            ),
+        ];
+        for (room, door, fountain, invalid) in cases {
+            assert_eq!(
+                shape(room.clone(), door, fountain),
+                invalid,
+                "{room:?} {door:?} {fountain:?}"
+            );
+        }
+    }
+
+    /// C's nexttodoor() in mkroom.c: a door or secret door on the spot or
+    /// one of the eight around it, on the map.
+    #[test]
+    fn a_spot_beside_a_door_or_secret_door_is_next_to_a_door() {
+        let mut level = Level::default();
+        level
+            .cell_mut(Coord { x: 10, y: 5 })
+            .expect("on the map")
+            .terrain = Terrain::Door;
+        level
+            .cell_mut(Coord { x: 20, y: 5 })
+            .expect("on the map")
+            .terrain = Terrain::SecretDoor;
+        level
+            .cell_mut(Coord { x: 0, y: 5 })
+            .expect("in the array")
+            .terrain = Terrain::Door;
+        let cases = [
+            ((10, 5), true),
+            ((11, 6), true),
+            ((9, 4), true),
+            ((12, 5), false),
+            ((21, 4), true),
+            ((1, 5), false), // column 0 is off the map
+        ];
+        for ((x, y), beside) in cases {
+            assert_eq!(level.adjacent_to_door(x, y), beside, "({x}, {y})");
+        }
+    }
+}

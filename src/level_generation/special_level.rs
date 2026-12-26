@@ -1721,3 +1721,227 @@ fn flood_fill_accessible(game: &Game, x: i16, y: i16) -> bool {
     // C macro: rm.h:ACCESSIBLE()
     terrain >= Terrain::Door || terrain == Terrain::SecretDoor || terrain == Terrain::SecretCorridor
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dungeon::level::ExclusionZone;
+
+    const FLIP: LevelFlip = LevelFlip {
+        flips_y: false,
+        flips_x: false,
+        min_x: 3,
+        min_y: 1,
+        max_x: 75,
+        max_y: 19,
+    };
+
+    /// C's Flip_coord(), FlipX() and FlipY() in sp_lev.c: a set coordinate
+    /// inside the area is mirrored within it; one with x 0 (unset) or
+    /// outside the area stays.
+    #[test]
+    fn flipped_coordinates_mirror_within_the_area() {
+        let both = LevelFlip {
+            flips_y: true,
+            flips_x: true,
+            ..FLIP
+        };
+        let only_x = LevelFlip {
+            flips_x: true,
+            ..FLIP
+        };
+        let only_y = LevelFlip {
+            flips_y: true,
+            ..FLIP
+        };
+        let cases = [
+            (both, (10, 5), (68, 15)),
+            (only_x, (10, 5), (68, 5)),
+            (only_y, (10, 5), (10, 15)),
+            (both, (3, 1), (75, 19)),
+            (both, (0, 5), (0, 5)),
+            (both, (2, 5), (2, 5)),
+            (both, (76, 5), (76, 5)),
+            (both, (10, 20), (10, 20)),
+        ];
+        for (flip, (x, y), expected) in cases {
+            let mut c = Coord { x, y };
+            flip.flip_coord(&mut c);
+            assert_eq!((c.x, c.y), expected, "({x}, {y})");
+        }
+        let (mut low, mut high) = (4, 10);
+        both.flip_x_range(&mut low, &mut high);
+        assert_eq!((low, high), (68, 74));
+        let (mut low, mut high) = (1, 19);
+        both.flip_y_range(&mut low, &mut high);
+        assert_eq!((low, high), (1, 19));
+    }
+
+    /// C's flip_encoded_dir_bits() in sp_lev.c with swapbits() in
+    /// hacklib.c: a vertical flip swaps bits 1-7, 2-6 and 3-5, a horizontal
+    /// one 1-3, 0-4 and 7-5, the vertical first; other bits stay.
+    #[test]
+    fn pit_direction_bits_follow_the_flip() {
+        let vertical = LevelFlip {
+            flips_y: true,
+            ..FLIP
+        };
+        let horizontal = LevelFlip {
+            flips_x: true,
+            ..FLIP
+        };
+        let both = LevelFlip {
+            flips_y: true,
+            flips_x: true,
+            ..FLIP
+        };
+        let cases = [
+            (vertical, 0x02, 0x80),
+            (vertical, 0x04, 0x40),
+            (vertical, 0x11, 0x11),
+            (vertical, 0x28, 0x28),
+            (horizontal, 0x02, 0x08),
+            (horizontal, 0x01, 0x10),
+            (horizontal, 0x80, 0x20),
+            (horizontal, 0x44, 0x44),
+            (both, 0x02, 0x20),
+            (both, 0x01, 0x10),
+            (both, 0x04, 0x40),
+            (both, 0xff, 0xff),
+            (both, 0x100, 0x100),
+            (FLIP, 0x02, 0x02),
+        ];
+        for (flip, value, flipped) in cases {
+            assert_eq!(flip.flip_encoded_dir_bits(value), flipped, "{value:#x}");
+        }
+    }
+
+    /// C's lvlfill_maze_grid() in sp_lev.c: the top two rows and squares
+    /// with odd x and odd y are stone, the rest the filling; a corridor
+    /// maze is all stone.
+    #[test]
+    fn a_maze_grid_leaves_stone_at_odd_squares() {
+        let mut level = Level::default();
+        level.fill_maze_grid(2, 0, 6, 4, Terrain::HorizontalWall);
+        let drawn: Vec<String> = (0..=4)
+            .map(|y| {
+                (2..=6)
+                    .map(|x| match level.terrain_at(x, y) {
+                        Terrain::Stone => '.',
+                        _ => '-',
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_eq!(drawn, [".....", ".....", "-----", "-.-.-", "-----"]);
+        let mut level = Level {
+            corridor_maze: true,
+            ..Level::default()
+        };
+        level.fill_maze_grid(2, 0, 6, 4, Terrain::HorizontalWall);
+        assert!((2..=6).all(|x| (0..=4).all(|y| level.terrain_at(x, y) == Terrain::Stone)));
+    }
+
+    /// C's is_exclusion_zone() in mkmaze.c: a zone excludes its own type,
+    /// and a plain teleport zone also excludes the up and down teleports;
+    /// bounds are inclusive.
+    #[test]
+    fn exclusion_zones_cover_their_type_and_plain_teleports() {
+        let zone = |zone_type| ExclusionZone {
+            zone_type,
+            low_x: 10,
+            low_y: 5,
+            high_x: 12,
+            high_y: 7,
+        };
+        let cases = [
+            (LEVEL_REGION_TELEPORT, LEVEL_REGION_TELEPORT, true),
+            (LEVEL_REGION_TELEPORT, LEVEL_REGION_UP_TELEPORT, true),
+            (LEVEL_REGION_TELEPORT, LEVEL_REGION_DOWN_TELEPORT, true),
+            (LEVEL_REGION_UP_TELEPORT, LEVEL_REGION_UP_TELEPORT, true),
+            (LEVEL_REGION_UP_TELEPORT, LEVEL_REGION_DOWN_TELEPORT, false),
+            (LEVEL_REGION_UP_TELEPORT, LEVEL_REGION_TELEPORT, false),
+            (LEVEL_REGION_DOWN_TELEPORT, LEVEL_REGION_DOWN_TELEPORT, true),
+            (LEVEL_REGION_PORTAL, LEVEL_REGION_PORTAL, true),
+            (LEVEL_REGION_TELEPORT, LEVEL_REGION_PORTAL, false),
+            (LEVEL_REGION_BRANCH, LEVEL_REGION_UP_STAIRS, false),
+        ];
+        for (zone_type, asked, excluded) in cases {
+            let level = Level {
+                exclusion_zones: vec![zone(zone_type)],
+                ..Level::default()
+            };
+            assert_eq!(
+                level.is_exclusion_zone(asked, 11, 6),
+                excluded,
+                "{zone_type:?} {asked:?}"
+            );
+        }
+        let level = Level {
+            exclusion_zones: vec![zone(LEVEL_REGION_TELEPORT)],
+            ..Level::default()
+        };
+        for ((x, y), inside) in [
+            ((10, 5), true),
+            ((12, 7), true),
+            ((9, 6), false),
+            ((11, 8), false),
+        ] {
+            assert_eq!(
+                level.is_exclusion_zone(LEVEL_REGION_TELEPORT, x, y),
+                inside,
+                "({x}, {y})"
+            );
+        }
+    }
+
+    /// C's bad_location() in mkmaze.c, with occupied() in mklev.c: a spot is
+    /// bad if a trap, furniture, lava or water is there, if it is inside the
+    /// excluded area, or unless it is room floor, air, or a corridor of a
+    /// maze level.
+    #[test]
+    fn a_bad_location_is_taken_excluded_or_not_floor() {
+        let at = Coord { x: 10, y: 5 };
+        let none = [0, 0, -1, -1];
+        let check = |terrain: Terrain, is_maze: bool, excluded: [i16; 4], trap: bool| {
+            let mut level = Level {
+                is_maze,
+                ..Level::default()
+            };
+            level.cell_mut(at).expect("on the map").terrain = terrain;
+            if trap {
+                level.traps.push(crate::dungeon::trap::Trap {
+                    position: at,
+                    destination: crate::dungeon::LevelAddress::default(),
+                    launch: Coord { x: -1, y: -1 },
+                    kind: 1,
+                    seen: false,
+                    once: false,
+                    made_by_hero: false,
+                    launch_info: [0; 4],
+                });
+            }
+            level.bad_location(at, excluded)
+        };
+        let cases = [
+            (Terrain::Room, false, none, false, false),
+            (Terrain::Air, false, none, false, false),
+            (Terrain::Corridor, false, none, false, true),
+            (Terrain::Corridor, true, none, false, false),
+            (Terrain::Ice, false, none, false, true),
+            (Terrain::Stone, true, none, false, true),
+            (Terrain::Room, false, none, true, true),
+            (Terrain::Room, false, [10, 5, 10, 5], false, true),
+            (Terrain::Room, false, [11, 5, 12, 6], false, false),
+            (Terrain::Fountain, false, none, false, true),
+            (Terrain::Pool, false, none, false, true),
+        ];
+        for (terrain, is_maze, excluded, trap, bad) in cases {
+            assert_eq!(
+                check(terrain, is_maze, excluded, trap),
+                bad,
+                "{terrain:?} maze {is_maze} {excluded:?} trap {trap}"
+            );
+        }
+    }
+}
