@@ -1564,3 +1564,53 @@ impl Display {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's clear_path() in vision.c: the four quadrant walks of Bresenham's
+    /// line test only the squares between the ends, so a line can pass
+    /// one way and be blocked the other, and neighbours always see each
+    /// other.
+    #[test]
+    fn clear_path_tests_the_squares_between_the_ends() {
+        let mut vision = Vision {
+            clear: [[1; COLNO]; ROWNO],
+            ..Vision::default()
+        };
+        // Blocked squares, as (column, row).
+        for (column, row) in [(12, 6), (10, 9), (11, 2)] {
+            vision.clear[row][column] = 0;
+        }
+        let cases = [
+            // From (10,5) to (14,6) the walk visits (11,5), (12,6), (13,6).
+            ((10, 5), (14, 6), false),
+            // Back it visits (13,6), (12,5), (11,5).
+            ((14, 6), (10, 5), true),
+            // (11,5) and (12,6) on the way to (13,6).
+            ((10, 5), (13, 6), false),
+            // The end itself does not block.
+            ((10, 5), (10, 9), true),
+            // (11,6) only.
+            ((10, 5), (12, 6), true),
+            // (11,7), (11,6), (12,5) going up and right.
+            ((10, 8), (12, 4), true),
+            // (11,7), (11,8) going down and left; the blocked start is
+            // not tested either.
+            ((12, 6), (10, 9), true),
+            // Neighbours, and a square and itself.
+            ((11, 1), (12, 2), true),
+            ((12, 6), (12, 6), true),
+            // Straight up through (11,2).
+            ((11, 4), (11, 0), false),
+        ];
+        for ((column1, row1), (column2, row2), clear) in cases {
+            assert_eq!(
+                vision.clear_path(column1, row1, column2, row2),
+                clear,
+                "({column1},{row1}) to ({column2},{row2})"
+            );
+        }
+    }
+}

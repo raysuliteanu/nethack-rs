@@ -377,3 +377,45 @@ fn map_symbol_rogue_color(map_symbol: u32, no_color: bool) -> u8 {
         NO_COLOR
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// C's cmap_to_roguecolor() in display.c: walls and doors are brown,
+    /// traps magenta, corridors gray, the rest of the floor through water
+    /// green except the dark part of a room; a set without color has none.
+    #[test]
+    fn rogue_level_map_colors_match_c() {
+        let cases = [
+            (S_stone, NO_COLOR),
+            (S_vwall, CLR_BROWN),
+            (S_hcdoor, CLR_BROWN),
+            (S_bars, NO_COLOR),
+            (S_tree, NO_COLOR),
+            (S_room, CLR_GREEN),
+            (S_darkroom, NO_COLOR),
+            (S_engroom, CLR_GREEN),
+            (S_corr, CLR_GRAY),
+            (S_litcorr, CLR_GRAY),
+            (S_engrcorr, CLR_GREEN),
+            (S_water, CLR_GREEN),
+            (S_arrow_trap, CLR_MAGENTA),
+            (S_polymorph_trap, CLR_MAGENTA),
+            (S_vibrating_square, NO_COLOR),
+            (S_digbeam, NO_COLOR),
+        ];
+        for (symbol, color) in cases {
+            assert_eq!(
+                map_symbol_rogue_color(symbol, false),
+                color,
+                "symbol {symbol}"
+            );
+            assert_eq!(
+                map_symbol_rogue_color(symbol, true),
+                NO_COLOR,
+                "symbol {symbol}"
+            );
+        }
+    }
+}
