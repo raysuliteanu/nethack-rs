@@ -525,7 +525,7 @@ impl Game {
         self.hero.properties[SLIMED].intrinsic &= !I_SPECIAL;
         self.display.state.update_status = true;
         if flags.intersects(G_GENOD) {
-            let declined = crate::end_of_game::PLNMSG_OK_DONT_DIE;
+            let declined = crate::interface::message::PLNMSG_OK_DONT_DIE;
             self.urgent_message(if self.options.instance_flags.last_msg == declined {
                 "Yes, you do.  Green slime has been genocided..."
             } else {
@@ -876,7 +876,7 @@ impl Game {
             let one = o.quantity == 1;
             let description_known = o.description_known;
             let what = if self.options.instance_flags.last_msg
-                == crate::object::inventory::PLNMSG_ONE_ITEM_HERE
+                == crate::interface::message::PLNMSG_ONE_ITEM_HERE
             {
                 if one {
                     "it"

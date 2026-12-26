@@ -24,6 +24,7 @@ use crate::dungeon::teleport::RLOC_NOMSG;
 use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::message::PLNMSG_OBJ_GLOWS;
 use crate::monster::MonsterStore;
 use crate::object::names::formatting::{CXN_NO_PFX, CXN_NORMAL, CXN_PFX_THE, CXN_SINGULAR};
 use crate::object::names::grammar::{an, capitalized};
@@ -35,9 +36,6 @@ use nethack_data::support::coord::Coord;
 use nethack_data::tables::Species;
 use nethack_data::tables::SpeciesStatus;
 use nethack_data::tables::ids::*;
-
-/// C: PLNMSG_OBJ_GLOWS
-pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 
 /// What a corpse of `species` revives as, if not as that: guards, priests and
 /// angels become zombies, and the unique are played by doppelgangers unless

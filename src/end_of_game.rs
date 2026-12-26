@@ -23,6 +23,7 @@
 use crate::dungeon::DungeonTopology;
 use crate::flags::{Flags, PARANOID_QUIT};
 use crate::game::{Context, Game, Hero, MonsterId, ObjectId};
+use crate::interface::message::PLNMSG_OK_DONT_DIE;
 use crate::interface::window::{TextAttribute, WindowId, WindowKind};
 use crate::monster::creation::APPEARANCE_MONSTER;
 use crate::monster::names::species_name;
@@ -105,10 +106,6 @@ impl<'a> From<&'a String> for Killer<'a> {
         Killer::An(name)
     }
 }
-
-/// The player declined to die in explore or wizard mode.
-/// C: PLNMSG_OK_DONT_DIE
-pub(crate) const PLNMSG_OK_DONT_DIE: i32 = 7;
 
 /// How the game ended; the hero lives in the cases after `Genocided`. A panic
 /// (C `PANICKED`) ends the program in its own way.

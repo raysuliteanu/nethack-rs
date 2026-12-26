@@ -12,14 +12,11 @@
 
 use crate::game::Catalog;
 use crate::game::{Game, MonsterId};
+use crate::interface::message::PLNMSG_GROWL;
 use crate::monster::MonsterStore;
 use crate::object::names::grammar::verb_tense;
 use nethack_data::rng::GameRng;
 use nethack_data::tables::ids::*;
-
-/// C `PLNMSG_GROWL`, in `InstanceFlags::last_msg`: a growl was the last
-/// message.
-pub(super) const PLNMSG_GROWL: i32 = 9;
 
 /// What a hallucinating hero hears.
 /// C: h_sounds[]

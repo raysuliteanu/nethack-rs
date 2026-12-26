@@ -43,12 +43,36 @@ pub(crate) const MSGTYP_NOSHOW: i32 = 2;
 pub(crate) const MSGTYP_STOP: i32 = 3;
 
 /// C `PLNMSG_UNKNOWN`: no particular message was the last one.
-pub(super) const PLNMSG_UNKNOWN: i32 = 0;
+pub(crate) const PLNMSG_UNKNOWN: i32 = 0;
+/// C: PLNMSG_ONE_ITEM_HERE
+pub(crate) const PLNMSG_ONE_ITEM_HERE: i32 = 1;
+/// C: PLNMSG_TOWER_OF_FLAME
+pub(crate) const PLNMSG_TOWER_OF_FLAME: i32 = 2;
+/// C: PLNMSG_CAUGHT_IN_EXPLOSION
+pub(crate) const PLNMSG_CAUGHT_IN_EXPLOSION: i32 = 3;
+/// C: PLNMSG_ENVELOPED_IN_GAS
+pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
+/// C: PLNMSG_OBJ_GLOWS
+pub(crate) const PLNMSG_OBJ_GLOWS: i32 = 5;
 /// C `PLNMSG_OBJNAM_ONLY`: only an object's name, from `#tip`.
 pub(crate) const PLNMSG_OBJNAM_ONLY: i32 = 6;
+/// The player declined to die in explore or wizard mode.
+/// C: PLNMSG_OK_DONT_DIE
+pub(crate) const PLNMSG_OK_DONT_DIE: i32 = 7;
 /// The hero has left water.
 /// C: PLNMSG_BACK_ON_GROUND
 pub(crate) const PLNMSG_BACK_ON_GROUND: i32 = 8;
+/// C `PLNMSG_GROWL`, in `InstanceFlags::last_msg`: a growl was the last
+/// message.
+pub(crate) const PLNMSG_GROWL: i32 = 9;
+/// The last message told of a monster hiding.
+/// C: PLNMSG_HIDE_UNDER
+pub(crate) const PLNMSG_HIDE_UNDER: i32 = 10;
+/// C: PLNMSG_MON_TAKES_OFF_ITEM
+pub(crate) const PLNMSG_MON_TAKES_OFF_ITEM: i32 = 11;
+/// No specific message: the count of the kinds.
+/// C: PLNMSG_enum
+pub(crate) const PLNMSG_NONE: i32 = 12;
 
 /// The message state (`gp.pline_flags`, `gp.prevmsg`, `vpline()`'s
 /// `showing_message` and the dumplog's `gs.saved_plines`).

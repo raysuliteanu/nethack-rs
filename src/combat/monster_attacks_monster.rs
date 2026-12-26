@@ -19,6 +19,7 @@ use crate::dungeon::trap::is_pit;
 use crate::game::Catalog;
 use crate::game::{Game, MonsterId, ObjectId};
 use crate::game_loop::NORMAL_SPEED;
+use crate::interface::message::PLNMSG_HIDE_UNDER;
 use crate::monster::MonsterStore;
 use crate::monster::creation::{APPEARANCE_MONSTER, APPEARANCE_NOTHING};
 use crate::monster::monster_type::NATTK;
@@ -64,10 +65,6 @@ impl AttackOutcome {
     /// C: M_ATTK_MISS
     pub(crate) const MISSED: Self = Self::empty();
 }
-
-/// The last message told of a monster hiding.
-/// C: PLNMSG_HIDE_UNDER
-pub(crate) const PLNMSG_HIDE_UNDER: i32 = 10;
 
 /// What C keeps in globals while monsters fight.
 #[derive(Clone, Debug, Default)]

@@ -19,6 +19,7 @@ use crate::end_of_game::{Death, Killer};
 use crate::game::Catalog;
 use crate::game::Hero;
 use crate::game::{Game, MonsterId, ObjectId};
+use crate::interface::message::{PLNMSG_CAUGHT_IN_EXPLOSION, PLNMSG_TOWER_OF_FLAME};
 use crate::monster::creation::APPEARANCE_NOTHING;
 use crate::monster::death::{XKILL_GIVEMSG, XKILL_NOCONDUCT, XKILL_NOCORPSE, XKILL_NOMSG};
 use crate::monster::names::species_name;
@@ -110,10 +111,6 @@ pub(crate) const MONSTER_FIREBALL: i32 = -11;
 /// The direction type of wands that send a ray.
 /// C: RAY
 const RAY: u8 = 3;
-/// C: PLNMSG_TOWER_OF_FLAME
-pub(crate) const PLNMSG_TOWER_OF_FLAME: i32 = 2;
-/// C: PLNMSG_CAUGHT_IN_EXPLOSION
-const PLNMSG_CAUGHT_IN_EXPLOSION: i32 = 3;
 
 /// One square of an explosion: its column and row in the picture, and who
 /// there is immune.

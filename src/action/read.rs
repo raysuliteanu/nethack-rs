@@ -2328,7 +2328,7 @@ impl Game {
                 if self.hero.is_at(center.x, center.y) {
                     self.print_message_the("scroll erupts in a tower of flame!");
                     self.options.instance_flags.last_msg =
-                        crate::combat::explosions::PLNMSG_TOWER_OF_FLAME;
+                        crate::interface::message::PLNMSG_TOWER_OF_FLAME;
                     self.burn_away_slime();
                 }
             }

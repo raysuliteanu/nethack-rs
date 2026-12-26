@@ -30,6 +30,7 @@ use crate::game::Context;
 use crate::game::Hero;
 use crate::game::HeroExtras;
 use crate::game::{Game, ObjectId};
+use crate::interface::message::PLNMSG_ONE_ITEM_HERE;
 use crate::interface::window::{TextAttribute, WindowId};
 use crate::interface::window_helpers::{
     MENU_BEHAVE_STANDARD, MENU_ITEMFLAGS_NONE, MENU_ITEMFLAGS_SKIPINVERT, NO_COLOR, PICK_ANY,
@@ -2358,9 +2359,6 @@ impl ObjectStore {
 /// Of `look_here()`: what is on the floor itself has been told.
 /// C: LOOKHERE_SKIP_DFEATURE
 pub(super) const LOOK_HERE_SKIPS_FEATURE: u32 = 2;
-
-/// C: PLNMSG_ONE_ITEM_HERE
-pub(crate) const PLNMSG_ONE_ITEM_HERE: i32 = 1;
 
 /// How suitable `get_object()`'s callback finds an object.
 /// C: enum getobj_callback_returns

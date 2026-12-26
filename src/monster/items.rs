@@ -25,6 +25,7 @@ use crate::dungeon::trap::{is_hole, is_pit};
 use crate::end_of_game::game_panic;
 use crate::game::Catalog;
 use crate::game::{Game, Hero, MonsterId, ObjectId};
+use crate::interface::message::PLNMSG_NONE;
 use crate::monster::MonsterStore;
 use crate::monster::body_parts::HAND;
 use crate::monster::creation::monster_uses_items;
@@ -1033,9 +1034,6 @@ impl Game {
         seen: bool,
         object_seen: bool,
     ) {
-        /// No specific message.
-        /// C: PLNMSG_enum
-        const PLNMSG_NONE: i32 = 12;
         let cursed = self.objects.get(scroll).cursed;
         let scroll = if self.objects.get(scroll).quantity > 1 {
             self.split_object(scroll, 1)

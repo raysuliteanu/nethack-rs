@@ -306,7 +306,7 @@ impl Game {
             let size = self.rng.roll(5);
             self.create_gas_cloud(x, y, size, 0); // No damage.
             enveloped = self.options.instance_flags.last_msg
-                == crate::dungeon::region::PLNMSG_ENVELOPED_IN_GAS;
+                == crate::interface::message::PLNMSG_ENVELOPED_IN_GAS;
         }
         let pool = self.level.terrain_at(x, y) == Terrain::Pool;
         let mut trap = None;

@@ -11,12 +11,10 @@
 use crate::dungeon::level::Level;
 use crate::game::Game;
 use crate::game::Hero;
+use crate::interface::message::PLNMSG_ENVELOPED_IN_GAS;
 use crate::level_generation::rooms::Rect;
 use crate::monster::MonsterStore;
 use nethack_data::tables::ids::{POISON_RES, TOWEL};
-
-/// C: PLNMSG_ENVELOPED_IN_GAS
-pub(crate) const PLNMSG_ENVELOPED_IN_GAS: i32 = 4;
 
 /// A region without that callback.
 /// C: NO_CALLBACK
