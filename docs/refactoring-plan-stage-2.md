@@ -239,6 +239,8 @@ Unit tests of the subsystems that phase C made borrowable. They are the
 reason to do C at all, beyond readability: today a test of one rule needs
 a whole game.
 
+Done on 2026-12-25: see [Phase G as done](#phase-g-as-done).
+
 Exit criteria, agreed on 2026-12-25. Measured on the last commit of
 phase F: 1,321 functions (25,184 lines) with a `C:` marker take no whole
 `Game`; `src/` has 191 unit tests; `combat` and `timer` have none. The
@@ -273,7 +275,7 @@ Group 2, carried over from stage 1 (decided on 2026-12-25):
 | `G_GONE` | 3 definitions | one |
 | `dungeon::level::ObjectKind` | an enum of one variant | gone; `ObjectTypeId` in its place |
 | Role, race and artifact rows of the generated tables | use `NON_PM` | use what the other rows use |
-| Twin fields: an id beside an `Option` of the same thing (`tin` and `tin_id`, `book`, `piece`, the polearm's target) | both kept | one field each; the saved layout is unchanged, converted at the codec |
+| Twin fields: an id beside an `Option` of the same thing (`tin` and `tin_id`, `book`, `piece`, the polearm's target) | both kept | kept as two fields, with the reason on each (changed on 2026-12-25 from "one field each": the id is not a copy, see [Phase G as done](#phase-g-as-done)) |
 
 Outside the phase: the 413 `x, y` parameter pairs and the species and id
 fields that stayed integers (later); the function pairs that are
@@ -872,6 +874,72 @@ ran `just check` on every commit of its own and the sweeps nearest its
 changes; `just check` ran again on the joined line after each wave.
 UB-117 was run against C. Not run: `just check-miri`, the tty byte
 comparison and the command-line comparison.
+
+## Phase G as done
+
+Done on 2026-12-25, in 66 commits by five agents and the orchestrator: 53
+`test:` commits, 6 `refactor:` commits for the carried-over items, 2 `fix:`
+commits for differences from C that the tests found, and 5 `docs:` commits.
+
+| Item | At the start | At the end |
+|---|---|---|
+| Unit tests in `src/` | 191; `combat` and `timer` had none | 485: 294 new, in all 14 subsystems (table below) |
+| What a test expects comes from C | not required | each new test names the C function it checks in its doc comment; the values were worked out from the pinned source |
+| A test builds only what it needs | most built a `Game` | 8 of the 294 build one (three bonus rules and `hitval` in `combat`, four timer rules), each saying why |
+| `TT_*`, `ACH_*`, `LR_*` | 7, 15 and 8 constants | `HOLD_*`, `ACHIEVEMENT_*`, `LEVEL_REGION_*`, renamed with the IDE |
+| `PLNMSG_*` | 13 constants across 10 files | all in `interface/message.rs` |
+| `G_GONE` | 3 private copies | the one in the data crate |
+| `dungeon::level::ObjectKind` | an enum of one variant | gone; `LevelObject::kind` is an `ObjectTypeId` |
+| `NON_PM` in role, race and artifact rows | 7 fields | `Option<Species>`: the role's pet and two quest enemies, the race's mummy and zombie, the artifact's role and race |
+| Twin fields | an id beside an `Option` | kept as two, with the reason on each (below) |
+
+Tests by subsystem, before and after: `action` 2 and 24, `combat` 0 and 27,
+`command` 2 and 13, `display` 5 and 30, `dungeon` 13 and 30, `hero` 5 and
+31, `interface` 29 and 51, `level_generation` 4 and 20, `lua` 12 and 29,
+`monster` 9 and 44, `object` 3 and 55, `persistence` 81 and 88, `shop` 1
+and 11, `timer` 0 and 7.
+
+### The twin fields stay two
+
+The id beside the tin, the spellbook, the food and the polearm's target
+is not a copy of the `Option` next to it. C clears the pointer when the
+object's level or the game is saved and keeps the id; reading the level
+back finds the object by that id (`save.c`, `restore.c`). For the
+polearm's target C never clears the id, so a monster that stopped being
+the target becomes it again when its level is read back. One `Option`
+cannot hold "nothing here, but remember this id". Each field's doc
+comment now says so (`slllolns`).
+
+### What the tests found
+
+A test whose value from C differed from the port's was left out and the
+difference filed, as the criteria say.
+
+- Fixed: a wish for a pureed tin lost its variety (NH-216, `munplxxn`);
+  the play time had a comma before "and" (NH-221, `lszuzrto`).
+- Filed, a player can reach them: the lava wall symbol becomes stone in
+  `cmap_to_type()` (NH-218); `unicode_val()` reads 8 hex digits, C 7
+  (NH-219); a niche beside a raised drawbridge (NH-220); a hex color with
+  a sign (NH-222); the lookup of "moist towel" with a fruit so named
+  (NH-223).
+- Filed, not reachable in 5.0.1: 14 fallbacks for out-of-range input
+  that the port lacks or words differently (NH-217); one more overflow
+  on a value from a save, added to NH-206.
+- UB-118: `nh.text()` loses the last word of text that does not end in a
+  space or newline. The port does the same; reported upstream.
+
+### Verified
+
+On the phase's last code commit (`sxmpxvrv`): `just check`, and `just
+verify` on macOS, on Linux arm64 (`just linux verify`) and on native
+x86-64 Linux (`just linux-remote verify`), each with exit status 0;
+`just port-coverage` unchanged at 4,881 of 5,453. Each agent ran `just
+check` on its commits; it ran again on the joined line after each
+agent's commits were added. The carried-over changes each had `just
+check`, with the level sweep for `ObjectKind`, and the oracle tests and
+the play sweep for the `Option` fields; the tin fix had the item sweep.
+Not run: `just check-miri`, the fuzzers, the tty byte comparison and the
+command-line comparison.
 
 ## Carried over from stage 1
 
