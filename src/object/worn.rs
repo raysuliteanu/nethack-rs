@@ -1070,3 +1070,219 @@ impl HeroExtras {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::monster::Monster;
+    use crate::object::Object;
+    use nethack_data::tables::OBJECTS;
+    use nethack_data::tables::ObjectTypeId;
+
+    fn put(
+        objects: &mut ObjectStore,
+        kind: ObjectTypeId,
+        change: impl FnOnce(&mut Object),
+    ) -> ObjectId {
+        let mut object = Object {
+            id: objects.len() as u32 + 1,
+            kind,
+            class: OBJECTS[kind.index()].class,
+            quantity: 1,
+            ..Object::default()
+        };
+        change(&mut object);
+        objects.insert(object)
+    }
+
+    /// C's res_to_mr() in prop.h: the resistances from fire to stoning are
+    /// the MR_* bits in order; others have none.
+    #[test]
+    fn resistances_map_to_monster_resistance_bits() {
+        for (resistance, bit) in [
+            (0, 0),
+            (FIRE_RES, 0x01),
+            (COLD_RES, 0x02),
+            (SLEEP_RES, 0x04),
+            (DISINT_RES, 0x08),
+            (SHOCK_RES, 0x10),
+            (POISON_RES, 0x20),
+            (ACID_RES, 0x40),
+            (STONE_RES, 0x80),
+            (DRAIN_RES, 0),
+            (INVIS, 0),
+        ] {
+            assert_eq!(
+                resistance_to_monster_resistance(resistance),
+                bit,
+                "{resistance}"
+            );
+        }
+    }
+
+    /// C's ARM_BONUS() in hack.h: armor class plus enchantment, less the
+    /// worst erosion but never more than the armor class.
+    #[test]
+    fn erosion_takes_off_at_most_the_armor_s_own_class() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        // Plate mail gives 7, leather gloves 1, a mummy wrapping 0.
+        for (kind, special, erosion, corrosion, bonus) in [
+            (PLATE_MAIL, 0, 0, 0, 7),
+            (PLATE_MAIL, 2, 3, 0, 6),
+            (PLATE_MAIL, 0, 1, 2, 5),
+            (PLATE_MAIL, -2, 0, 0, 5),
+            (LEATHER_GLOVES, 0, 3, 0, 0),
+            (LEATHER_GLOVES, -3, 0, 0, -2),
+            (LEATHER_GLOVES, 1, 0, 3, 1),
+            (MUMMY_WRAPPING, 1, 2, 0, 1),
+        ] {
+            let object = put(&mut objects, kind, |o| {
+                o.special = special;
+                o.erosion = erosion;
+                o.corrosion = corrosion;
+            });
+            assert_eq!(
+                objects.armor_bonus(&catalog, object),
+                bonus,
+                "{kind:?} {special} {erosion} {corrosion}"
+            );
+        }
+    }
+
+    /// C's w_blocks() in worn.c: a worn mummy wrapping blocks invisibility,
+    /// a cornuthaum clairvoyance for all but wizards, and the Eyes of the
+    /// Overworld blindness.
+    #[test]
+    fn some_worn_things_block_a_property() {
+        let mut objects = ObjectStore::default();
+        let mut hero_extras = HeroExtras::default();
+        hero_extras.role.species = PM_VALKYRIE;
+        let wrapping = put(&mut objects, MUMMY_WRAPPING, |_| {});
+        let hat = put(&mut objects, CORNUTHAUM, |_| {});
+        let eyes = put(&mut objects, LENSES, |o| {
+            o.artifact = ART_EYES_OF_THE_OVERWORLD.0 as i8
+        });
+        let lenses = put(&mut objects, LENSES, |_| {});
+        let blocks = |objects: &ObjectStore, hero_extras: &HeroExtras, object, mask| {
+            objects.worn_blocks(hero_extras, object, mask)
+        };
+        assert_eq!(blocks(&objects, &hero_extras, wrapping, W_ARMC), INVIS);
+        assert_eq!(
+            blocks(&objects, &hero_extras, wrapping, W_ARMC | W_ARM),
+            INVIS
+        );
+        assert_eq!(blocks(&objects, &hero_extras, wrapping, W_ARM), 0);
+        assert_eq!(blocks(&objects, &hero_extras, hat, W_ARMH), CLAIRVOYANT);
+        assert_eq!(blocks(&objects, &hero_extras, hat, W_ARMC), 0);
+        assert_eq!(blocks(&objects, &hero_extras, eyes, W_TOOL), BLINDED);
+        assert_eq!(blocks(&objects, &hero_extras, lenses, W_TOOL), 0);
+        assert_eq!(blocks(&objects, &hero_extras, eyes, W_ARMH), 0);
+        hero_extras.role.species = PM_WIZARD;
+        assert_eq!(blocks(&objects, &hero_extras, hat, W_ARMH), 0);
+        assert_eq!(blocks(&objects, &hero_extras, wrapping, W_ARMC), INVIS);
+    }
+
+    /// C's artifact_light() in artifact.c: gold dragon armor worn as body
+    /// armor, and Sunsword wherever it is.
+    #[test]
+    fn worn_gold_dragon_armor_and_sunsword_give_light() {
+        let mut objects = ObjectStore::default();
+        for (kind, artifact, slot, light) in [
+            (GOLD_DRAGON_SCALE_MAIL, 0, W_ARM, true),
+            (GOLD_DRAGON_SCALES, 0, W_ARM, true),
+            (GOLD_DRAGON_SCALE_MAIL, 0, WornSlots::empty(), false),
+            (RED_DRAGON_SCALE_MAIL, 0, W_ARM, false),
+            (LONG_SWORD, ART_SUNSWORD.0, WornSlots::empty(), true),
+            (LONG_SWORD, ART_EXCALIBUR.0, W_WEP, false),
+        ] {
+            let object = put(&mut objects, kind, |o| {
+                o.artifact = artifact as i8;
+                o.worn_mask = slot;
+            });
+            assert_eq!(objects.artifact_light(object), light, "{kind:?} {artifact}");
+        }
+    }
+
+    /// C's which_armor() and extra_pref() in worn.c: the first of a
+    /// monster's objects worn in a slot; speed boots are worth 20 more to a
+    /// monster not already permanently fast.
+    #[test]
+    fn a_monster_s_armor_is_found_by_slot() {
+        let mut objects = ObjectStore::default();
+        let mut monsters = MonsterStore::default();
+        let boots = put(&mut objects, SPEED_BOOTS, |o| o.worn_mask = W_ARMF);
+        let helmet = put(&mut objects, HELMET, |o| o.worn_mask = W_ARMH);
+        let spare = put(&mut objects, ORCISH_HELM, |o| o.worn_mask = W_ARMH);
+        let low_boots = put(&mut objects, LOW_BOOTS, |_| {});
+        objects.get_mut(boots).next = Some(helmet);
+        objects.get_mut(helmet).next = Some(spare);
+        let monster = monsters.insert(Monster {
+            id: 1,
+            inventory: Some(boots),
+            ..Monster::default()
+        });
+        assert_eq!(
+            monsters.which_armor(&objects, monster, W_ARMH),
+            Some(helmet)
+        );
+        assert_eq!(monsters.which_armor(&objects, monster, W_ARMF), Some(boots));
+        assert_eq!(
+            monsters.which_armor(&objects, monster, W_ARMF | W_ARMH),
+            Some(boots)
+        );
+        assert_eq!(monsters.which_armor(&objects, monster, W_ARMC), None);
+        assert_eq!(monsters.extra_preference(&objects, monster, boots), 20);
+        assert_eq!(monsters.extra_preference(&objects, monster, low_boots), 0);
+        monsters.get_mut(monster).permanent_speed = MFAST;
+        assert_eq!(monsters.extra_preference(&objects, monster, boots), 0);
+    }
+
+    /// C's bypass_objlist() and nxt_unbypassed_obj() in worn.c: marking a
+    /// list sets the context flag only when turning the marks on for a
+    /// list; each call then hands out the next unmarked object, marking it.
+    #[test]
+    fn unbypassed_objects_come_out_one_at_a_time() {
+        let mut objects = ObjectStore::default();
+        let mut context = Context::default();
+        let first = put(&mut objects, DAGGER, |_| {});
+        let second = put(&mut objects, DAGGER, |_| {});
+        let third = put(&mut objects, DAGGER, |_| {});
+        objects.get_mut(first).next = Some(second);
+        objects.get_mut(second).next = Some(third);
+        objects.bypass_object_list(&mut context, None, true);
+        assert!(!context.action.bypasses);
+        objects.bypass_object_list(&mut context, Some(first), false);
+        assert!(!context.action.bypasses);
+        objects.bypass_object_list(&mut context, Some(first), true);
+        assert!(context.action.bypasses);
+        assert!(
+            [first, second, third]
+                .iter()
+                .all(|&o| objects.get(o).bypass)
+        );
+        objects.get_mut(second).bypass = false;
+        objects.get_mut(third).bypass = false;
+        context.action.bypasses = false;
+        assert_eq!(
+            objects.next_unbypassed_object(&mut context, Some(first)),
+            Some(second)
+        );
+        assert!(context.action.bypasses);
+        assert_eq!(
+            objects.next_unbypassed_object(&mut context, Some(first)),
+            Some(third)
+        );
+        assert_eq!(
+            objects.next_unbypassed_object(&mut context, Some(first)),
+            None
+        );
+        objects.bypass_object_list(&mut context, Some(first), false);
+        assert!(
+            ![first, second, third]
+                .iter()
+                .any(|&o| objects.get(o).bypass)
+        );
+        assert!(context.action.bypasses);
+    }
+}

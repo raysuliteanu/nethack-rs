@@ -494,4 +494,162 @@ mod tests {
         assert_eq!(types.bases[MAXOCLASSES], NUM_OBJECTS as i32);
         assert_eq!(types.description(POT_WATER), OBJECTS[POT_WATER].description);
     }
+
+    fn started_types() -> ObjectTypes {
+        let mut types = ObjectTypes::default();
+        types.init_objects(&mut GameRng::new(7, 7));
+        types
+    }
+
+    /// C's setgemprobs() in o_init.c: the 9 - level / 3 cheapest-first gems
+    /// get no chance, the rest share 171 (each (171 + i) / count), and the
+    /// class total counts glass and stones (691 + 138) as well.
+    #[test]
+    fn shallow_levels_make_no_precious_gems() {
+        let mut types = started_types();
+        let gem = |types: &ObjectTypes, kind: ObjectTypeId| types.types[kind.index()].probability;
+        for (level, zeroed, first_share) in
+            [(0, 9, 13), (3, 8, 12), (5, 8, 12), (27, 0, 7), (40, 0, 7)]
+        {
+            types.set_gem_probabilities(level);
+            let first = ids::DILITHIUM_CRYSTAL.index();
+            for (kind, gem) in types.types.iter().enumerate().skip(first).take(zeroed) {
+                assert_eq!(gem.probability, 0, "level {level} gem {kind}");
+            }
+            assert_eq!(
+                types.types[first + zeroed].probability,
+                first_share,
+                "level {level}"
+            );
+            let real: i32 = (first..=LAST_REAL_GEM)
+                .map(|kind| i32::from(types.types[kind].probability))
+                .sum();
+            assert_eq!(real, 171, "level {level}");
+            assert_eq!(
+                types.class_probability_totals[GEM_CLASS], 1000,
+                "level {level}"
+            );
+        }
+        types.set_gem_probabilities(0);
+        assert_eq!(gem(&types, ids::CITRINE), 0);
+        assert_eq!(gem(&types, ids::AQUAMARINE), 13);
+        assert_eq!(gem(&types, ids::AGATE), 14);
+        assert_eq!(gem(&types, ids::JADE), 14);
+        assert_eq!(gem(&types, ids::WORTHLESS_ORANGE_GLASS), 76);
+        types.set_gem_probabilities(27);
+        assert_eq!(gem(&types, ids::DILITHIUM_CRYSTAL), 7);
+        assert_eq!(gem(&types, ids::EMERALD), 8);
+    }
+
+    /// C's init_oclass_probs() in o_init.c: each class's total is the sum
+    /// of its members' chances; a class whose total is not positive gives
+    /// each member a chance of 1, but the generic objects stay at 0.
+    #[test]
+    fn a_class_with_no_chances_gives_each_member_one() {
+        let mut types = started_types();
+        let potions = types.bases[POTION_CLASS] as usize..types.bases[POTION_CLASS + 1] as usize;
+        let table: i32 = potions
+            .clone()
+            .map(|kind| i32::from(OBJECTS[kind].probability))
+            .sum();
+        assert_eq!(
+            i32::from(types.class_probability_totals[POTION_CLASS]),
+            table
+        );
+        assert_eq!(types.class_probability_totals[ILLOBJ_CLASS], 0);
+        for kind in potions.clone() {
+            types.types[kind].probability = 0;
+        }
+        types.types[potions.start].probability = -3;
+        types.init_class_probabilities();
+        assert_eq!(
+            types.class_probability_totals[POTION_CLASS] as usize,
+            potions.len() - 3
+        );
+        assert!(
+            potions
+                .clone()
+                .all(|kind| types.types[kind].probability == 1)
+        );
+        assert_eq!(types.class_probability_totals[ILLOBJ_CLASS], 0);
+    }
+
+    /// C's obj_shuffle_range() in o_init.c: the ranges whose descriptions are
+    /// shuffled together; amulets, scrolls and spellbooks stop at the first
+    /// non-magic or unique type, potions before water.
+    #[test]
+    fn shuffled_ranges_follow_the_class() {
+        let types = started_types();
+        let range = |kind: ObjectTypeId| {
+            let (low, high) = types.shuffle_range(kind.index());
+            (ObjectTypeId(low as i16), ObjectTypeId(high as i16))
+        };
+        for (kind, low, high) in [
+            (
+                ids::HELM_OF_BRILLIANCE,
+                ids::HELM_OF_BRILLIANCE,
+                ids::HELM_OF_BRILLIANCE,
+            ),
+            (ids::HELMET, ids::HELMET, ids::HELM_OF_TELEPATHY),
+            (ids::HELM_OF_TELEPATHY, ids::HELMET, ids::HELM_OF_TELEPATHY),
+            (
+                ids::LEATHER_GLOVES,
+                ids::LEATHER_GLOVES,
+                ids::GAUNTLETS_OF_DEXTERITY,
+            ),
+            (ids::ELVEN_CLOAK, ids::ELVEN_CLOAK, ids::ELVEN_CLOAK),
+            (
+                ids::CLOAK_OF_PROTECTION,
+                ids::CLOAK_OF_PROTECTION,
+                ids::CLOAK_OF_DISPLACEMENT,
+            ),
+            (
+                ids::LEVITATION_BOOTS,
+                ids::SPEED_BOOTS,
+                ids::LEVITATION_BOOTS,
+            ),
+            (ids::PLATE_MAIL, ids::PLATE_MAIL, ids::PLATE_MAIL),
+            (ids::POT_OIL, ids::POT_GAIN_ABILITY, ids::POT_OIL),
+            (ids::POT_WATER, ids::POT_WATER, ids::POT_WATER),
+            (
+                ids::AMULET_OF_ESP,
+                ids::AMULET_OF_ESP,
+                ids::AMULET_OF_FLYING,
+            ),
+            (
+                ids::FAKE_AMULET_OF_YENDOR,
+                ids::FAKE_AMULET_OF_YENDOR,
+                ids::FAKE_AMULET_OF_YENDOR,
+            ),
+            (
+                ids::AMULET_OF_YENDOR,
+                ids::AMULET_OF_YENDOR,
+                ids::AMULET_OF_YENDOR,
+            ),
+            (
+                ids::SCR_STINKING_CLOUD,
+                ids::SCR_ENCHANT_ARMOR,
+                ObjectTypeId(ids::SCR_MAIL.0 - 1),
+            ),
+            (ids::SCR_MAIL, ids::SCR_MAIL, ids::SCR_MAIL),
+            (
+                ids::SCR_BLANK_PAPER,
+                ids::SCR_BLANK_PAPER,
+                ids::SCR_BLANK_PAPER,
+            ),
+            (ids::SPE_DIG, ids::SPE_DIG, ids::SPE_CHAIN_LIGHTNING),
+            (ids::SPE_NOVEL, ids::SPE_NOVEL, ids::SPE_NOVEL),
+            (
+                ids::RIN_ADORNMENT,
+                ids::RIN_ADORNMENT,
+                ids::RIN_PROTECTION_FROM_SHAPE_CHAN,
+            ),
+            (ids::WAN_DEATH, ids::WAN_LIGHT, ids::WAN3),
+            (ids::ACID_VENOM, ids::BLINDING_VENOM, ids::ACID_VENOM),
+            (ids::RUBY, ids::RUBY, ids::RUBY),
+            (ids::LONG_SWORD, ids::LONG_SWORD, ids::LONG_SWORD),
+        ] {
+            assert_eq!(range(kind), (low, high), "{kind:?}");
+        }
+    }
 }
