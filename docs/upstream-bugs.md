@@ -652,6 +652,28 @@ Move an entry here with a link to its report once it is filed.
 - **Reported:** 2026-12-24, [NetHack#1914](https://github.com/NetHack/NetHack/issues/1914).
 - **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
 
+### UB-118: `nh.text()` drops the last word of text that ends without a space or newline
+
+- **Where:** `src/nhlua.c` (5.0.1, `08eef34d8`), `nhl_text()`.
+- **Bug:** each line is cut at the last space or newline at or before its
+  77th character, or before the text's last character, whichever comes
+  first. For the last stretch of text there is none to find, so the search
+  stops at the stretch's first character and overwrites it with the end of
+  the line: an empty line is shown and the loop goes on one character
+  later, once for each remaining character. For an empty string, `lstr`
+  points before the buffer and `*ptr = '\0'` writes there.
+- **Reproduction:** by the code: `nh.text("Hello world")` shows "Hello"
+  and five empty lines. The one caller in the game's files, `nhcore.lua`'s
+  `show_getpos_tip()`, ends its text with a newline, so players do not see
+  it.
+- **Symptom:** the last word is missing and empty lines follow; a write
+  one byte before a heap buffer for `nh.text("")`.
+- **Fix:** when no space or newline is found, show the rest of the text as
+  a line; return at once for an empty string.
+- **Reported:** 2026-12-25, [NetHack#1919](https://github.com/NetHack/NetHack/issues/1919).
+- **Port:** bug-compatible: `lua.rs:text_lines()` cuts the same lines, and
+  shows one empty line for an empty string without the write.
+
 ### UB-117: a wizard's wish for a wall in the bottom row or last column panics
 
 - **Where:** `src/objnam.c` (5.0.1, `08eef34d8`), `wizterrainwish()`, the

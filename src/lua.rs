@@ -1468,6 +1468,8 @@ unsafe extern "C" fn text_callback(state: *mut ffi::lua_State) -> i32 {
 
 /// The lines `nhl_text()` cuts `s` into: at a newline within 76
 /// characters, else at the last space before the 77th.
+/// UB-118: text that ends without a space or newline loses its last word,
+/// with an empty line for each of its letters; bug-compatible with C.
 fn text_lines(s: &[u8]) -> Vec<Vec<u8>> {
     let mut buf = s.to_vec();
     let mut lines = Vec::new();
