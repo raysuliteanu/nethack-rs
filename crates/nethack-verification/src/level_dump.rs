@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 
 use nethack_data::support::coord::Coord;
 use nethack_rs::dungeon::LevelAddress;
-use nethack_rs::dungeon::level::{COLNO, Level, ObjectKind, ROWNO, Terrain};
+use nethack_rs::dungeon::level::{COLNO, Level, ROWNO, Terrain};
 use nethack_rs::game::Game;
 
 /// The level in the text format of the C oracle's level dump, with the
@@ -85,9 +85,9 @@ pub fn dump_level(level: &Level, address: LevelAddress) -> String {
     }
     // C walks fobj, newest object first.
     for object in level.objects.iter().rev() {
-        let name = match object.kind {
-            ObjectKind::Boulder => "boulder",
-        };
+        let name = nethack_data::tables::OBJECTS[object.kind.index()]
+            .name
+            .unwrap_or_default();
         line(format_args!(
             "object {name} {} {}",
             object.position.x, object.position.y

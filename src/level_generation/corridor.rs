@@ -10,8 +10,8 @@
 //! Corridor and door generation.
 
 use crate::dungeon::level::{
-    COLNO, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ObjectKind, ROOM_OFFSET,
-    ROWNO, Room, Terrain,
+    COLNO, D_CLOSED, D_ISOPEN, D_LOCKED, D_NODOOR, D_TRAPPED, Level, ROOM_OFFSET, ROWNO, Room,
+    Terrain,
 };
 use nethack_data::rng::GameRng;
 use nethack_data::support::coord::Coord;
@@ -50,7 +50,7 @@ impl CorridorHooks for LevelOneHooks {
     fn boulder(&mut self, level: &mut Level, rng: &mut GameRng, position: Coord) {
         rng.roll(2);
         level.objects.push(crate::dungeon::level::LevelObject {
-            kind: ObjectKind::Boulder,
+            kind: nethack_data::tables::ids::BOULDER,
             position,
         });
     }

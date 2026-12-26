@@ -33,7 +33,7 @@ use nethack_data::tables::WornSlots;
 use nethack_oracle_sys as c;
 use nethack_oracle_sys::globals::{self as g, MAX_SUBROOMS, MAXNROFROOMS};
 use nethack_rs::dungeon::level::{
-    COLNO, Cell, Level, LevelObject, ObjectKind, ROWNO, Room, RoomKind, Stairway, Terrain,
+    COLNO, Cell, Level, LevelObject, ROWNO, Room, RoomKind, Stairway, Terrain,
 };
 use nethack_rs::game::{Game, Hero};
 use nethack_verification::rng_trace::RngDraw;
@@ -774,11 +774,8 @@ impl Oracle {
                 c::dealloc_obj(object);
             }
             for object in &level.objects {
-                let object_type = match object.kind {
-                    ObjectKind::Boulder => c::objects_nums_BOULDER,
-                };
                 c::mksobj_at(
-                    object_type as c_int,
+                    c_int::from(object.kind.0),
                     object.position.x,
                     object.position.y,
                     0,
@@ -962,7 +959,7 @@ impl Oracle {
             let o = unsafe { &*object };
             if u32::try_from(o.otyp).ok() == Some(c::objects_nums_BOULDER) {
                 level.objects.push(LevelObject {
-                    kind: ObjectKind::Boulder,
+                    kind: nethack_data::tables::ids::BOULDER,
                     position: Coord { x: o.ox, y: o.oy },
                 });
             }

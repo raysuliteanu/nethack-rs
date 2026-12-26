@@ -1279,7 +1279,7 @@ impl Game {
         o.next = floor_object;
         level.floor_objects = Some(object);
         level.objects.push(crate::dungeon::level::LevelObject {
-            kind: crate::dungeon::level::ObjectKind::Boulder,
+            kind: nethack_data::tables::ids::BOULDER,
             position: nethack_data::support::coord::Coord { x, y },
         });
     }

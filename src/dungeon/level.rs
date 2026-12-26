@@ -499,14 +499,8 @@ pub struct Damage {
 /// An object on the active level.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LevelObject {
-    pub kind: ObjectKind,
+    pub kind: nethack_data::tables::ObjectTypeId,
     pub position: Coord,
-}
-
-/// Object types needed by corridor generation.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ObjectKind {
-    Boulder,
 }
 
 /// What the hero remembers of one map position: the display fields of C
