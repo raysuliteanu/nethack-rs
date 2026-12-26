@@ -965,4 +965,250 @@ mod tests {
         assert_eq!(gender_from_name("fem"), 1);
         assert_eq!(alignment_from_name("cha"), 2);
     }
+
+    const ARCHEOLOGIST: i32 = 0;
+    const CAVE_DWELLER: i32 = 2;
+    const KNIGHT: i32 = 4;
+    const PRIEST: i32 = 6;
+    const SAMURAI: i32 = 9;
+    const TOURIST: i32 = 10;
+    const VALKYRIE: i32 = 11;
+    const WIZARD: i32 = 12;
+    const HUMAN: i32 = 0;
+    const ELF: i32 = 1;
+    const DWARF: i32 = 2;
+    const GNOME: i32 = 3;
+    const ORC: i32 = 4;
+    const MALE: i32 = 0;
+    const FEMALE: i32 = 1;
+    const LAWFUL: i32 = 0;
+    const NEUTRAL: i32 = 1;
+    const CHAOTIC: i32 = 2;
+
+    /// C's validrole(), validrace(), validgend() and validalign() in role.c,
+    /// read against the `allow` masks of C's roles[] and races[].
+    #[test]
+    fn valid_choices_follow_the_allow_masks() {
+        assert!(valid_role(ARCHEOLOGIST));
+        assert!(valid_role(WIZARD));
+        assert!(!valid_role(13), "the terminator is not a role");
+        assert!(!valid_role(ROLE_NONE));
+        assert!(!valid_role(ROLE_RANDOM));
+
+        for (role, race, expected) in [
+            (ARCHEOLOGIST, DWARF, true),
+            (ARCHEOLOGIST, ELF, false),
+            (WIZARD, ORC, true),
+            (KNIGHT, GNOME, false),
+            (KNIGHT, 5, false),
+            (KNIGHT, ROLE_NONE, false),
+        ] {
+            assert_eq!(valid_race(role, race), expected, "{role} {race}");
+        }
+
+        for (role, race, gender, expected) in [
+            (VALKYRIE, HUMAN, MALE, false),
+            (VALKYRIE, HUMAN, FEMALE, true),
+            (ARCHEOLOGIST, GNOME, FEMALE, true),
+            // Neuter is in genders[] but no hero's choice.
+            (ARCHEOLOGIST, HUMAN, 2, false),
+            (ARCHEOLOGIST, HUMAN, ROLE_NONE, false),
+        ] {
+            assert_eq!(
+                valid_gender(role, race, gender),
+                expected,
+                "{role} {race} {gender}"
+            );
+        }
+
+        for (role, race, alignment, expected) in [
+            (ARCHEOLOGIST, DWARF, LAWFUL, true),
+            (ARCHEOLOGIST, DWARF, NEUTRAL, false),
+            (WIZARD, ELF, CHAOTIC, true),
+            (WIZARD, ELF, NEUTRAL, false),
+            (PRIEST, HUMAN, CHAOTIC, true),
+            (KNIGHT, HUMAN, 3, false),
+        ] {
+            assert_eq!(
+                valid_alignment(role, race, alignment),
+                expected,
+                "{role} {race} {alignment}"
+            );
+        }
+    }
+
+    /// C's ok_role() in role.c: a given role must pass the filter and suit
+    /// each choice made; any role means some role would.
+    #[test]
+    fn roles_suit_the_choices_made() {
+        let none = RoleFilter::default();
+        let n = ROLE_NONE;
+        for (role, race, gender, alignment, expected) in [
+            (KNIGHT, n, n, n, true),
+            (KNIGHT, ELF, n, n, false),
+            (KNIGHT, n, n, CHAOTIC, false),
+            (VALKYRIE, n, MALE, n, false),
+            // Only the role's mask is read: priests allow elves and law.
+            (ROLE_RANDOM, ELF, n, LAWFUL, true),
+            (ROLE_RANDOM, ORC, n, LAWFUL, false),
+        ] {
+            assert_eq!(
+                ok_role(&none, role, race, gender, alignment),
+                expected,
+                "{role} {race} {gender} {alignment}"
+            );
+        }
+
+        let mut no_knights = RoleFilter::default();
+        no_knights.roles[KNIGHT as usize] = true;
+        assert!(!ok_role(&no_knights, KNIGHT, n, n, n));
+        assert!(ok_role(&no_knights, ROLE_RANDOM, n, n, n));
+        let no_roles = RoleFilter {
+            roles: [true; NUM_ROLES + 1],
+            ..RoleFilter::default()
+        };
+        assert!(!ok_role(&no_roles, ROLE_RANDOM, n, n, n));
+    }
+
+    /// C's ok_race() in role.c.
+    #[test]
+    fn races_suit_the_choices_made() {
+        let none = RoleFilter::default();
+        let n = ROLE_NONE;
+        for (role, race, gender, alignment, expected) in [
+            (ARCHEOLOGIST, DWARF, n, n, true),
+            (ARCHEOLOGIST, ELF, n, n, false),
+            (n, ELF, n, LAWFUL, false),
+            (VALKYRIE, ROLE_RANDOM, FEMALE, LAWFUL, true),
+            // The role's alignments are not read here.
+            (VALKYRIE, ROLE_RANDOM, n, CHAOTIC, true),
+            (KNIGHT, ROLE_RANDOM, n, CHAOTIC, true),
+            (SAMURAI, ROLE_RANDOM, n, NEUTRAL, true),
+            (SAMURAI, ELF, n, n, false),
+        ] {
+            assert_eq!(
+                ok_race(&none, role, race, gender, alignment),
+                expected,
+                "{role} {race} {gender} {alignment}"
+            );
+        }
+
+        let no_humans_or_dwarves = RoleFilter {
+            mask: RACES[HUMAN as usize].self_mask | RACES[DWARF as usize].self_mask,
+            ..RoleFilter::default()
+        };
+        assert!(!ok_race(&no_humans_or_dwarves, VALKYRIE, ROLE_RANDOM, n, n));
+        assert!(!ok_race(&no_humans_or_dwarves, VALKYRIE, HUMAN, n, n));
+        assert!(ok_race(&no_humans_or_dwarves, WIZARD, ROLE_RANDOM, n, n));
+    }
+
+    /// C's ok_gend() and ok_align() in role.c: each reads the filter, the
+    /// role and the race, but not the other.
+    #[test]
+    fn genders_and_alignments_suit_role_and_race() {
+        let none = RoleFilter::default();
+        let n = ROLE_NONE;
+        for (role, race, gender, expected) in [
+            (VALKYRIE, n, MALE, false),
+            (VALKYRIE, n, FEMALE, true),
+            (VALKYRIE, n, ROLE_RANDOM, true),
+            (n, n, 2, true),
+        ] {
+            assert_eq!(
+                ok_gender(&none, role, race, gender),
+                expected,
+                "{role} {race} {gender}"
+            );
+        }
+        let no_women = RoleFilter {
+            mask: GENDERS[FEMALE as usize].allow,
+            ..RoleFilter::default()
+        };
+        assert!(!ok_gender(&no_women, VALKYRIE, n, ROLE_RANDOM));
+        assert!(ok_gender(&no_women, KNIGHT, n, ROLE_RANDOM));
+
+        for (role, race, alignment, expected) in [
+            (KNIGHT, n, LAWFUL, true),
+            (KNIGHT, n, NEUTRAL, false),
+            (n, ELF, CHAOTIC, true),
+            (n, ELF, LAWFUL, false),
+            (KNIGHT, n, ROLE_RANDOM, true),
+            // Samurai take no dwarves, but both are lawful.
+            (SAMURAI, DWARF, ROLE_RANDOM, true),
+            (KNIGHT, ORC, ROLE_RANDOM, false),
+        ] {
+            assert_eq!(
+                ok_align(&none, role, race, alignment),
+                expected,
+                "{role} {race} {alignment}"
+            );
+        }
+        let no_law = RoleFilter {
+            mask: ALIGNS[LAWFUL as usize].allow,
+            ..RoleFilter::default()
+        };
+        assert!(!ok_align(&no_law, KNIGHT, n, ROLE_RANDOM));
+        assert!(ok_align(&no_law, WIZARD, n, ROLE_RANDOM));
+    }
+
+    /// C's setrolefilter(), rolefilterstring(), gotrolefilter() and
+    /// clearrolefilter() in role.c: a name is tried as a role, a race, a
+    /// gender and an alignment in turn, and written back as `!name`.
+    #[test]
+    fn the_role_filter_reads_and_writes_names() {
+        let mut filter = RoleFilter::default();
+        assert!(!filter.is_set());
+        assert_eq!(filter.describe(ASPECT_ROLE), "");
+        assert!(filter.exclude("kni"));
+        assert!(filter.exclude("Barbarian"));
+        assert!(filter.exclude("orc"));
+        assert!(filter.exclude("dwarven"));
+        assert!(filter.exclude("female"));
+        assert!(filter.exclude("Cha"));
+        assert!(!filter.exclude("random"), "random names nothing to exclude");
+        assert!(!filter.exclude("xyzzy"));
+        assert!(filter.is_set());
+        assert_eq!(filter.describe(ASPECT_ROLE), "!Bar !Kni");
+        assert_eq!(filter.describe(ASPECT_RACE), "!dwarf !orc");
+        assert_eq!(filter.describe(ASPECT_GENDER), "!female");
+        assert_eq!(filter.describe(ASPECT_ALIGNMENT), "!chaotic");
+
+        filter.clear(ASPECT_RACE);
+        assert_eq!(filter.describe(ASPECT_RACE), "");
+        assert_eq!(filter.describe(ASPECT_GENDER), "!female");
+        filter.clear(ASPECT_GENDER);
+        filter.clear(ASPECT_ALIGNMENT);
+        assert_eq!(filter.mask, 0);
+        assert!(filter.is_set());
+        filter.clear(ASPECT_ROLE);
+        assert!(!filter.is_set());
+
+        assert!(filter.exclude("Wiz"));
+        assert!(filter.exclude("law"));
+        filter.clear(ASPECT_ALIGNMENT + 1);
+        assert!(!filter.is_set());
+    }
+
+    /// C's align_gtitle() in pray.c and align_str() in insight.c.
+    #[test]
+    fn gods_and_alignments_are_named_as_c_names_them() {
+        let caveman = &ROLES[CAVE_DWELLER as usize];
+        let tourist = &ROLES[TOURIST as usize];
+        assert_eq!(alignment_god_title(caveman, 1), "god");
+        assert_eq!(alignment_god_title(caveman, 0), "goddess");
+        assert_eq!(alignment_god_title(caveman, -1), "god");
+        assert_eq!(alignment_god_title(tourist, 0), "goddess");
+        assert_eq!(alignment_god_title(tourist, -128), "god");
+
+        for (alignment, expected) in [
+            (-1, "chaotic"),
+            (0, "neutral"),
+            (1, "lawful"),
+            (-128, "unaligned"),
+            (2, "unknown"),
+            (-2, "unknown"),
+        ] {
+            assert_eq!(alignment_text(alignment), expected);
+        }
+    }
 }
