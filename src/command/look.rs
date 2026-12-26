@@ -1856,9 +1856,11 @@ fn names_to_look_up(name: &str) -> Option<LookedUp> {
         s = skip_digits(&s[1..]);
         strip(&mut s, &[" "]);
     }
-    let cut = name.len() - s.len();
+    let mut cut = name.len() - s.len();
     if let Some(rest) = s.strip_prefix("moist towel") {
+        // C skips "mo" and writes "wet" over "ist".
         s = format!("wet towel{rest}");
+        cut += 2;
     }
     if s.is_empty() {
         return None;
@@ -2111,6 +2113,33 @@ mod tests {
         }
         assert_eq!(looked_up("a "), None);
         assert_eq!(looked_up("3"), None);
+    }
+
+    /// C's checkfile() in pager.c: "moist towel" becomes "wet towel" by
+    /// moving the start of the name two bytes on (past "mo") and writing
+    /// "wet" there, so a fruit's renaming (UB-059) shows what is left of
+    /// "fruit" two bytes further on.
+    #[test]
+    fn a_moist_towel_is_looked_up_two_bytes_further_on() {
+        let mut catalog = Catalog::default();
+        catalog.fruits.push(crate::object::names::Fruit {
+            name: b"wet towel".to_vec(),
+            id: 1,
+        });
+        for (name, cut, looked_up) in [
+            ("moist towel", 2, "uit"),
+            ("a moist towel", 4, "t"),
+            ("wet towel", 0, "fruit"),
+            ("a wet towel", 2, "uit"),
+        ] {
+            assert_eq!(
+                names_to_look_up(name).map(|names| names.cut),
+                Some(cut),
+                "{name:?}"
+            );
+            let (names, other) = catalog.look_up_names(name).expect("a name");
+            assert_eq!((&*names.name, &*other), (looked_up, "fruit"), "{name:?}");
+        }
     }
 
     /// C's checkfile() in pager.c: what follows " named " (or else
