@@ -2417,6 +2417,294 @@ mod tests {
         }
     }
 
+    /// rm.h's IS_ROOM(), IS_POOL() and IS_FURNITURE(): room is ROOM and
+    /// everything after it, pools run from POOL to DRAWBRIDGE_UP, and
+    /// furniture from STAIRS to ALTAR.
+    #[test]
+    fn room_pool_and_furniture_kinds_match_c() {
+        for value in 0..=36u8 {
+            let terrain = Terrain::from_c(value).expect("every value to CLOUD is a terrain");
+            assert_eq!(terrain.is_room(), value >= 25, "{terrain:?}");
+            assert_eq!(
+                terrain.is_pool_type(),
+                (16..=19).contains(&value),
+                "{terrain:?}"
+            );
+            assert_eq!(
+                terrain.is_furniture(),
+                (26..=32).contains(&value),
+                "{terrain:?}"
+            );
+        }
+    }
+
+    /// C's SURFACE_AT() in rm.h with db_under_typ() in dbridge.c, and
+    /// accessible() and closed_door() in monmove.c: a raised drawbridge
+    /// stands for what is under it (DB_FLOOR counts as stone), and a
+    /// creature can stand on a door or anything after it unless the door is
+    /// closed or locked.
+    #[test]
+    fn what_is_under_a_drawbridge_decides_whether_one_can_stand_there() {
+        let at = Coord { x: 10, y: 5 };
+        let cases = [
+            (Terrain::DrawbridgeUp, DB_MOAT, Terrain::Moat, false),
+            (Terrain::DrawbridgeUp, DB_ICE | 3, Terrain::Ice, true),
+            (Terrain::DrawbridgeUp, DB_LAVA | 1, Terrain::LavaPool, false),
+            (Terrain::DrawbridgeUp, 16, Terrain::Stone, false), // DB_FLOOR
+            (
+                Terrain::DrawbridgeDown,
+                DB_ICE,
+                Terrain::DrawbridgeDown,
+                true,
+            ),
+            (Terrain::Room, 0, Terrain::Room, true),
+            (Terrain::Corridor, 0, Terrain::Corridor, true),
+            (Terrain::IronBars, 0, Terrain::IronBars, false),
+            (Terrain::Door, D_ISOPEN, Terrain::Door, true),
+            (Terrain::Door, D_BROKEN, Terrain::Door, true),
+            (Terrain::Door, D_CLOSED, Terrain::Door, false),
+            (Terrain::Door, D_LOCKED, Terrain::Door, false),
+            (Terrain::Tree, 0, Terrain::Tree, false),
+        ];
+        for (terrain, flags, surface, accessible) in cases {
+            let mut level = Level::default();
+            let cell = level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+            assert_eq!(
+                level.surface_at(at.x, at.y),
+                surface,
+                "{terrain:?} {flags:#x}"
+            );
+            assert_eq!(
+                level.accessible(at.x, at.y),
+                accessible,
+                "{terrain:?} {flags:#x}"
+            );
+        }
+    }
+
+    /// C's is_ice() and is_lava() in dbridge.c: ice, lava and lava walls,
+    /// and a raised drawbridge over either; nothing off the map.
+    #[test]
+    fn ice_and_lava_include_what_lies_under_a_drawbridge() {
+        let at = Coord { x: 10, y: 5 };
+        let cases = [
+            (Terrain::Ice, 0, true, false),
+            (Terrain::LavaPool, 0, false, true),
+            (Terrain::LavaWall, 0, false, true),
+            (Terrain::DrawbridgeUp, DB_ICE, true, false),
+            (Terrain::DrawbridgeUp, DB_LAVA | 2, false, true),
+            (Terrain::DrawbridgeUp, DB_MOAT, false, false),
+            (Terrain::DrawbridgeDown, DB_LAVA, false, false),
+            (Terrain::Pool, 0, false, false),
+        ];
+        for (terrain, flags, ice, lava) in cases {
+            let mut level = Level::default();
+            let cell = level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+            assert_eq!(level.is_ice(at.x, at.y), ice, "{terrain:?} {flags:#x}");
+            assert_eq!(level.is_lava(at.x, at.y), lava, "{terrain:?} {flags:#x}");
+        }
+        let level = Level::default();
+        assert!(!level.is_lava(COLNO as i16, 5));
+        assert!(!level.is_ice(-1, 5));
+    }
+
+    /// C's may_passwall() in hack.c: stone and walls up to the drawbridge
+    /// wall (IS_STWALL) refuse a phasing creature only when they carry
+    /// W_NONPASSWALL; anything else lets it pass whatever its flags.
+    #[test]
+    fn only_marked_stone_and_walls_stop_passing_through_walls() {
+        let at = Coord { x: 10, y: 5 };
+        let cases = [
+            (Terrain::Stone, W_NONPASSWALL, false),
+            (Terrain::Stone, 0, true),
+            (Terrain::VerticalWall, W_NONPASSWALL | W_NONDIGGABLE, false),
+            (Terrain::VerticalWall, W_NONDIGGABLE, true),
+            (Terrain::DrawbridgeWall, W_NONPASSWALL, false),
+            (Terrain::Tree, W_NONPASSWALL, true),
+            (Terrain::Room, W_NONPASSWALL, true),
+        ];
+        for (terrain, flags, passes) in cases {
+            let mut level = Level::default();
+            let cell = level.cell_mut(at).expect("on the map");
+            cell.terrain = terrain;
+            cell.door_flags = flags;
+            assert_eq!(
+                level.may_pass_wall(at.x, at.y),
+                passes,
+                "{terrain:?} {flags:#x}"
+            );
+        }
+    }
+
+    /// C's search_special() in mkroom.c: the first room of the kind, rooms
+    /// before subrooms; ANY_SHOP takes any kind from SHOPBASE on.
+    #[test]
+    fn special_rooms_are_found_rooms_first() {
+        let mut level = Level::default();
+        let room = |kind: RoomKind| Room {
+            kind,
+            ..Room::ordinary(2, 4, 2, 4)
+        };
+        level.rooms = vec![
+            room(RoomKind::Ordinary),
+            room(RoomKind::Zoo),
+            room(RoomKind::ArmorShop),
+            room(RoomKind::Zoo),
+        ];
+        level.subrooms = vec![room(RoomKind::Temple), room(RoomKind::Shop)];
+        let cases = [
+            (Some(RoomKind::Zoo), Some(1)),
+            (None, Some(2)),
+            (Some(RoomKind::Shop), Some(SUBROOM_BASE + 1)),
+            (Some(RoomKind::Temple), Some(SUBROOM_BASE)),
+            (Some(RoomKind::Morgue), None),
+            (Some(RoomKind::Ordinary), Some(0)),
+        ];
+        for (kind, index) in cases {
+            assert_eq!(level.search_special(kind), index, "{kind:?}");
+        }
+    }
+
+    /// C's xy_set_wall_state() in display.c, with check_pos(), set_wall(),
+    /// set_twall(), set_corn() and set_crosswall(): a wall's mode names the
+    /// one side that faces stone, walls, a corridor or a secret door or
+    /// corridor (not a tree), or is 0 when more than one does; a corner's
+    /// inner side wins over its outer ones. Other bits of the wall's flags
+    /// stay.
+    #[test]
+    fn wall_modes_name_the_side_that_faces_rock() {
+        use Terrain::*;
+        let (x, y) = (10, 5);
+        let mode = |wall: Terrain, horizontal: bool, rock: &[(i16, i16, Terrain)]| {
+            let mut level = Level::default();
+            for column in x - 2..=x + 2 {
+                for row in y - 2..=y + 2 {
+                    level
+                        .cell_mut(Coord { x: column, y: row })
+                        .expect("on the map")
+                        .terrain = Room;
+                }
+            }
+            for &(dx, dy, terrain) in rock {
+                level
+                    .cell_mut(Coord {
+                        x: x + dx,
+                        y: y + dy,
+                    })
+                    .expect("on the map")
+                    .terrain = terrain;
+            }
+            let cell = level.cell_mut(Coord { x, y }).expect("on the map");
+            cell.terrain = wall;
+            cell.horizontal = horizontal;
+            cell.door_flags = W_NONDIGGABLE | W_NONPASSWALL | 0x07;
+            level.set_wall_state_at(x, y);
+            let flags = level.door_flags_at(x, y);
+            assert_eq!(flags & 0x18, 0x18, "{wall:?} keeps its other flags");
+            flags & 0x07
+        };
+        // The squares around the wall that are rock, as (dx, dy, terrain).
+        type Rock = &'static [(i16, i16, Terrain)];
+        let cases: [(Terrain, bool, Rock, u8); 38] = [
+            (VerticalWall, false, &[], 0),
+            (VerticalWall, false, &[(-1, 0, Stone)], 1),
+            (VerticalWall, false, &[(1, 0, Corridor)], 2),
+            (VerticalWall, false, &[(-1, 0, Stone), (1, 0, Stone)], 0),
+            (VerticalWall, false, &[(-1, 0, Tree)], 0),
+            (HorizontalWall, false, &[(0, -1, HorizontalWall)], 1),
+            (HorizontalWall, false, &[(0, 1, SecretCorridor)], 2),
+            (SecretDoor, true, &[(0, -1, Stone)], 1),
+            (SecretDoor, false, &[(1, 0, SecretDoor)], 2),
+            (SecretDoor, false, &[(0, -1, Stone)], 0),
+            (TDownWall, false, &[(0, -1, Stone)], 1),
+            (TDownWall, false, &[(-1, 1, Stone)], 2),
+            (TDownWall, false, &[(1, 1, Stone)], 3),
+            (TDownWall, false, &[(-1, 1, Stone), (1, 1, Stone)], 0),
+            (TUpWall, false, &[(0, 1, Stone)], 1),
+            (TUpWall, false, &[(1, -1, Stone)], 2),
+            (TUpWall, false, &[(-1, -1, Stone)], 3),
+            (TLeftWall, false, &[(1, 0, Stone)], 1),
+            (TLeftWall, false, &[(-1, -1, Stone)], 2),
+            (TRightWall, false, &[(-1, 0, Stone)], 1),
+            (TRightWall, false, &[(1, -1, Stone)], 3),
+            (
+                TopLeftCorner,
+                false,
+                &[(-1, -1, Stone), (0, -1, Stone), (-1, 0, Stone)],
+                1,
+            ),
+            (TopLeftCorner, false, &[(-1, -1, Stone), (0, -1, Stone)], 0),
+            (
+                TopLeftCorner,
+                false,
+                &[
+                    (-1, -1, Stone),
+                    (0, -1, Stone),
+                    (-1, 0, Stone),
+                    (1, 1, Stone),
+                ],
+                2,
+            ),
+            (TopRightCorner, false, &[(-1, 1, Stone)], 2),
+            (
+                BottomLeftCorner,
+                false,
+                &[(0, 1, Stone), (-1, 1, Stone), (-1, 0, Stone)],
+                1,
+            ),
+            (BottomRightCorner, false, &[(-1, -1, Stone)], 2),
+            (
+                BottomRightCorner,
+                false,
+                &[(1, 0, Stone), (1, 1, Stone), (0, 1, Stone)],
+                1,
+            ),
+            (CrossWall, false, &[], 0),
+            (CrossWall, false, &[(-1, -1, Stone)], 1),
+            (CrossWall, false, &[(1, -1, Stone)], 2),
+            (CrossWall, false, &[(1, 1, Stone)], 4),
+            (CrossWall, false, &[(-1, 1, Stone)], 3),
+            (CrossWall, false, &[(-1, -1, Stone), (1, 1, Stone)], 5),
+            (CrossWall, false, &[(1, -1, Stone), (-1, 1, Stone)], 6),
+            (CrossWall, false, &[(-1, -1, Stone), (1, -1, Stone)], 0),
+            (
+                CrossWall,
+                false,
+                &[(-1, -1, Stone), (1, 1, Stone), (1, -1, Stone)],
+                0,
+            ),
+            (CrossWall, false, &[(0, -1, Stone), (-1, 0, Stone)], 0),
+        ];
+        for (wall, horizontal, rock, expected) in cases {
+            assert_eq!(mode(wall, horizontal, rock), expected, "{wall:?} {rock:?}");
+        }
+        // Off the map counts as rock: column 0 is not on it.
+        let mut level = Level::default();
+        for column in 1..=3 {
+            level
+                .cell_mut(Coord { x: column, y: 5 })
+                .expect("on the map")
+                .terrain = Room;
+        }
+        level
+            .cell_mut(Coord { x: 1, y: 5 })
+            .expect("on the map")
+            .terrain = VerticalWall;
+        level.set_wall_state_at(1, 5);
+        assert_eq!(level.door_flags_at(1, 5) & 0x07, 1);
+        // Anything not a wall keeps its flags.
+        let mut level = Level::default();
+        let cell = level.cell_mut(Coord { x, y }).expect("on the map");
+        cell.terrain = Door;
+        cell.door_flags = D_LOCKED;
+        level.set_wall_state_at(x, y);
+        assert_eq!(level.door_flags_at(x, y), D_LOCKED);
+    }
+
     proptest::proptest! {
         #![proptest_config(crate::proptest_config())]
 
