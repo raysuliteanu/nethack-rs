@@ -2172,10 +2172,14 @@ impl Game {
                 .cell(Coord { x, y })
                 .expect("the hero's place is on the map")
                 .room_no;
+            // A place can name a room the level does not have (a subroom past
+            // those a file holds, or from a damaged file), where C changes a
+            // stale entry of its rooms array: then no room is lit.
             if let Some(room) =
                 usize::from(room).checked_sub(crate::level_generation::caves::ROOMOFFSET)
+                && self.level.room_by_c_index(room).is_some()
             {
-                let r = &mut self.level.rooms[room];
+                let r = self.level.room_by_c_index_mut(room);
                 r.lit = on;
                 let (low_y, high_y) = (r.low_y - 1, r.high_y + 1);
                 for x in r.low_x - 1..=r.high_x + 1 {

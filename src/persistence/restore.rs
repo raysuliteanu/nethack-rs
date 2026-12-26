@@ -3947,4 +3947,25 @@ mod tests {
             });
         }
     }
+
+    /// Light on the Rogue level, where the hero's place names a room that
+    /// the level does not have, lights no room.
+    #[test]
+    fn rooms_a_level_does_not_have_are_not_lit() {
+        use crate::dungeon::level::{ROOM_OFFSET, cell_index};
+        let light = |g: &mut Game| {
+            g.topology
+                .named_levels
+                .insert("rogue".to_owned(), g.hero.level);
+            g.light_room(true, None);
+        };
+        for room_no in [0, 60] {
+            let save = damaged_save(|g| {
+                let past = g.level.rooms.len() as u8 + ROOM_OFFSET;
+                let here = cell_index(g.hero.position.x, g.hero.position.y);
+                g.level.cells[here].room_no = room_no.max(past);
+            });
+            assert_eq!(panic_from(&save, light), None);
+        }
+    }
 }
