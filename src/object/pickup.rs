@@ -1693,3 +1693,116 @@ impl Flags {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::object::{OBJ_CONTAINED, Object};
+    use nethack_data::tables::OBJECTS;
+    use nethack_data::tables::ObjectTypeId;
+
+    /// The burden prefixes of C's pickup_prinv() (and lift_object()) in
+    /// pickup.c: none when unencumbered, then one per level of burden,
+    /// overloaded sharing the strongest.
+    #[test]
+    fn heavier_loads_give_stronger_complaints() {
+        for (load, prefix) in [
+            (0, None),
+            (1, Some("You have a little trouble")),
+            (2, Some("You have trouble")),
+            (3, Some("You have much trouble")),
+            (4, Some("You have extreme difficulty")),
+            (5, Some("You have extreme difficulty")),
+        ] {
+            assert_eq!(load_prefix(load), prefix, "load {load}");
+        }
+    }
+
+    /// C's add_valid_menu_class() and menu_class_present() in pickup.c:
+    /// 0 empties the list, a class is kept once, and the categories are
+    /// the curse states, unpaid and just picked up.
+    #[test]
+    fn menu_classes_are_kept_once_and_cleared_by_zero() {
+        let mut classes = MenuClasses::default();
+        classes.add(i32::from(b')'));
+        classes.add(i32::from(b'['));
+        classes.add(i32::from(b')'));
+        assert_eq!(classes, MenuClasses(vec![i32::from(b')'), i32::from(b'[')]));
+        assert!(classes.has(b'['));
+        assert!(!classes.has(b'%'));
+        assert!(!classes.has_category());
+        for category in *b"uBUCXP" {
+            let mut with = classes.clone();
+            with.add(i32::from(category));
+            assert!(with.has_category(), "{}", char::from(category));
+        }
+        classes.add(0);
+        assert_eq!(classes, MenuClasses::default());
+        assert!(!classes.has(b')'));
+    }
+
+    /// C's delta_cwt() in pickup.c: what taking `object` out of a bag of
+    /// holding saves is the bag's recorded weight less its weight without
+    /// it; for any other container, the object's own weight.
+    #[test]
+    fn taking_from_a_bag_of_holding_saves_its_share() {
+        let catalog = Catalog::default();
+        let mut objects = ObjectStore::default();
+        let put = |objects: &mut ObjectStore, kind: ObjectTypeId, change: &dyn Fn(&mut Object)| {
+            let mut object = Object {
+                id: objects.len() as u32 + 1,
+                kind,
+                class: OBJECTS[kind.index()].class,
+                quantity: 1,
+                ..Object::default()
+            };
+            change(&mut object);
+            objects.insert(object)
+        };
+        // A long sword weighs 40, an arrow 1, a bag of holding 15.
+        for (blessed, cursed, recorded, sword_saves, arrows_save) in [
+            (false, false, 37, 20, 2),
+            (true, false, 26, 10, 1),
+            (false, true, 101, 80, 6),
+            // A recorded weight out of date counts as it is.
+            (false, false, 50, 33, 15),
+        ] {
+            let bag = put(&mut objects, BAG_OF_HOLDING, &|o| {
+                o.blessed = blessed;
+                o.cursed = cursed;
+                o.weight = recorded;
+            });
+            let sword = put(&mut objects, LONG_SWORD, &|o| o.weight = 40);
+            let arrows = put(&mut objects, ARROW, &|o| {
+                o.quantity = 3;
+                o.weight = 3;
+            });
+            for (object, next) in [(sword, Some(arrows)), (arrows, None)] {
+                let o = objects.get_mut(object);
+                o.location = OBJ_CONTAINED;
+                o.container = Some(bag);
+                o.next = next;
+            }
+            objects.get_mut(bag).contents = Some(sword);
+            assert_eq!(
+                objects.weight_change(&catalog, bag, sword),
+                sword_saves,
+                "{recorded}"
+            );
+            assert_eq!(
+                objects.weight_change(&catalog, bag, arrows),
+                arrows_save,
+                "{recorded}"
+            );
+            // The contents are put back as they were.
+            assert_eq!(
+                objects.object_chain(objects.get(bag).contents),
+                [sword, arrows]
+            );
+        }
+        let sack = put(&mut objects, SACK, &|o| o.weight = 99);
+        let sword = put(&mut objects, LONG_SWORD, &|o| o.weight = 41);
+        objects.get_mut(sack).contents = Some(sword);
+        assert_eq!(objects.weight_change(&catalog, sack, sword), 41);
+    }
+}

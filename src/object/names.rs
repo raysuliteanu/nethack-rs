@@ -162,3 +162,75 @@ impl Catalog {
         found.ok_or(highest)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn catalog_with_fruits(fruits: &[(&str, i32)]) -> Catalog {
+        Catalog {
+            fruits: fruits
+                .iter()
+                .map(|&(name, id)| Fruit {
+                    name: name.as_bytes().to_vec(),
+                    id,
+                })
+                .collect(),
+            ..Catalog::default()
+        }
+    }
+
+    /// C's BSTRCMPI() in objnam.c: true unless the text from `at` on exists
+    /// and equals the word, ignoring case.
+    #[test]
+    fn a_word_differs_unless_it_ends_the_text() {
+        let text = b"Gray Stones";
+        assert!(!differs_at_ignore_case(text, 5, b"stones"));
+        assert!(!differs_at_ignore_case(text, 0, b"GRAY STONES"));
+        assert!(differs_at_ignore_case(text, 5, b"stone"));
+        assert!(differs_at_ignore_case(text, 4, b"stones"));
+        assert!(differs_at_ignore_case(text, -1, b"stones"));
+    }
+
+    /// C's sanitize_name() in bones.c: control characters and DEL, with or
+    /// without the eighth bit, become '.'; the port, like C without the tty
+    /// interface's stripping, keeps other eight-bit bytes.
+    #[test]
+    fn unprintable_name_bytes_become_dots() {
+        let mut name = *b"Ann\x01e\tB\x7f~ ";
+        sanitize_name(&mut name);
+        assert_eq!(&name, b"Ann.e.B.~ ");
+        let mut high = [0x81, 0xff, 0xc3, 0xa9, b'x'];
+        sanitize_name(&mut high);
+        assert_eq!(high, [b'.', b'.', 0xc3, 0xa9, b'x']);
+        assert_eq!(sanitized("Caf\u{e9}\u{1b}[2J"), "Caf\u{e9}.[2J");
+    }
+
+    /// C's fruit_from_name() in objnam.c: an exact match first; then,
+    /// unless exact, the longest fruit name that is a whole-word prefix;
+    /// then the singular; then, unless exact, the singular of the text cut
+    /// at a space past a fruit's length. With no match, the highest id.
+    #[test]
+    fn fruits_are_found_by_name_prefix_or_singular() {
+        let catalog =
+            catalog_with_fruits(&[("fig", 1), ("fig tree", 2), ("kumquat", 3), ("lime", 5)]);
+        let find = |name: &str, exact| catalog.fruit_from_name(name.as_bytes(), exact);
+        assert_eq!(find("fig", true), Ok(0));
+        assert_eq!(find("fig tree", true), Ok(1));
+        assert_eq!(find("fig tree bark", false), Ok(1));
+        assert_eq!(find("fig tree bark", true), Err(5));
+        assert_eq!(find("fig leaf", false), Ok(0));
+        assert_eq!(find("figs", false), Ok(0));
+        assert_eq!(find("figs", true), Ok(0));
+        assert_eq!(find("figure", false), Err(5));
+        assert_eq!(find("kumquats of doom", false), Ok(2));
+        assert_eq!(find("kumquats of doom", true), Err(5));
+        assert_eq!(find("limes", false), Ok(3));
+        assert_eq!(find("Fig", false), Err(5));
+        assert_eq!(find("durian", false), Err(5));
+        assert_eq!(
+            catalog_with_fruits(&[]).fruit_from_name(b"fig", false),
+            Err(0)
+        );
+    }
+}
