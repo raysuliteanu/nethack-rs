@@ -22,7 +22,7 @@ use nethack_data::tables::ids::*;
 /// The variety of tin that `text` starts with, or -1, and how long that is.
 /// C: eat.c:tin_variety_txt()
 pub(crate) fn tin_variety_named(text: &[u8]) -> (i32, usize) {
-    TINTXTS[..TINTXTS.len() - 1]
+    TINTXTS
         .iter()
         .position(|(name, _, _)| {
             text.len() > name.len()
@@ -440,6 +440,7 @@ mod tests {
             ("FRENCH FRIED dingo", (3, 13)),
             ("deep fried kobold", (8, 11)),
             ("candied jackal", (13, 8)),
+            ("pureed spinach", (14, 7)),
             ("rotten", (-1, 0)),
             ("rotten ", (0, 7)),
             ("rottennewt", (-1, 0)),
