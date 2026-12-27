@@ -18,6 +18,7 @@ use std::cell::RefCell;
 use std::path::Path;
 
 use nethack_rs::dungeon::LevelAddress;
+use nethack_rs::end_of_game::take_game_panic;
 use nethack_rs::game::Game;
 use nethack_rs::interface::window::HeadlessWindowPort;
 use nethack_rs::lua::LuaEngine;
@@ -56,6 +57,15 @@ thread_local! {
 /// turns them into Lua errors, which a hostile script provokes on purpose. The
 /// target then looks for memory errors, which AddressSanitizer reports.
 pub fn run(in_lua: bool, body: impl FnOnce()) {
+    if let Some((text, place)) = unexpected_failure(in_lua, body) {
+        eprintln!("unexpected panic at {place}: {text}");
+        std::process::abort();
+    }
+}
+
+/// Runs `body` and gives the panic that C does not have, if there was one,
+/// with where it happened.
+fn unexpected_failure(in_lua: bool, body: impl FnOnce()) -> Option<(String, String)> {
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| {
         std::panic::set_hook(Box::new(|failure| {
@@ -68,19 +78,24 @@ pub fn run(in_lua: bool, body: impl FnOnce()) {
         }));
     });
     PANICS.with_borrow_mut(Vec::clear);
+    // A mark left by an earlier input's panic is not this one's.
+    take_game_panic();
     let finished = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).is_ok();
+    // C's own panic(): a script can ask for what C gives up on, such as a
+    // monster class that does not exist, and the game then ends in C too.
+    let game_panicked = take_game_panic();
     let panics = PANICS.take();
     let unexpected = |(text, _): &&(String, String)| !is_expected(text);
-    let failure = if in_lua {
+    if in_lua {
         // `guard()` caught the others; only one that ended the run counts.
-        panics.last().filter(|_| !finished).filter(unexpected)
+        panics
+            .last()
+            .filter(|_| !finished && !game_panicked)
+            .filter(unexpected)
     } else {
         panics.iter().find(unexpected)
-    };
-    if let Some((text, place)) = failure {
-        eprintln!("unexpected panic at {place}: {text}");
-        std::process::abort();
     }
+    .cloned()
 }
 
 /// What a panic said.
@@ -298,10 +313,8 @@ mod tests {
             for entry in std::fs::read_dir(regressions.join(target)).expect("a directory") {
                 let path = entry.expect("a file").path();
                 let input = std::fs::read(&path).expect("readable");
-                if let Err(failure) = std::panic::catch_unwind(|| check(&input)) {
-                    let text = text_of(&*failure);
-                    assert!(is_expected(&text), "{}: {text}", path.display());
-                }
+                let failure = unexpected_failure(target == "lua", || check(&input));
+                assert_eq!(failure, None, "{}", path.display());
             }
         }
     }
@@ -314,6 +327,19 @@ mod tests {
         let failure = std::panic::catch_unwind(|| HeadlessWindowPort::new().poll_key())
             .expect_err("the port has no keys");
         assert!(is_expected(&text_of(&*failure)), "{}", text_of(&*failure));
+    }
+
+    /// A level script that asks for what C's `panic()` refuses ends the game
+    /// as in C, whatever the panic says.
+    #[test]
+    fn a_level_script_may_provoke_the_games_own_panic() {
+        for script in [
+            &b"des.monster({ class = '`' })"[..],
+            b"des.object({ class = 'b' })",
+        ] {
+            let failure = unexpected_failure(true, || level_script(script));
+            assert_eq!(failure, None);
+        }
     }
 
     /// Cut short, a saved game fails as in C; bones are discarded.

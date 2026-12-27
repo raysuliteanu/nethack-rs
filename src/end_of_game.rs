@@ -272,8 +272,9 @@ thread_local! {
 
 /// Whether the panic unwinding now came from [`game_panic()`] (or
 /// [`resume_game_panic()`]), clearing the mark. Called with no panic in
-/// flight, it clears a mark left by a game panic that was caught.
-pub(crate) fn take_game_panic() -> bool {
+/// flight, it clears a mark left by a game panic that was caught. Public for
+/// the fuzz targets, which let C's own panics pass.
+pub fn take_game_panic() -> bool {
     GAME_PANICKING.replace(false)
 }
 

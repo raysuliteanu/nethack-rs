@@ -1708,11 +1708,16 @@ fn guard(state: *mut ffi::lua_State, body: impl FnOnce() -> i32) -> i32 {
     if HELD_GAME_PANIC.with_borrow(Option::is_some) {
         return unsafe { raise_error(state, "the game has ended") };
     }
-    // No panic is in flight: a mark left here is a caught one's.
-    take_game_panic();
+    // With no panic in flight, a mark left here is a caught one's. One in
+    // flight can get here too (dropping the engine closes its Lua state,
+    // which runs `__gc` functions), and its mark stays.
+    let unwinding = std::thread::panicking();
+    if !unwinding {
+        take_game_panic();
+    }
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
         Ok(results) => results,
-        Err(payload) if take_game_panic() => {
+        Err(payload) if !unwinding && take_game_panic() => {
             HELD_GAME_PANIC.set(Some(payload));
             unsafe { raise_error(state, "the game has ended") }
         }
