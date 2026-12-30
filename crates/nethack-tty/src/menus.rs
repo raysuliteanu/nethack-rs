@@ -494,12 +494,19 @@ impl TerminalWindowPort {
                 self.window(id).end_text = Some(end);
                 self.move_cursor(id, 1, page_rows);
                 self.clear_line();
+                self.redraws_menu = self.settings.in_role_selection;
                 self.ask_at_end(id, &keys);
             } else {
                 let length = self.window(id).end_text.as_ref().map_or(0, Vec::len);
                 self.move_cursor(id, length as i32 + 2, page.len() as i32);
                 let keys = keys.clone();
+                self.redraws_menu = self.settings.in_role_selection;
                 self.wait_for_key(&keys);
+            }
+            self.redraws_menu = false;
+            if std::mem::take(&mut self.menu_resized) {
+                drawn = None;
+                continue;
             }
 
             // A key of an item on the page skips the keys that do something

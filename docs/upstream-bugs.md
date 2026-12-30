@@ -344,10 +344,12 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   continue: " on the top line, and `tty_nhgetch()` turns the next key into
   ESC. ESC in a role menu (`select_menu()` returns -1) is the "Quit" choice,
   and `genl_player_selection()` ends the program.
-- **Reproduction:** start the game in a terminal whose size changes after
-  the game has read it, such as a pane that is still being laid out, or
-  resize the window by hand; answer `n` to "Shall I pick ... for you?", and
-  press a key at "Press a key to continue:".
+- **Reproduction:** start the game in Rex 1.0.4 for iPad with the on-screen
+  keyboard up: that version fits a full-screen program into the pane above
+  the keyboard, so the terminal shrinks just after the game has read its
+  size. A pane that is still being laid out, or resizing the window by hand,
+  does the same. Answer `n` to "Shall I pick ... for you?", and press a key
+  at "Press a key to continue:".
 - **Symptom:** the game exits without a word instead of showing the role
   menu again.
 - **Fix:** have `resize_tty()` redraw an open menu rather than ask for a
@@ -355,8 +357,11 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   least, do not let the key that answers "Press a key to continue" stand
   for ESC in a menu.
 - **Reported:** not yet.
-- **Port:** bug-compatible: `TerminalWindowPort::resize()` and
-  `read_key()` in `crates/nethack-tty/src/lib.rs`.
+- **Port:** fixed, as a known difference
+  ([compatibility.md](compatibility.md#known-differences)): while a menu of
+  the character selection waits for a key, `TerminalWindowPort::resize()`
+  asks for none, and `run_menu()` draws the menu again at once.
+  `scripts/smoke-game.py` resizes the terminal at the first menu.
 
 ## Reported
 

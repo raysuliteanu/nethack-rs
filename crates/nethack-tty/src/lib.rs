@@ -191,6 +191,11 @@ pub struct TerminalWindowPort {
     /// The key that closed the last "--More--" or window.
     /// C: morc
     closing_key: u8,
+    /// A menu of the character selection waits for a key, and is drawn again
+    /// if the window changes its size (UB-120).
+    redraws_menu: bool,
+    /// The window changed its size while such a menu waited.
+    menu_resized: bool,
     windows: [Option<Window>; MAX_WINDOWS],
     message: Option<usize>,
     status_window: Option<usize>,
@@ -248,6 +253,8 @@ impl TerminalWindowPort {
             reading: 0,
             extra_key: 0,
             closing_key: 0,
+            redraws_menu: false,
+            menu_resized: false,
             windows: [const { None }; MAX_WINDOWS],
             message: None,
             status_window: None,
@@ -1232,10 +1239,18 @@ impl TerminalWindowPort {
         // A change of size while waiting shows only before the next key.
         let asks_for_key = modes::take_resize() && self.resize();
         let key = loop {
+            if self.menu_resized {
+                break 0;
+            }
             match modes::read_byte() {
                 Ok(Some(0)) => break ESC,
                 Ok(Some(key)) => break key,
                 Ok(None) => {
+                    // Unlike C, a menu of the character selection is drawn
+                    // again at once (docs/compatibility.md).
+                    if self.redraws_menu && modes::take_resize() {
+                        self.resize();
+                    }
                     if modes::is_hung_up() {
                         break ESC;
                     }
@@ -1251,8 +1266,6 @@ impl TerminalWindowPort {
             }
         };
         // The player pressed a key because the screen said so.
-        // Upstream bug UB-120 (docs/upstream-bugs.md): bug-compatible with C,
-        // where this ESC quits the role menus if the size changes there.
         let key = if asks_for_key {
             if let Some(message) = self.message {
                 self.clear(message);
@@ -1298,7 +1311,7 @@ impl TerminalWindowPort {
         self.closing_key = 0;
         while !self.is_cut_off() {
             let key = self.next_key();
-            if key == b'\n' || key == b'\r' {
+            if self.menu_resized || key == b'\n' || key == b'\r' {
                 return;
             }
             if !self.settings.cbreak {
@@ -1352,6 +1365,7 @@ impl TerminalWindowPort {
             return false;
         }
         (self.columns, self.rows) = new;
+        self.menu_resized = self.redraws_menu;
         let base = self.window(BASE);
         (base.columns, base.rows) = new;
         if !self.has_messages {
@@ -1372,6 +1386,10 @@ impl TerminalWindowPort {
                 !special.contains(&Some(id))
                     && self.windows[id].as_ref().is_some_and(|it| it.active)
             });
+            // Upstream bug UB-120 (docs/upstream-bugs.md): C asks for a key here
+            // and makes it ESC, which quits the character selection; the port
+            // draws such a menu again instead (docs/compatibility.md).
+            is_covered &= !self.redraws_menu;
             if is_covered {
                 old_top_line = TopLine::Empty;
                 self.top_line = TopLine::Seen;

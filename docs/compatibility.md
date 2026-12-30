@@ -62,6 +62,10 @@ is meant to show no difference.
   game's rights stops the program ([UB-101](upstream-bugs.md)); and the menu
   of saved games finds compressed saves in a separate directory, as
   Homebrew's patched C does ([UB-103](upstream-bugs.md)).
+- On purpose, as not part of the game's play: when the terminal changes its
+  size while a menu of the character selection is up, the tty port draws the
+  menu again at once, where C asks for a key and takes it as ESC, which
+  quits the game ([UB-120](upstream-bugs.md)).
 - On purpose, as in [install.md](install.md#what-differs): the version shows
   the port's build date and commit, a failure gives Rust's backtrace, and
   `recover` stays C's.

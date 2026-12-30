@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Plays an installed game on a terminal: starts a new game, saves it, then
-starts again, restores it and saves it again. It fails unless each start
+starts again, restores it and saves it again. Then it starts a game as
+another player who chooses the character from the menus, and changes the
+terminal's size while the first menu is up (UB-120). It fails unless each start
 reaches the map and each save leaves a saved game. For the standalone build's
 check in CI, which has no C game to compare with.
 
@@ -14,6 +16,7 @@ import os
 import pty
 import re
 import select
+import signal
 import struct
 import sys
 import tempfile
@@ -26,9 +29,11 @@ ESCAPES = re.compile(rb"\x1b(\[[0-9;?]*[ -/]*[@-~]|[()][0-9A-Za-z]|.)")
 NAME = "smoke"
 
 
-def play(game, home, answers, until):
+def play(game, home, answers, until, name=NAME, resize_on=None):
     """Runs the game, answering what it shows, until `until` is seen in what it
-    printed after the map appeared and the game ends. Returns its output."""
+    printed after the map appeared and the game ends. Returns its output. The
+    first time `resize_on` is on the screen, the terminal grows instead of an
+    answer."""
     pid, terminal = pty.fork()
     if pid == 0:
         environment = {
@@ -36,9 +41,9 @@ def play(game, home, answers, until):
             "PATH": "/usr/bin:/bin",
             "TERM": "xterm-256color",
             "LANG": "C",
-            "USER": NAME,
+            "USER": name,
         }
-        os.execve(game, [game, "-u", NAME], environment)
+        os.execve(game, [game, "-u", name], environment)
     fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
     output = b""
     pending = b""
@@ -58,6 +63,12 @@ def play(game, home, answers, until):
             continue
         # Quiet for a second: answer what is on the screen.
         text = pending.decode("latin-1")
+        if resize_on and re.search(resize_on, text):
+            fcntl.ioctl(terminal, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
+            os.kill(pid, signal.SIGWINCH)
+            resize_on = None
+            pending = b""
+            continue
         for pattern, keys in answers:
             if re.search(pattern, text):
                 os.write(terminal, keys)
@@ -105,7 +116,13 @@ def main():
         play(game, home, answers, "welcome back to NetHack")
         if not glob.glob(saves):
             sys.exit("smoke-game: saving the restored game left no saved game")
-    print("smoke-game: played, saved, restored and saved again")
+        # Each menu takes its preselected "Random".
+        chooses = [(r"Shall I pick", b"n"), (r"Pick an? ", b"\r")] + answers[1:]
+        name = f"{NAME}menu"
+        if glob.glob(os.path.join(playground, "save", f"{os.getuid()}{name}*")):
+            sys.exit(f"smoke-game: a saved game of {name} is there before the game")
+        play(game, home, chooses, "welcome to NetHack", name, r"Pick a role")
+    print("smoke-game: played, saved, restored and saved again; chose from menus")
 
 
 if __name__ == "__main__":
