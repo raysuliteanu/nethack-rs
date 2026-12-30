@@ -1251,6 +1251,8 @@ impl TerminalWindowPort {
             }
         };
         // The player pressed a key because the screen said so.
+        // Upstream bug UB-120 (docs/upstream-bugs.md): bug-compatible with C,
+        // where this ESC quits the role menus if the size changes there.
         let key = if asks_for_key {
             if let Some(message) = self.message {
                 self.clear(message);

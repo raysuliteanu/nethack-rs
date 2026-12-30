@@ -332,6 +332,32 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - Fixed in NetHack 5.0.1 (`plname_from_file()` uses `fqname()` under
   `VAR_PLAYGROUND`), as the port already was.
 
+### UB-120: resizing the terminal during character selection quits the game
+
+- **Where:** `win/tty/wintty.c` (5.0.1, `08eef34d8`), `resize_tty()` and
+  `tty_nhgetch()`; `sys/unix/unixmain.c`, `main()`; `src/role.c`,
+  `genl_player_setup()` and `genl_player_selection()`.
+- **Bug:** `main()` opens the game windows (`init_sound_disp_gamewindows()`)
+  before `player_selection()`, so the map window is active while the role
+  menus are up. When the terminal's size changes, `resize_tty()` sees an
+  active map and another active window (the menu), puts "Press a key to
+  continue: " on the top line, and `tty_nhgetch()` turns the next key into
+  ESC. ESC in a role menu (`select_menu()` returns -1) is the "Quit" choice,
+  and `genl_player_selection()` ends the program.
+- **Reproduction:** start the game in a terminal whose size changes after
+  the game has read it, such as a pane that is still being laid out, or
+  resize the window by hand; answer `n` to "Shall I pick ... for you?", and
+  press a key at "Press a key to continue:".
+- **Symptom:** the game exits without a word instead of showing the role
+  menu again.
+- **Fix:** have `resize_tty()` redraw an open menu rather than ask for a
+  key, or not count the map as active before the game has started; at the
+  least, do not let the key that answers "Press a key to continue" stand
+  for ESC in a menu.
+- **Reported:** not yet.
+- **Port:** bug-compatible: `TerminalWindowPort::resize()` and
+  `read_key()` in `crates/nethack-tty/src/lib.rs`.
+
 ## Reported
 
 Move an entry here with a link to its report once it is filed.
