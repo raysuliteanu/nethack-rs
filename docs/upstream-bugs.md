@@ -332,6 +332,10 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
 - Fixed in NetHack 5.0.1 (`plname_from_file()` uses `fqname()` under
   `VAR_PLAYGROUND`), as the port already was.
 
+## Reported
+
+Move an entry here with a link to its report once it is filed.
+
 ### UB-120: resizing the terminal during character selection quits the game
 
 - **Where:** `win/tty/wintty.c` (5.0.1, `08eef34d8`), `resize_tty()` and
@@ -356,16 +360,12 @@ its own bug; `Game::open_player_config()` now looks there on macOS only.
   key, or not count the map as active before the game has started; at the
   least, do not let the key that answers "Press a key to continue" stand
   for ESC in a menu.
-- **Reported:** not yet.
+- **Reported:** 2026-12-31, [NetHack#1941](https://github.com/NetHack/NetHack/issues/1941).
 - **Port:** fixed, as a known difference
   ([compatibility.md](compatibility.md#known-differences)): while a menu of
   the character selection waits for a key, `TerminalWindowPort::resize()`
   asks for none, and `run_menu()` draws the menu again at once.
   `scripts/smoke-game.py` resizes the terminal at the first menu.
-
-## Reported
-
-Move an entry here with a link to its report once it is filed.
 
 ### UB-001: the groff check treats any nroff as groff
 
