@@ -555,6 +555,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** build the choices into the prompt with `Snprintf()`, or keep room
   for them in `safe_qbuf()`'s limit.
 - **Reported:** 2026-12-24, [NetHack#1907](https://github.com/NetHack/NetHack/issues/1907).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `81dba7e0e` (2026-12-28,
+  "fix #1907 - buffer overflow for stash in container"), after 5.0.1.
 - **Port:** shows the whole prompt; no Rust code is affected beyond a comment
   in `Game::get_object()`.
 
@@ -632,6 +634,10 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** start the species at `NON_PM`, and follow `nexthere` for a pile
   on the floor.
 - **Reported:** 2026-12-24, [NetHack#1911](https://github.com/NetHack/NetHack/issues/1911).
+- **Upstream:** fixed on the `NetHack-5.0` branch by pull request
+  [NetHack#1938](https://github.com/NetHack/NetHack/pull/1938) ("fix gender
+  shown for a lone giant ant corpse"), merged as `5f4279f99` (2026-12-30),
+  after 5.0.1.
 - **Port:** bug-compatible: `Context::mark_puzzling_corpses()`.
 
 ### UB-113: a wizard's terrain wishes still count as wishes
@@ -650,6 +656,8 @@ Move an entry here with a link to its report once it is filed.
   "made his (or her) first wish - \"fountain\"".
 - **Fix:** return before `tally_wish()` for the two terrain results.
 - **Reported:** 2026-12-24, [NetHack#1912](https://github.com/NetHack/NetHack/issues/1912).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `b22c4b42a` (2026-12-25,
+  "exclude terrain wishes,successful & failed (2)"), after 5.0.1.
 - **Port:** bug-compatible: `Game::make_wish()` tallies them.
 
 ### UB-111: a stray command-line argument is blamed on the option before it
@@ -681,6 +689,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** have `calc_othrow_ranges()` return the throw units, and print
   the marker on each line.
 - **Reported:** 2026-12-24, [NetHack#1914](https://github.com/NetHack/NetHack/issues/1914).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `4d66d942e` (2026-12-26,
+  "fix t-units shown by #wizthrowranges"), after 5.0.1.
 - **Port:** bug-compatible: `Game::show_throw_ranges_command()`.
 
 ### UB-119: `des.drawbridge()` with `dir="random"`, or no `dir`, is never random
@@ -741,6 +751,8 @@ Move an entry here with a link to its report once it is filed.
   `wall_extends: bad bounds (39,19) to (41,21)`.
 - **Fix:** `min(COLNO-1,u.ux+1), min(ROWNO-1,u.uy+1)`.
 - **Reported:** 2026-12-25, [NetHack#1918](https://github.com/NetHack/NetHack/issues/1918).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `63e670b40` (2026-12-26,
+  "fix #1918 - wizard mode wish for "wall" can panic"), after 5.0.1.
 - **Port:** bug-compatible: `terrain_wishes.rs` passes the same bounds and
   `Level::fix_wall_spines()` ends the game with C's text.
 
@@ -763,6 +775,8 @@ Move an entry here with a link to its report once it is filed.
   mode.
 - **Fix:** restore the flag's previous value rather than setting it to 1.
 - **Reported:** 2026-12-24, [NetHack#1915](https://github.com/NetHack/NetHack/issues/1915).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `24e1c2691` (2026-12-25,
+  "fix #1915"), after 5.0.1.
 - **Port:** bug-compatible: `Game::loot_name()` does as C does.
 
 ### UB-106: with `WANT_LIBNH`, `recover` needs a target that 5.0.1 removed
@@ -812,6 +826,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** "Inventory in use" without "Wielded/Readied Weapons" below it.
 - **Fix:** classify the only element too.
 - **Reported:** 2026-12-24, [NetHack#1875](https://github.com/NetHack/NetHack/issues/1875).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `fcded3035` (2026-12-24,
+  "fix #1875 - lone item in use has no class header"), after 5.0.1.
 - **Port:** bug-compatible: `Game::add_in_use()`.
 
 ### UB-023: a checkpoint brings back an engraving's worn-off start
@@ -914,6 +930,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** the next start complains of the unknown option `active`.
 - **Fix:** add it for the menu only, as `optfn_symset()` does.
 - **Reported:** 2026-12-24, [NetHack#1882](https://github.com/NetHack/NetHack/issues/1882).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `8fd936f28` (2026-12-24,
+  "consolidate symset,roguesymset options processing code"), after 5.0.1.
 - **Port:** bug-compatible: `Display::symbol_set_text()`.
 - Still there in NetHack 5.0.1, but the value for a configuration file
   (`get_cnf_val`) is asked for only by `all_options_strbuf()`, for
@@ -950,6 +968,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** `G_flask_of_nwater` is the only name that works in a `SYMBOLS` line.
 - **Fix:** drop the `n`.
 - **Reported:** 2026-12-24, [NetHack#1892](https://github.com/NetHack/NetHack/issues/1892).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `67a6789ee` (2026-12-24,
+  "typo fix"), after 5.0.1.
 - **Port:** bug-compatible: `object_glyph_name()`.
 
 ### UB-092: `>-1%` and `<101%` are refused
@@ -1008,6 +1028,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** "The nymph quaffs a burning potion of oil" ends abruptly.
 - **Fix:** add the period.
 - **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `3bb55020f` (2026-12-24,
+  "fix #1897 more typos"), after 5.0.1.
 - **Port:** bug-compatible: `Game::monster_drinks_burning_oil()`.
 
 ### UB-053: "seeems" in a message of Vlad's throne
@@ -1017,6 +1039,8 @@ Move an entry here with a link to its report once it is filed.
 - **Reproduction:** sit on the throne in Vlad's Tower until it happens.
 - **Fix:** "seems".
 - **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `3bb55020f` (2026-12-24,
+  "fix #1897 more typos"), after 5.0.1.
 - **Port:** bug-compatible: `Game::vlads_throne_acts()`.
 
 ### UB-056: no space before "due to goop covering your face"
@@ -1028,6 +1052,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** "You are temporarily blinddue to goop covering your face."
 - **Fix:** start the format with a space.
 - **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `3bb55020f` (2026-12-24,
+  "fix #1897 more typos"), after 5.0.1.
 - **Port:** bug-compatible: `Game::source_of_property()`.
 
 ### UB-070: "Disarm this chest" has no question mark
@@ -1040,6 +1066,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** "Disarm this chest [ynq] (q)".
 - **Fix:** pass "?" as the suffix.
 - **Reported:** 2026-12-24, [NetHack#1897](https://github.com/NetHack/NetHack/issues/1897).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `3bb55020f` (2026-12-24,
+  "fix #1897 more typos"), after 5.0.1.
 - **Port:** bug-compatible: `Game::untrap()`.
 
 ### UB-050: two wounded legs are asked about as one
@@ -1089,6 +1117,8 @@ Move an entry here with a link to its report once it is filed.
   the status line, and the line is redrawn for nothing at other times.
 - **Fix:** `!Glib ^ !xtime`.
 - **Reported:** 2026-12-23, [NetHack#1865](https://github.com/NetHack/NetHack/issues/1865).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `d94c2a240` (2026-12-25,
+  "fix #1865 - slippery fingers status condition"), after 5.0.1.
 - **Port:** bug-compatible: `Game::make_glib()`.
 
 ### UB-038: a cancelled Medusa never "doesn't look all that ugly"
@@ -1134,6 +1164,8 @@ Move an entry here with a link to its report once it is filed.
   "(being worn; slippery)" is meant.
 - **Fix:** have `Concat()` copy instead of append.
 - **Reported:** 2026-12-23, [NetHack#1868](https://github.com/NetHack/NetHack/issues/1868).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `45da3faf8` (2026-12-24,
+  "fix #1868 - slippery gloves "(being worn); slippery)""), after 5.0.1.
 - **Port:** bug-compatible: `Game::full_object_name()`.
 
 ### UB-051: a second death under a drawbridge passes an empty message
@@ -1198,6 +1230,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** "You feel better." is said twice.
 - **Fix:** remove the first `if`.
 - **Reported:** 2026-12-23, [NetHack#1873](https://github.com/NetHack/NetHack/issues/1873).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `75ae1cc70` (2026-12-24,
+  "The Staff of Aesculapius says "You feel better." twice"), after 5.0.1.
 - **Port:** bug-compatible: `Game::invoke_healing()`.
 
 ### UB-105: shopkeepers rarely block a broken shop door
@@ -1262,6 +1296,8 @@ Move an entry here with a link to its report once it is filed.
   `mkcorpstat()` sets the species asked for and fixes up the weight.
 - **Fix:** pass `CORPSTAT_INIT`.
 - **Reported:** 2026-12-23, [NetHack#1855](https://github.com/NetHack/NetHack/issues/1855).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `b7e87b0e0` (2026-12-24,
+  "fix #1855 - niche corpses are always female"), after 5.0.1.
 - **Port:** bug-compatible; `makeniche()` passes `CORPSTAT_FEMALE`.
 
 ### UB-009: `makemon()` gives an `MM_EMIN` minion a `parentmid` of 0
@@ -1311,6 +1347,9 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** the inhabitants don't notice the hero's arrival.
 - **Fix:** compare with `roomno + ROOMOFFSET`.
 - **Reported:** 2026-12-23, [NetHack#1858](https://github.com/NetHack/NetHack/issues/1858).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `a78b1f16e` (2026-12-24,
+  "fix #1858 - entering some special rooms without stealth wakes wrong room's
+  occupants"), after 5.0.1.
 - **Port:** bug-compatible: `Game::check_special_room()`.
 
 ### UB-044: a blessed potion of polymorph draws its time limit twice
@@ -1324,6 +1363,9 @@ Move an entry here with a link to its report once it is filed.
   one that was compared, and even longer than the old time.
 - **Fix:** draw into a variable first.
 - **Reported:** 2026-12-23, [NetHack#1859](https://github.com/NetHack/NetHack/issues/1859).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `2c7415561` (2026-12-24,
+  "fix #1859 - potion of polymorph consumes an extra random number"), after
+  5.0.1.
 - **Port:** bug-compatible: `Game::potion_effects()`.
 
 ### UB-071: force-fighting marks the wrong spot after the hero is teleported
@@ -1469,6 +1511,8 @@ Move an entry here with a link to its report once it is filed.
 - **Symptom:** the armor rusts twice as often, the boots never.
 - **Fix:** `water_damage(uarmf, "boots", TRUE)`.
 - **Reported:** 2026-12-22, [NetHack#1849](https://github.com/NetHack/NetHack/issues/1849).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `ff2d50e52` (2026-12-24,
+  "fix #1849 - sitting in water never wets the boots"), after 5.0.1.
 - **Port:** bug-compatible: `Game::sit_in_water()`.
 
 ### UB-055: a demon cannot pray to a chaotic god
@@ -1483,6 +1527,8 @@ Move an entry here with a link to its report once it is filed.
   a neutral hero may pray.
 - **Fix:** `p_aligntyp == A_NEUTRAL`.
 - **Reported:** 2026-12-22, [NetHack#1850](https://github.com/NetHack/NetHack/issues/1850).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `aaae60188` (2026-12-24,
+  "fix #1850 - a demon cannot pray to a chaotic god"), after 5.0.1.
 - **Port:** bug-compatible: `Game::hero_can_pray()`.
 
 ### UB-063: Demonbane may banish a demon to the Castle
@@ -1527,6 +1573,8 @@ Move an entry here with a link to its report once it is filed.
 - **Fix:** test `obj->oclass == COIN_CLASS`, and let smaller amounts
   through.
 - **Reported:** 2026-12-21, [NetHack#1831](https://github.com/NetHack/NetHack/issues/1831).
+- **Upstream:** fixed on the `NetHack-5.0` branch by `07ec59ce2` (2026-12-22,
+  "Any gold keeps a monster from flowing under a door"), after 5.0.1.
 - **Port:** bug-compatible: `Game::belongings_prevent_passage()`.
 - Partly fixed in NetHack 5.0.1: the test is `obj->oclass == COIN_CLASS`
   now, but 100 gold pieces or fewer still fall through to the list, which
